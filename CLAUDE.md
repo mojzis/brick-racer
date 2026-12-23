@@ -16,7 +16,7 @@ track, earn coins, buy better parts. Start at [docs/pitch.md](docs/pitch.md), th
 
 ## Commands
 
-Defined in `package.json` once the app exists; keep this list true.
+Defined in `package.json`; keep this list true.
 
 - `npm ci` — install
 - `npm run dev` — local dev server

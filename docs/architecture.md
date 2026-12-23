@@ -1,15 +1,19 @@
 ---
 title: Architecture
 tags: [architecture]
-code: [src/]
+code: [src/, vite.config.ts, .github/workflows/]
 ---
 
 <!-- Current state only. Change it together with the decision that changes it. -->
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** no code yet. The layout below is the target from the
-[decisions](decisions/); keep this file true as phases land.
+**State:** scaffold only: `src/main.ts` sizes a full-viewport canvas to device pixels
+(on load and resize) and `src/render/` draws a placeholder picture. The diagram, the other
+components, data shapes and invariants are the target from the [decisions](decisions/).
+
+**Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
+publishes `dist/` to GitHub Pages from `main`.
 
 ```mermaid
 flowchart LR
@@ -27,7 +31,7 @@ flowchart LR
 |---|---|---|---|
 | data | `src/data/` | part stats, prices, tracks | read by all |
 | sim | `src/sim/` | blueprint → bodies/joints, stepping, bots | no DOM, no canvas |
-| render | `src/render/` | drawing world and garage grid | reads sim state |
+| render | `src/render/` | canvas sizing, placeholder picture (now); world and garage grid | reads sim state |
 | ui | `src/ui/` | screens: garage, race HUD, results, shop, settings | game state |
 | game | `src/game/` | coins, inventory, records, save/load | localStorage |
 

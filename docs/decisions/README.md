@@ -13,3 +13,4 @@ one: supersede it and link both ways.
 - [0002](0002-physics-planck.md) planck.js for physics
 - [0003](0003-product-scope.md) v1 product choices
 - [0004](0004-testing.md) Vitest + Playwright
+- [0005](0005-typescript-6-pin.md) TypeScript held at 6.0

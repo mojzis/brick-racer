@@ -11,4 +11,6 @@ Not playable yet. The plan is in [docs/pitch.md](docs/pitch.md).
 npm ci
 npm run dev
 npm run check
+npm run e2e
+npm run build
 ```
