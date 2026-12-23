@@ -162,7 +162,9 @@ export async function car(page: Page): Promise<{ x: number; y: number }> {
 
 /** Stops the page's clock: from here time passes only through `runFor`. */
 export async function freeze(page: Page): Promise<void> {
-  await page.clock.pauseAt(new Date(Date.now() + 3_600_000));
+  // By the page's clock: each pause has to lie after the one before.
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(new Date(now + 60_000));
 }
 
 /** Builds a car in the garage and races it, with the clock stopped. */
@@ -218,3 +220,53 @@ export const finger = async (page: Page, selector: string, id: number) => ({
   ...(await centre(page, selector)),
   id,
 });
+
+/** The one storage key of the game. */
+export const KEY = 'brick-racer:save';
+
+/** The text of a save, written out here and not through the code under test. */
+export const saveText = (
+  coins: number,
+  owned: Record<string, number> = {},
+  parts: [string, number, number][] = [],
+  best_m: Record<string, number> = {},
+) =>
+  JSON.stringify({
+    version: 1,
+    coins,
+    owned,
+    blueprint: { parts: parts.map(([id, x, y]) => ({ id, x, y })) },
+    best_m,
+  });
+
+/** Once, not by an init script: that would overwrite the save again on every reload. */
+export async function seed(page: Page, text: string): Promise<void> {
+  await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [KEY, text]);
+  await page.reload({ waitUntil: 'networkidle' });
+}
+
+export const stored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), KEY);
+
+/** A finger on the phone, the mouse on the desktop. */
+export const press = (page: Page, selector: string, isMobile: boolean) =>
+  isMobile ? page.locator(selector).tap() : page.locator(selector).click();
+
+export const card = (id: string) => `[data-shop="${id}"]`;
+export const buy = (id: string) => `${card(id)} [data-buy]`;
+export const coins = (page: Page) => value(page, '#shop-coins');
+
+/** Selects a card, waits out the guard time and buys, on the page's paused clock. */
+export async function purchase(page: Page, id: string, isMobile: boolean): Promise<void> {
+  await press(page, card(id), isMobile);
+  await run(page, 450);
+  await press(page, buy(id), isMobile);
+}
+
+/** Opens a build with a save in it and the clock stopped. */
+export async function openSaved(page: Page, text: string, url = './'): Promise<string[]> {
+  await page.clock.install();
+  const problems = await open(page, url);
+  await seed(page, text);
+  await freeze(page);
+  return problems;
+}

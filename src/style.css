@@ -454,9 +454,11 @@ button {
 
 #shop-coins {
   display: flex;
+  box-sizing: border-box;
+  height: 48px;
   align-items: center;
   gap: 6px;
-  padding: 4px 12px;
+  padding: 0 12px;
   border: 2px solid #1d2733;
   border-radius: 10px;
   background: #fff;
@@ -545,10 +547,17 @@ button {
   border-width: 3px;
 }
 
+/* The buy button shows the price now. */
+.card[data-selected] .pick .price {
+  visibility: hidden;
+}
+
 /* Smaller, so that it stays in sight above the buy button. */
-.card[data-selected] canvas {
-  transform: scale(0.8);
-  transform-origin: top;
+@media (max-height: 500px) {
+  .card[data-selected] canvas {
+    transform: scale(0.8);
+    transform-origin: top;
+  }
 }
 
 [data-buy] {
