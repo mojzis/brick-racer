@@ -69,6 +69,7 @@ type RunResult = SimResult & { place: number | null; coins: number } // not buil
 - `src/sim/` uses no `Math.random`, `Date` or `performance` (lint).
 - Same blueprint + same track + same input sequence → same result, in one JS engine. Part
   order in the blueprint doesn't matter.
-- Every run ends: finish, head, battery, or the run cap.
+- Every run ends: finish, head (on the ground, not the start wall), battery (empty, and at
+  rest or making no progress), or the run cap.
 - Races share no state; each has its own planck world. planck's global settings stay as shipped.
 - Tunables, stats and prices only in `src/data/`.

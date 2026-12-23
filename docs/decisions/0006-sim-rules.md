@@ -12,9 +12,14 @@ leave open how a blueprint becomes bodies and when a run ends.
 **Decision:**
 - One body per part from the start, one weld on every touching pair of non-wheel parts.
   Breaking a brick later removes welds; no reassembly. Loops are stiffer than a tree.
+- One body per part supersedes "Bricks are fixtures" in [0002](0002-physics-planck.md).
+  The rest of 0002 (planck, 1/60 s step, constant iterations) still holds.
 - A wheel is a leaf: it must touch a non-wheel and never connects two parts.
 - The seat is 1×2 cells: body below, head above. The head on the ground ends the run.
-- A small idle drain is always on, so every run ends. An empty battery drags the wheels.
+  Only the ground counts for the head and for air time, not the wall behind the start.
+- A small idle drain is always on, so the battery always empties. An empty battery drags
+  the wheels, and ends the run once the car is at rest or stops getting anywhere (rocking).
+  A run cap guards the rest, e.g. a two-battery car left idle.
 - The sim returns `SimResult` (physics only). `RunResult` is `SimResult` plus `place` and
   `coins`, added by the game.
 
