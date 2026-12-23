@@ -1,0 +1,15 @@
+---
+title: Decisions
+tags: [meta]
+code: []
+---
+
+One file per decision, `NNNN-slug.md`, format of the clauding ADR template: frontmatter
+with `status` (proposed | accepted | superseded), `supersedes`, `superseded_by`, `date`;
+then Context, Decision, Consequences, Alternatives. Newer wins. Never rewrite an accepted
+one: supersede it and link both ways.
+
+- [0001](0001-web-stack.md) static web game, Vite + TypeScript, GitHub Pages
+- [0002](0002-physics-planck.md) planck.js for physics
+- [0003](0003-product-scope.md) v1 product choices
+- [0004](0004-testing.md) Vitest + Playwright
