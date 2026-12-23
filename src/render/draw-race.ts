@@ -5,6 +5,7 @@ import { findPart } from '../sim/geometry';
 import type { PartView, RaceView } from '../sim/race';
 import { toScreen, toWorld, type Camera } from './camera';
 import { drawPart } from './draw-part';
+import type { TrackLook } from './track-look';
 
 export interface Course {
   ground: readonly Point[];
@@ -12,9 +13,11 @@ export interface Course {
   /** Where distance 0 and the finish are. */
   start_x_m: number;
   length_m: number;
+  look: TrackLook;
 }
 
-const SKY = '#9fd8f0';
+/** How solid a computer car is drawn: the player's own stands out. */
+const RIVAL_ALPHA = 0.4;
 const MARK_EVERY_M = 10;
 /** Hills far away move at this share of the car's pace. */
 const FAR = 0.3;
@@ -26,13 +29,18 @@ export function drawRace(
   camera: Camera,
   course: Course,
   view: RaceView,
+  rivals: readonly RaceView[] = [],
 ): void {
-  ctx.fillStyle = SKY;
+  ctx.fillStyle = course.look.sky;
   ctx.fillRect(0, 0, width, height);
-  drawHills(ctx, width, height, camera);
+  drawBackdrop(ctx, width, height, camera, course.look);
   drawMarks(ctx, width, camera, course);
   drawGround(ctx, width, height, camera, course);
   drawFinish(ctx, camera, course);
+  ctx.save();
+  ctx.globalAlpha = RIVAL_ALPHA;
+  for (const rival of rivals) drawCar(ctx, camera, rival);
+  ctx.restore();
   drawCar(ctx, camera, view);
 }
 
@@ -45,22 +53,38 @@ function groundAt(ground: readonly Point[], x_m: number): number {
   return a.y + ((b.y - a.y) * (x_m - a.x)) / (b.x - a.x);
 }
 
-function drawHills(
+/** What stands far behind: it scrolls slower than the ground. */
+function drawBackdrop(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   camera: Camera,
+  { far, farColour }: TrackLook,
 ): void {
   const scroll = camera.left_m * camera.scale * FAR;
   const gap = width / 3;
-  ctx.fillStyle = '#b9e3c6';
+  const base = height * 0.8;
+  ctx.fillStyle = farColour;
   for (let i = Math.floor(scroll / gap) - 1; i * gap - scroll < width + gap; i++) {
+    const x = i * gap - scroll;
+    const size = gap * (i % 2 === 0 ? 0.55 : 0.4);
     ctx.beginPath();
-    const radius = gap * (i % 2 === 0 ? 0.55 : 0.4);
-    ctx.arc(i * gap - scroll, height * 0.8, radius, Math.PI, Math.PI * 2);
+    if (far === 'round') ctx.arc(x, base, size, Math.PI, Math.PI * 2);
+    else if (far === 'peak') {
+      ctx.moveTo(x - size, base);
+      ctx.lineTo(x, base - size * 1.5);
+      ctx.lineTo(x + size, base);
+    } else {
+      // A heap of crates and a tyre.
+      ctx.rect(x - size, base - size * 0.5, size * 1.1, size * 0.5);
+      ctx.rect(x - size * 0.6, base - size * 0.9, size * 0.5, size * 0.4);
+      ctx.rect(x + size * 0.2, base - size * 0.3, size * 0.8, size * 0.3);
+      ctx.moveTo(x + size * 0.85, base - size * 0.55);
+      ctx.arc(x + size * 0.55, base - size * 0.55, size * 0.3, 0, Math.PI * 2);
+    }
     ctx.fill();
   }
-  ctx.fillRect(0, height * 0.8, width, height * 0.2);
+  ctx.fillRect(0, base, width, height - base);
 }
 
 /** A post with the distance on it every 10 m, standing on the ground. */
@@ -93,7 +117,7 @@ function drawGround(
   width: number,
   height: number,
   camera: Camera,
-  { ground, wall_height_m }: Course,
+  { ground, wall_height_m, look }: Course,
 ): void {
   const points = ground.map((p) => toScreen(camera, p.x, p.y));
   const first = points[0]!;
@@ -106,15 +130,15 @@ function drawGround(
   trace();
   ctx.lineTo(last.x, height);
   ctx.lineTo(first.x, height);
-  ctx.fillStyle = '#a9713f';
+  ctx.fillStyle = look.soil;
   ctx.fill();
   trace();
-  ctx.strokeStyle = '#4ea64e';
+  ctx.strokeStyle = look.turf;
   ctx.lineWidth = camera.scale * 0.25;
   ctx.stroke();
 
   // Pebbles fixed to the ground show the motion on a flat stretch.
-  ctx.fillStyle = '#7a5230';
+  ctx.fillStyle = look.pebble;
   const right = toWorld(camera, width, 0).x_m;
   for (let x_m = Math.ceil(Math.max(camera.left_m, ground[0]!.x)); x_m <= right; x_m++) {
     const at = toScreen(camera, x_m, groundAt(ground, x_m) - (x_m % 2 === 0 ? 0.5 : 1.1));

@@ -29,6 +29,7 @@ import {
   stored,
   touch,
   value,
+  startRace,
 } from './helpers';
 
 const PRICES: Record<string, number> = {
@@ -255,7 +256,7 @@ test('other finger shop: buying and paging while the gas is still held', async (
   ];
   // Seven slots: the tray has a second page.
   const problems = await openSaved(page, saveText(100, { 'wheel-t1': 1, 'motor-t1': 1 }, tall));
-  await press(page, '#race', isMobile);
+  await startRace(page, (selector) => press(page, selector, isMobile));
   const held = await finger(page, control('gas'), 1);
   await touch(page, 'Start', held);
   for (let i = 0; i < 20 && !(await results(page).isVisible()); i++) await run(page, 500);
@@ -318,7 +319,7 @@ test('whole loop: build, race, buy, build in, reload and race again', async ({ p
   const problems = await openSaved(page, saveText(0));
   await build(page, drag);
   const raceUntilEmpty = async () => {
-    await press(page, '#race', isMobile);
+    await startRace(page, (selector) => press(page, selector, isMobile));
     await page.keyboard.down('ArrowRight');
     for (let i = 0; i < 100 && !(await results(page).isVisible()); i++) await run(page, 1000);
     await page.keyboard.up('ArrowRight');

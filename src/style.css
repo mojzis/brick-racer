@@ -324,15 +324,69 @@ button {
   fill: currentColor;
 }
 
-#card #end-picture svg {
+#card #end-picture svg,
+#card [data-result='place'] svg {
   width: 56px;
   height: 56px;
+}
+
+#result-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Gold, silver, bronze; 4th is plain. */
+[data-result='place'] .disc {
+  fill: #fff;
+}
+
+#split .disc,
+[data-result='place'][data-value='1'] .disc {
+  fill: #ffd23f;
+}
+
+[data-result='place'][data-value='2'] .disc {
+  fill: #c9ced8;
+}
+
+[data-result='place'][data-value='3'] .disc {
+  fill: #d9925b;
 }
 
 #numbers {
   display: grid;
   grid-template-columns: auto auto;
   gap: 8px 32px;
+}
+
+/* Fixed places, so that a missing time moves nothing. */
+[data-result='distance'],
+[data-result='time'],
+[data-result='coins'] {
+  grid-column: 1;
+}
+
+[data-result='best'],
+[data-result='best-time'],
+[data-result='total'] {
+  grid-column: 2;
+}
+
+#numbers [data-result='distance'],
+#numbers [data-result='best'] {
+  grid-row: 1;
+}
+
+#numbers [data-result='time'],
+#numbers [data-result='best-time'] {
+  grid-row: 2;
+}
+
+#numbers [data-result='coins'],
+#numbers [data-result='total'] {
+  grid-row: 3;
 }
 
 #numbers > div,
@@ -649,5 +703,213 @@ button {
   .card {
     grid-column: var(--narrow-col);
     grid-row: var(--narrow-row);
+  }
+}
+
+/* A low window: the pictures and the way back beside the numbers. */
+@media (max-height: 500px) and (min-width: 501px) {
+  #card {
+    display: grid;
+    grid-template-areas:
+      'head numbers'
+      'back split';
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-items: center;
+    column-gap: 24px;
+  }
+
+  #result-head {
+    grid-area: head;
+  }
+
+  #numbers {
+    grid-area: numbers;
+  }
+
+  #split {
+    grid-area: split;
+    max-width: 360px;
+  }
+
+  #to-garage {
+    grid-area: back;
+  }
+}
+
+[data-screen='results'],
+[data-screen='results'] *,
+[data-screen='tracks'],
+[data-screen='tracks'] * {
+  touch-action: none;
+}
+
+[data-screen='tracks'] {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+#tracks-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 64px;
+  height: 48px;
+  margin: 4px 8px 0;
+  cursor: pointer;
+}
+
+#tracks-back svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#track-cards {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  max-height: 480px;
+  min-height: 0;
+  margin: auto 0;
+  padding: 4px 8px 8px;
+  pointer-events: auto;
+}
+
+[data-track] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+[data-track] .view {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+[data-track] canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: bottom;
+  pointer-events: none;
+}
+
+[data-track] .lock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-track] .lock svg {
+  width: 72px;
+  max-width: 60%;
+  height: 72px;
+  max-height: 80%;
+  fill: currentColor;
+}
+
+[data-track] .record {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-track] .record svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+[data-track][data-locked] {
+  background: #d5dbe1;
+  cursor: default;
+}
+
+[data-track][data-locked] canvas {
+  opacity: 0.3;
+}
+
+[data-screen='settings'] {
+  gap: 32px;
+}
+
+#computer-cars {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140px;
+  height: 96px;
+  background: #d5dbe1;
+  cursor: pointer;
+}
+
+#computer-cars > svg {
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+}
+
+/* An empty box; ticked and green while on. */
+#computer-cars .mark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #1d2733;
+  border-radius: 5px;
+  background: #fff;
+  pointer-events: none;
+}
+
+#computer-cars .mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #0b6b2b;
+  visibility: hidden;
+}
+
+#computer-cars[aria-pressed='true'] {
+  border-color: #0b6b2b;
+  border-width: 4px;
+  background: #b9e3c6;
+}
+
+#computer-cars[aria-pressed='true'] .mark svg {
+  visibility: visible;
+}
+
+/* A window taller than wide: the tracks one below another. */
+@media (max-width: 500px) {
+  #track-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    max-height: 820px;
   }
 }

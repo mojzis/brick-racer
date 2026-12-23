@@ -101,3 +101,36 @@ export const CANCEL_ICON = svg(
 export const RESTART_ICON = svg(
   '<path d="M12 4a8 8 0 1 1-8 8h3a5 5 0 1 0 5-5v3L6 5.500 12 1z" />',
 );
+
+export const TIME_ICON = svg(
+  '<path d="M9 1h6v2.500h-2V5a9 9 0 1 1-2 0V3.500H9zM12 7.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zm-1 2h2v5h-2z" />',
+);
+
+/** A cup beside a clock. */
+export const BEST_TIME_ICON = svg(
+  '<path d="M1 3h10v4a5 5 0 0 1-4 4.900V15h2v2H3v-2h2v-3.100A5 5 0 0 1 1 7z" />' +
+    '<circle cx="16.500" cy="16" r="6" fill="#fff" stroke="currentColor" stroke-width="2" />' +
+    '<path d="M16 12.500h1.500V16H20v1.500h-4z" />',
+);
+
+export const LOCK_ICON = svg(
+  '<path d="M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10zm3 0h6V7a3 3 0 0 0-6 0zm2 4v4h2v-4z" />',
+);
+
+/** A medal on a ribbon, with the place on it if given; the style colours the disc. */
+export const medalIcon = (place?: number) =>
+  svg(
+    '<path d="M5 1h5l3 8H8zM19 1h-5l-3 8h5z" fill="#3d7de8" />' +
+      '<circle class="disc" cx="12" cy="15" r="8.500" stroke="#1d2733" stroke-width="1.200" />' +
+      (place === undefined
+        ? ''
+        : `<text x="12" y="19.500" text-anchor="middle" font-size="12.500" font-weight="bold" fill="#1d2733">${place}</text>`),
+  );
+
+/** Three small cars, one behind another. */
+const miniCar = (x: number, y: number, colour: string) =>
+  `<g transform="translate(${x} ${y})" fill="${colour}"><path d="M0 3h3V0h5v3h4v4H0z"/>` +
+  '<circle cx="3" cy="7.500" r="2" fill="#1d2733"/><circle cx="9.500" cy="7.500" r="2" fill="#1d2733"/></g>';
+export const CARS_ICON = svg(miniCar(6, 0, '#3d7de8') + miniCar(11, 7, '#3f9e4d') + miniCar(0, 13, '#e8553d'));
+
+export const CHECK_ICON = svg('<path d="m3 12 3-3 4 4 8-9 3 3-11 12z" />');

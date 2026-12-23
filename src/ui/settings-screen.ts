@@ -1,11 +1,13 @@
-/** Settings: start over, behind a button that has to be held. */
+/** Settings: the computer cars, and start over, behind a button that has to be held. */
 import { element } from './dom';
-import { BACK_ICON, CANCEL_ICON, RESTART_ICON } from './icons';
+import { BACK_ICON, CANCEL_ICON, CARS_ICON, CHECK_ICON, RESTART_ICON } from './icons';
 import { onPress } from './press';
 
 const HOLD_MS = 2000;
 
 export interface SettingsScreen {
+  /** Shows the toggle as it is. */
+  show(computerCars: boolean): void;
   /** Ends any hold and closes the confirmation. */
   close(): void;
 }
@@ -15,7 +17,13 @@ const inside = (el: Element, x: number, y: number) => {
   return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 };
 
-export function createSettingsScreen(onBack: () => void, onErase: () => void): SettingsScreen {
+export function createSettingsScreen(
+  onBack: () => void,
+  onErase: () => void,
+  onToggle: () => boolean,
+): SettingsScreen {
+  const toggle = element<HTMLButtonElement>('#computer-cars');
+  toggle.innerHTML = `${CARS_ICON}<span class="mark">${CHECK_ICON}</span>`;
   const back = element<HTMLButtonElement>('#settings-back');
   const startOver = element<HTMLButtonElement>('#start-over');
   const confirm = element('#confirm');
@@ -69,6 +77,7 @@ export function createSettingsScreen(onBack: () => void, onErase: () => void): S
     release();
     confirm.hidden = !on;
     startOver.hidden = on;
+    toggle.hidden = on;
   }
 
   hold.addEventListener('pointerdown', (e) => {
@@ -97,10 +106,12 @@ export function createSettingsScreen(onBack: () => void, onErase: () => void): S
   document.addEventListener('visibilitychange', release);
   matchMedia('(orientation: portrait)').addEventListener('change', release);
 
+  const show = (on: boolean) => toggle.setAttribute('aria-pressed', String(on));
   onPress(back, onBack);
+  onPress(toggle, () => show(onToggle()));
   onPress(startOver, () => ask(true));
   onPress(cancel, () => ask(false));
   ask(false);
 
-  return { close: () => ask(false) };
+  return { show, close: () => ask(false) };
 }

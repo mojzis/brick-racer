@@ -18,6 +18,7 @@ import {
   resize,
   type Point,
   type Drag,
+  startRace,
 } from './helpers';
 
 async function looseNames(page: Page): Promise<string[]> {
@@ -180,7 +181,7 @@ test('Race shows the built car and back returns to the same garage', async ({ pa
   const press = (selector: string) =>
     isMobile ? page.locator(selector).tap() : page.locator(selector).click();
 
-  await press('#race');
+  await startRace(page, press);
   await expect(page.locator('[data-screen="race"]')).toBeVisible();
   await expect(page.locator('[data-screen="garage"]')).toBeHidden();
   expect(await blueprint(page)).toEqual(before.parts);
@@ -434,7 +435,7 @@ test('everything fits and is big enough to touch', async ({ page, isMobile }) =>
 test('the back button is big enough to touch', async ({ page, isMobile }) => {
   const problems = await open(page);
   await build(page, dragFor(isMobile));
-  await page.locator('#race').click();
+  await startRace(page);
   const box = (await page.locator('#back').boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
   expect(problems).toEqual([]);

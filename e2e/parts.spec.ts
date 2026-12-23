@@ -23,6 +23,7 @@ import {
   value,
   type Drag,
   type Point,
+  startRace,
 } from './helpers';
 
 /** Sheds its front brick after about 4 s. */
@@ -262,7 +263,7 @@ test('rocket by the up key pushes the car further', async ({ page, isMobile }) =
     return at;
   };
   const without = await drive(false);
-  await page.locator('#race').click();
+  await startRace(page);
   expect(await fuel(page)).toBe(1);
   expect(await drive(true)).toBeGreaterThan(without);
   expect(problems).toEqual([]);

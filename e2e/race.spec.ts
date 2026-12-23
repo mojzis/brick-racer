@@ -21,6 +21,9 @@ import {
   touch,
   touchDrag,
   value,
+  startRace,
+  trackCard,
+  waitForCards,
 } from './helpers';
 
 /** Top-heavy: with the gas held it hits its head after about 4.4 s, at 16.7 m. */
@@ -278,7 +281,7 @@ test('results after a crash, then a run stopped at once', async ({ page, isMobil
   await run(page, 500);
   await page.locator('#to-garage').click();
   expect(await state(page)).toEqual(built);
-  await page.locator('#race').click();
+  await startRace(page);
   // A fresh car with a full battery and nothing held over.
   await expect(page.locator('[data-control][data-on]')).toHaveCount(0);
   expect(await distance(page)).toBe(0);
@@ -311,7 +314,7 @@ test('results of a second run add up, with one loop at a time', async ({ page, i
   expect(won).toBe(Math.floor(first / 10) * 10);
   await run(page, 500);
   await page.locator('#to-garage').click();
-  await page.locator('#race').click();
+  await startRace(page);
   // A second loop would cover twice the ground.
   const second = await drive(4);
   expect(second).toBeLessThan(first);
@@ -457,7 +460,7 @@ test('a second finger works the garage and race buttons while gas is held', asyn
   await expect(page.locator('[data-screen="garage"]')).toBeVisible();
   expect(await state(page)).toEqual(built);
 
-  await tap('#race');
+  await startRace(page, tap);
   await expect(page.locator('[data-screen="race"]')).toBeVisible();
   await expect(page.locator('[data-control][data-on]')).toHaveCount(0);
   await touch(page, 'End', held);
@@ -509,6 +512,9 @@ test('one tap, click or Enter works each button once', async ({ page, isMobile }
     await act('#to-garage');
     await screen('garage');
     await act('#race');
+    await screen('tracks');
+    await waitForCards(page);
+    await act(trackCard('meadow'));
     await screen('race');
   };
   await around(tap);

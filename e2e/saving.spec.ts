@@ -23,11 +23,12 @@ import {
   STARTER,
   stored,
   value,
+  startRace,
 } from './helpers';
 
 /** Races with the gas held for a while, ends the run and goes back to the garage. */
 async function drive(page: Page, ms: number, isMobile: boolean): Promise<void> {
-  await press(page, '#race', isMobile);
+  await startRace(page, (selector) => press(page, selector, isMobile));
   await page.keyboard.down('ArrowRight');
   await run(page, ms);
   await page.keyboard.up('ArrowRight');
@@ -49,7 +50,7 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   const problems = await open(page);
   await build(page, drag);
   await freeze(page);
-  await press(page, '#race', isMobile);
+  await startRace(page, (selector) => press(page, selector, isMobile));
   await page.keyboard.down('ArrowRight');
   await run(page, 10_000);
   await page.keyboard.up('ArrowRight');
@@ -78,7 +79,7 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   expect(await snapshot(page)).toEqual(before);
 
   await add(page, drag, 'brick-2x1', 4, 1);
-  await press(page, '#race', isMobile);
+  await startRace(page, (selector) => press(page, selector, isMobile));
   await press(page, '#back', isMobile);
   await expect(results(page)).toBeVisible();
   expect(await result(page, 'best')).toBe(best);
@@ -177,7 +178,7 @@ test('own parts skip saving: the QA address leaves the save alone', async ({ pag
 /** The starter car with the gas held: the battery is empty, the results are not up yet. */
 async function emptyBattery(page: Page, isMobile: boolean): Promise<string[]> {
   const problems = await openSaved(page, saveText(5, {}, REF));
-  await press(page, '#race', isMobile);
+  await startRace(page, (selector) => press(page, selector, isMobile));
   await page.keyboard.down('ArrowRight');
   await run(page, 33_100);
   await expect(results(page)).toBeHidden();

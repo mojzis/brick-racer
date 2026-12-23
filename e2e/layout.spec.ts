@@ -23,6 +23,7 @@ import {
   touchDrag,
   touchMoves,
   type Box,
+  startRace,
 } from './helpers';
 
 /** Every part, in the order of the tray. */
@@ -322,7 +323,7 @@ test('narrow window: race buttons and the coin split stay apart and inside', asy
 }) => {
   const { context, page } = await narrow(browser, baseURL);
   const problems = await openSaved(page, saveText(0, STUNT_OWNED, STUNT));
-  await page.locator('#race').click();
+  await startRace(page);
   const controls = ['tilt-up', 'tilt-down', 'brake', 'gas', 'rocket'].map(control);
   expectTargets(await boxes(page, [...controls, '#back']), 390, 844);
 

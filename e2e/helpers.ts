@@ -160,8 +160,31 @@ export async function car(page: Page): Promise<{ x: number; y: number }> {
   return { x: x!, y: y! };
 }
 
+/** Pages whose clock stands still. */
+const frozen = new WeakSet<Page>();
+
+export const trackCard = (id: string) => `[data-track="${id}"]`;
+
+/** Past the time in which the track cards ignore presses. */
+export async function waitForCards(page: Page): Promise<void> {
+  if (frozen.has(page)) await page.clock.runFor(450);
+  else await page.waitForTimeout(450);
+}
+
+/** From the garage into a race: the Race button, then the card of a track. */
+export async function startRace(
+  page: Page,
+  act: (selector: string) => Promise<void> = (selector) => page.locator(selector).click(),
+  id = 'meadow',
+): Promise<void> {
+  await act('#race');
+  await waitForCards(page);
+  await act(trackCard(id));
+}
+
 /** Stops the page's clock: from here time passes only through `runFor`. */
 export async function freeze(page: Page): Promise<void> {
+  frozen.add(page);
   // By the page's clock: each pause has to lie after the one before.
   const now = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(new Date(now + 60_000));
@@ -173,7 +196,7 @@ export async function race(page: Page, drag: Drag, parts = REF, url = './'): Pro
   const problems = await open(page, url);
   await build(page, drag, parts);
   await freeze(page);
-  await page.locator('#race').click();
+  await startRace(page);
   await expect(page.locator('[data-screen="race"]')).toBeVisible();
   return problems;
 }
@@ -238,6 +261,38 @@ export const saveText = (
     blueprint: { parts: parts.map(([id, x, y]) => ({ id, x, y })) },
     best_m,
   });
+
+/** `REF` with other wheels, motor and battery. */
+export const carOf = (wheel: string, motor: string, battery: string): [string, number, number][] =>
+  REF.map(([id, x, y]) => [
+    id.replace('wheel-small', wheel).replace('motor-small', motor).replace('battery-small', battery),
+    x,
+    y,
+  ]);
+
+/** A save with such a car built and owned, and whatever else is to be in it. */
+export function carSave(
+  [wheel, motor, battery]: [string, string, string],
+  more: Record<string, unknown> = {},
+): string {
+  const owned: Record<string, number> = { [wheel]: 2 };
+  owned[motor] = 1;
+  owned[battery] = 1;
+  return JSON.stringify({
+    ...JSON.parse(saveText(0, owned, carOf(wheel, motor, battery))),
+    ...more,
+  });
+}
+
+export const storedSave = async (page: Page) => JSON.parse((await stored(page)) ?? 'null');
+
+/** Holds the gas until the results show. */
+export async function driveToResults(page: Page): Promise<void> {
+  await page.keyboard.down('ArrowRight');
+  for (let i = 0; i < 80 && !(await results(page).isVisible()); i++) await run(page, 1000);
+  await page.keyboard.up('ArrowRight');
+  await expect(results(page)).toBeVisible();
+}
 
 /** Once, not by an init script: that would overwrite the save again on every reload. */
 export async function seed(page: Page, text: string): Promise<void> {

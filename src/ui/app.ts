@@ -13,8 +13,9 @@ import { createResultsScreen } from './results-screen';
 import { createSettingsScreen } from './settings-screen';
 import { createShopScreen } from './shop-screen';
 import { sizeStage } from './stage';
+import { createTracksScreen } from './tracks-screen';
 
-const SCREENS = ['garage', 'race', 'results', 'shop', 'settings'] as const;
+const SCREENS = ['garage', 'tracks', 'race', 'results', 'shop', 'settings'] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** The QA build takes the owned parts from the address; the real one has none of this. */
@@ -64,10 +65,10 @@ export function startApp(): void {
   const race = createRaceScreen(
     stage,
     ctx,
-    (trackId, result) => {
-      const applied = applyResult(game, trackId, result);
+    (trackId, result, place) => {
+      const applied = applyResult(game, trackId, result, place);
       commit(applied.progress);
-      finished = [applied, game.coins, game.best_m[trackId] ?? 0];
+      finished = [applied, game.coins, game.best_m[trackId] ?? 0, game.best_s[trackId]];
     },
     () => {
       results.show(...finished);
@@ -83,12 +84,24 @@ export function startApp(): void {
     },
     () => show('garage'),
   );
+  const tracks = createTracksScreen(
+    (track) => {
+      show('race');
+      race.start(garage.blueprint(), track, game.computerCars);
+      redraw();
+    },
+    () => show('garage'),
+  );
   const settings = createSettingsScreen(
     () => show('garage'),
     () => {
       commit(newSave());
       show('garage');
       garage.load(garageState());
+    },
+    () => {
+      commit({ computerCars: !game.computerCars });
+      return game.computerCars;
     },
   );
 
@@ -97,7 +110,7 @@ export function startApp(): void {
     if (screen === 'garage') garage.draw(size.width, size.height);
     // Behind the results stays the last frame of the race.
     else if (screen === 'race' || screen === 'results') race.draw(size.width, size.height);
-    // Shop and settings have the plain sky of the page behind them.
+    // Tracks, shop and settings have the plain sky of the page behind them.
     else ctx!.clearRect(0, 0, size.width, size.height);
   }
 
@@ -112,16 +125,18 @@ export function startApp(): void {
   }
 
   onPress(element('#race'), () => {
-    show('race');
-    race.start(garage.blueprint());
-    redraw();
+    tracks.show(game);
+    show('tracks');
   });
   onPress(back, () => race.end());
   onPress(toShop, () => {
     shop.show({ coins: game.coins, owned: game.owned });
     show('shop');
   });
-  onPress(toSettings, () => show('settings'));
+  onPress(toSettings, () => {
+    settings.show(game.computerCars);
+    show('settings');
+  });
   window.addEventListener('resize', () => {
     cancelDrag();
     race.releaseControls();

@@ -1,12 +1,16 @@
 /** The race: the fixed-step loop, the camera, the HUD and the controls. */
 import { PHYSICS } from '../data/physics';
-import { MEADOW } from '../data/tracks';
+import type { Track } from '../data/tracks';
 import { frameSteps } from '../game/fixed-step';
+import { placeOf } from '../game/place';
 import { cameraAt, followHeight, toScreen } from '../render/camera';
 import { drawRace, type Course } from '../render/draw-race';
+import { interpolate, seatOf } from '../render/race-view';
+import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
-import { createRace, type PartView, type Race, type RaceView, type SimResult } from '../sim/race';
+import { createRace, type Race, type RaceView, type SimResult } from '../sim/race';
 import { buildGround } from '../sim/terrain';
+import { createComputerCars, type ComputerCars } from './computer-cars';
 import { element } from './dom';
 import { createRaceControls } from './race-controls';
 
@@ -14,7 +18,7 @@ import { createRaceControls } from './race-controls';
 const LINGER_S = 1;
 
 export interface RaceScreen {
-  start(blueprint: Blueprint): void;
+  start(blueprint: Blueprint, track: Track, computerCars: boolean): void;
   /** Ends the run now, or skips the wait if it has ended by itself. */
   end(): void;
   draw(width: number, height: number): void;
@@ -25,6 +29,9 @@ export interface RaceScreen {
 
 interface Run {
   race: Race;
+  trackId: string;
+  /** Null in a race without computer cars. */
+  rivals: ComputerCars | null;
   course: Course;
   previous: RaceView;
   current: RaceView;
@@ -42,29 +49,11 @@ interface Run {
   reported: boolean;
 }
 
-const seatOf = (view: RaceView): PartView => view.parts.find((p) => p.id === 'seat')!;
-const between = (a: number, b: number, share: number) => a + (b - a) * share;
-
-function interpolate(previous: RaceView, current: RaceView, share: number): RaceView {
-  return {
-    ...current,
-    parts: current.parts.map((part, i) => {
-      const from = previous.parts[i]!;
-      return {
-        ...part,
-        x_m: between(from.x_m, part.x_m, share),
-        y_m: between(from.y_m, part.y_m, share),
-        angle_rad: between(from.angle_rad, part.angle_rad, share),
-      };
-    }),
-  };
-}
-
 export function createRaceScreen(
   stage: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
-  /** Once per run, in the frame the result appears. */
-  onResult: (trackId: string, result: SimResult) => void,
+  /** Once per run, in the frame the result appears; `place` is null without computer cars. */
+  onResult: (trackId: string, result: SimResult, place: number | null) => void,
   /** The run is over on screen. */
   onEnd: () => void,
 ): RaceScreen {
@@ -85,7 +74,8 @@ export function createRaceScreen(
     const seat = seatOf(view);
     run.height_m = followHeight(run.height_m, seat.y_m);
     const camera = cameraAt(seat.x_m, run.height_m, width, height);
-    drawRace(ctx, width, height, camera, run.course, view);
+    const rivals = run.rivals?.views(run.share) ?? [];
+    drawRace(ctx, width, height, camera, run.course, view, rivals);
     controls.showRocket(run.current.rocket);
     // Behind the results the frame is only a backdrop.
     if (!run.reported) {
@@ -96,6 +86,11 @@ export function createRaceScreen(
           .filter((p) => !p.attached)
           .map((p) => ({ index: p.index, ...toScreen(camera, p.x_m, p.y_m) })),
       );
+      if (run.rivals) {
+        stage.dataset.rivals = JSON.stringify(
+          rivals.map(seatOf).map((p) => toScreen(camera, p.x_m, p.y_m)),
+        );
+      }
     }
 
     const metres = String(Math.floor(run.current.distance_m));
@@ -123,7 +118,9 @@ export function createRaceScreen(
   function settle(current: Run): void {
     if (current.settled || !current.race.result) return;
     current.settled = true;
-    onResult(MEADOW.id, current.race.result);
+    const { result } = current.race;
+    const place = current.rivals ? placeOf(result, current.rivals.results()) : null;
+    onResult(current.trackId, result, place);
   }
 
   function end(): void {
@@ -142,20 +139,30 @@ export function createRaceScreen(
   function clearCarData(): void {
     delete stage.dataset.car;
     delete stage.dataset.lost;
+    delete stage.dataset.rivals;
   }
 
-  /** Steps the sim by the time one frame took; after a crash it only plays on. */
+  /**
+   * Steps the sim by the time one frame took; after a crash it only plays on. The computer
+   * cars go on when the player's run is over.
+   */
   function advance(current: Run, elapsed_s: number): void {
-    const { race } = current;
+    const { race, rivals } = current;
     const crashed = race.result?.end === 'head';
-    // After a finish or a stop the picture stays still.
-    if (race.result && !crashed) return;
+    // After a finish or a stop the player's picture stays still.
+    const still = race.result !== null && !crashed;
+    if (still && !rivals) return;
     const next = frameSteps(current.carry_s, elapsed_s);
-    for (let i = 0; i < next.steps && (crashed || !race.result); i++) {
-      current.previous = current.current;
-      if (crashed) race.coast();
-      else race.step(controls.read());
-      current.current = race.view();
+    for (let i = 0; i < next.steps; i++) {
+      const moves = crashed || !race.result;
+      if (!moves && !rivals) break;
+      if (moves) {
+        current.previous = current.current;
+        if (crashed) race.coast();
+        else race.step(controls.read());
+        current.current = race.view();
+      }
+      rivals?.step();
     }
     current.carry_s = next.carry_s;
     current.share = next.share;
@@ -175,6 +182,7 @@ export function createRaceScreen(
 
     if (run.race.result) run.ended_s += elapsed_s;
     advance(run, elapsed_s);
+    if (!run.settled) run.rivals?.think();
     settle(run);
     draw(stage.clientWidth, stage.clientHeight);
     if (run.ended_s >= LINGER_S - PHYSICS.step_s / 2) end();
@@ -185,17 +193,20 @@ export function createRaceScreen(
   turnHint.addEventListener('change', sync);
 
   return {
-    start(blueprint) {
-      const race = createRace({ blueprint, track: MEADOW });
+    start(blueprint, track, computerCars) {
+      const race = createRace({ blueprint, track });
       const view = race.view();
       const seat = seatOf(view);
       run = {
         race,
+        trackId: track.id,
+        rivals: computerCars ? createComputerCars(track) : null,
         course: {
-          ground: buildGround(MEADOW),
-          wall_height_m: MEADOW.wall_height_m,
+          ground: buildGround(track),
+          wall_height_m: track.wall_height_m,
           start_x_m: seat.x_m,
-          length_m: MEADOW.length_m,
+          length_m: track.length_m,
+          look: lookOf(track.id),
         },
         previous: view,
         current: view,
