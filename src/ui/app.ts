@@ -4,6 +4,7 @@ import { element } from './dom';
 import { cancelDrag, listenForDrags } from './drag';
 import { createGarageScreen } from './garage-screen';
 import { BACK_ICON } from './icons';
+import { onPress } from './press';
 import { createRaceScreen } from './race-screen';
 import { createResultsScreen } from './results-screen';
 import { sizeStage } from './stage';
@@ -17,7 +18,7 @@ export function startApp(): void {
   const screens = (['garage', 'race', 'results'] as const).map(
     (name) => [name, element(`[data-screen="${name}"]`)] as const,
   );
-  const back = element('#back');
+  const back = element<HTMLButtonElement>('#back');
   back.innerHTML = BACK_ICON;
 
   let size = sizeStage(stage, ctx);
@@ -47,12 +48,12 @@ export function startApp(): void {
     redraw();
   }
 
-  element('#race').addEventListener('click', () => {
+  onPress(element('#race'), () => {
     show('race');
     race.start(garage.blueprint());
     redraw();
   });
-  back.addEventListener('click', () => race.end());
+  onPress(back, () => race.end());
   window.addEventListener('resize', () => {
     cancelDrag();
     race.releaseControls();

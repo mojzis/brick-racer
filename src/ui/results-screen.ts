@@ -16,6 +16,7 @@ import {
   STAR_ICON,
   TOTAL_ICON,
 } from './icons';
+import { onPress } from './press';
 
 /** A thumb still mashing the gas must not skip the results. */
 const GUARD_MS = 500;
@@ -53,7 +54,7 @@ export function createResultsScreen(onGarage: () => void): ResultsScreen {
   element('[data-result="total"] .icon').innerHTML = TOTAL_ICON;
   star.innerHTML = STAR_ICON;
   toGarage.innerHTML = GARAGE_ICON;
-  toGarage.addEventListener('click', onGarage);
+  onPress(toGarage, onGarage);
 
   function value(name: string, number: number, text: string, label: string): void {
     const row = element(`[data-result="${name}"]`);

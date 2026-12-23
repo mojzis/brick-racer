@@ -31,7 +31,7 @@ flowchart LR
 | data | `src/data/` | part stats, build grid, tracks, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid, race scene | reads blueprint and view; no state |
-| ui | `src/ui/` | screens: garage (tray, dragging, Race button), race (loop, HUD, keys and touch buttons), results; later shop, settings | game, render, sim |
+| ui | `src/ui/` | screens: garage (tray, dragging, Race button), race (loop, HUD, keys and touch buttons), results, `onPress` for the screen-changing buttons; later shop, settings | game, render, sim |
 | game | `src/game/` | garage state and placement rules, coins of a run, progress, fixed-step accumulator (all in memory); later save/load | sim types and geometry; no DOM |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up.
@@ -103,6 +103,7 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
   order in the blueprint doesn't matter.
 - Every run ends: finish, head (on the ground, not the start wall), battery (empty, and at
   rest or making no progress), the run cap, or quit.
+- `#race`, `#back` and `#to-garage` work while other fingers are down (`src/ui/press.ts`).
 - A run is credited exactly once, and the race never writes the garage's blueprint.
 - Tilt torque is `airTiltTorque_nm` while no part is on the ground, else `tiltTorque_nm`.
 - No sim time passes while paused; one frame runs at most `PHYSICS.maxStepsPerFrame` steps.

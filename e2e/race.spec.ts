@@ -454,3 +454,125 @@ test('race controls keep the gesture', async ({ page, isMobile }) => {
   expect(actions).toEqual(Array(4).fill('none'));
   expect(problems).toEqual([]);
 });
+
+/** A finger on the middle of an element; `id` tells the fingers apart. */
+const finger = async (page: Page, selector: string, id: number) => ({
+  ...(await centre(page, selector)),
+  id,
+});
+
+test('a second finger on back ends the run while gas is held', async ({ page, isMobile }) => {
+  const problems = await race(page, dragFor(isMobile));
+  const held = await finger(page, control('gas'), 1);
+  const back = await finger(page, '#back', 2);
+  await touch(page, 'Start', held);
+  await run(page, 1500);
+  await touch(page, 'Start', held, back);
+  await run(page, 120);
+  await touch(page, 'End', back);
+  await expect(results(page)).toHaveAttribute('data-end', 'quit');
+  const total = await result(page, 'total');
+  expect(total).toBe(await result(page, 'coins'));
+  await touch(page, 'End', held);
+  await run(page, 2000);
+  expect(await result(page, 'total')).toBe(total);
+  expect(problems).toEqual([]);
+});
+
+test('back works when its finger was down before the gas', async ({ page, isMobile }) => {
+  const problems = await race(page, dragFor(isMobile));
+  const back = await finger(page, '#back', 1);
+  const thumb = await finger(page, control('gas'), 2);
+  await touch(page, 'Start', back);
+  await touch(page, 'Start', back, thumb);
+  await run(page, 40);
+  await touch(page, 'End', back);
+  await expect(results(page)).toHaveAttribute('data-end', 'quit');
+  await touch(page, 'End', thumb);
+  expect(problems).toEqual([]);
+});
+
+test('a second finger works the garage and race buttons while gas is held', async ({
+  page,
+  isMobile,
+}) => {
+  const problems = await race(page, dragFor(isMobile), TALL);
+  const built = await state(page);
+  const held = await finger(page, control('gas'), 1);
+  await touch(page, 'Start', held);
+  for (let i = 0; i < 20 && !(await results(page).isVisible()); i++) await run(page, 500);
+  await expect(results(page)).toHaveAttribute('data-end', 'head');
+  await run(page, 900);
+
+  const tap = async (selector: string) => {
+    const at = await finger(page, selector, 2);
+    await touch(page, 'Start', held, at);
+    await touch(page, 'End', at);
+  };
+  await tap('#to-garage');
+  await expect(page.locator('[data-screen="garage"]')).toBeVisible();
+  await run(page, 100);
+  await expect(page.locator('[data-screen="garage"]')).toBeVisible();
+  expect(await state(page)).toEqual(built);
+
+  await tap('#race');
+  await expect(page.locator('[data-screen="race"]')).toBeVisible();
+  await expect(page.locator('[data-control][data-on]')).toHaveCount(0);
+  await touch(page, 'End', held);
+  expect(problems).toEqual([]);
+});
+
+test('a finger put down during the guard does nothing', async ({ page, isMobile }) => {
+  const problems = await race(page, dragFor(isMobile));
+  await page.locator('#back').click();
+  await expect(results(page)).toBeVisible();
+  await run(page, 450);
+  await expect(page.locator('#to-garage')).toBeDisabled();
+  await touch(page, 'Start', await finger(page, '#to-garage', 1));
+  await run(page, 100);
+  await expect(page.locator('#to-garage')).toBeEnabled();
+  await touch(page, 'End');
+  await run(page, 100);
+  await expect(results(page)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('a finger that slides off back does not end the run', async ({ page, isMobile }) => {
+  const problems = await race(page, dragFor(isMobile));
+  const at = await finger(page, '#back', 1);
+  await touch(page, 'Start', at);
+  await touch(page, 'Move', { ...at, x: at.x + 200, y: at.y + 100 });
+  await touch(page, 'End');
+  await run(page, 100);
+  await expect(page.locator('[data-screen="race"]')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('one tap, click or Enter works each button once', async ({ page, isMobile }) => {
+  const problems = await race(page, dragFor(isMobile));
+  await page.evaluate(() => {
+    const seen = window as unknown as { clicks: number };
+    seen.clicks = 0;
+    document.addEventListener('click', () => seen.clicks++, true);
+  });
+  const tap = async (selector: string) => {
+    await touch(page, 'Start', await finger(page, selector, 1));
+    await touch(page, 'End');
+  };
+  const screen = (name: string) => expect(page.locator(`[data-screen="${name}"]`)).toBeVisible();
+  const around = async (act: (selector: string) => Promise<void>) => {
+    await act('#back');
+    await screen('results');
+    await run(page, 600);
+    await act('#to-garage');
+    await screen('garage');
+    await act('#race');
+    await screen('race');
+  };
+  await around(tap);
+  // No compatibility click follows a tap onto the screen that just opened.
+  expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(0);
+  await around((selector) => page.locator(selector).click());
+  await around((selector) => page.locator(selector).press('Enter'));
+  expect(problems).toEqual([]);
+});
