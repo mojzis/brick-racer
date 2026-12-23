@@ -14,6 +14,10 @@ export interface SaveV1 {
   blueprint: Blueprint;
   /** Best distance by track id. */
   best_m: Readonly<Partial<Record<string, number>>>;
+  /** Best time of a finished run by track id. */
+  best_s: Readonly<Partial<Record<string, number>>>;
+  /** The settings toggle. */
+  computerCars: boolean;
 }
 
 export const newSave = (): SaveV1 => ({
@@ -22,6 +26,8 @@ export const newSave = (): SaveV1 => ({
   owned: { ...STARTER_INVENTORY },
   blueprint: { parts: [] },
   best_m: {},
+  best_s: {},
+  computerCars: false,
 });
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -64,10 +70,11 @@ function readBlueprint(stored: unknown, owned: GarageState['owned']): Blueprint 
   return { parts: placed.map(({ part, x, y }) => ({ id: part.id, x, y })) };
 }
 
-function readRecords(stored: unknown): SaveV1['best_m'] {
+/** The finite numbers of a record that `fits`, by track id. */
+function readRecords(stored: unknown, fits: (value: number) => boolean): SaveV1['best_m'] {
   return Object.fromEntries(
     Object.entries(isObject(stored) ? stored : {}).filter(
-      (entry): entry is [string, number] => Number.isFinite(entry[1]) && Number(entry[1]) >= 0,
+      (entry): entry is [string, number] => Number.isFinite(entry[1]) && fits(Number(entry[1])),
     ),
   );
 }
@@ -88,7 +95,9 @@ export function readSave(text: string | null): SaveV1 {
     coins: Number.isSafeInteger(coins) && Number(coins) >= 0 ? Number(coins) : 0,
     owned,
     blueprint: readBlueprint(stored.blueprint, owned),
-    best_m: readRecords(stored.best_m),
+    best_m: readRecords(stored.best_m, (m) => m >= 0),
+    best_s: readRecords(stored.best_s, (s) => s > 0),
+    computerCars: stored.computerCars === true,
   };
 }
 

@@ -1,4 +1,5 @@
 /** Coins and records, in memory. */
+import { TRACKS } from '../data/tracks';
 import type { SimResult } from '../sim/race';
 import { coinsFor, type Coins } from './coins';
 
@@ -6,6 +7,8 @@ export interface Progress {
   coins: number;
   /** Best distance by track id. */
   best_m: Readonly<Partial<Record<string, number>>>;
+  /** Best time of a finished run by track id. */
+  best_s: Readonly<Partial<Record<string, number>>>;
 }
 
 export type RunResult = SimResult & { place: number | null; coins: number };
@@ -16,22 +19,45 @@ export interface Applied {
   split: Coins;
   /** Strictly farther than any run on this track before, and at least 1 m: no star for "0 m". */
   newBest: boolean;
+  /** Finished strictly faster than before, or for the first time. */
+  newBestTime: boolean;
 }
 
-export const newProgress = (): Progress => ({ coins: 0, best_m: {} });
+export const newProgress = (): Progress => ({ coins: 0, best_m: {}, best_s: {} });
 
-export function applyResult(progress: Progress, trackId: string, result: SimResult): Applied {
-  const split = coinsFor(result);
+/** The record of a track; only what is really stored under that id. */
+export const recordOf = (records: Progress['best_m'], trackId: string): number | undefined =>
+  Object.hasOwn(records, trackId) ? records[trackId] : undefined;
+
+/** The first track is open; each other one once the track before it was driven to its end. */
+export function isOpen(best_m: Progress['best_m'], trackId: string): boolean {
+  const at = TRACKS.findIndex((track) => track.id === trackId);
+  if (at <= 0) return at === 0;
+  const before = TRACKS[at - 1]!;
+  return (recordOf(best_m, before.id) ?? 0) >= before.length_m;
+}
+
+export function applyResult(
+  progress: Progress,
+  trackId: string,
+  result: SimResult,
+  place: number | null = null,
+): Applied {
+  const split = coinsFor(result, place);
   const best = progress.best_m[trackId] ?? 0;
   // A car settling on its wheels can creep a few millimetres.
   const newBest = result.distance_m > best && result.distance_m >= 1;
+  const time = result.finished ? result.time_s : null;
+  const newBestTime = time !== null && time < (recordOf(progress.best_s, trackId) ?? Infinity);
   return {
     progress: {
       coins: progress.coins + split.total,
       best_m: { ...progress.best_m, [trackId]: Math.max(best, result.distance_m) },
+      best_s: newBestTime ? { ...progress.best_s, [trackId]: time } : progress.best_s,
     },
-    run: { ...result, place: null, coins: split.total },
+    run: { ...result, place, coins: split.total },
     split,
     newBest,
+    newBestTime,
   };
 }

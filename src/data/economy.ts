@@ -7,6 +7,8 @@ export const COIN_RATES = {
   /** Flips beyond these pay nothing: holding tilt farms them. */
   paidFlips: 3,
   finish: 100,
+  /** For 1st, 2nd and 3rd against the computer cars; 4th gets nothing. */
+  place: [100, 60, 30],
 } as const;
 
 /** Coins per plain brick. */

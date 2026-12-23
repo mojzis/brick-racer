@@ -17,7 +17,7 @@ describe('progress', () => {
     expect(first).toMatchObject({ newBest: true, run: { coins: 40, place: null, distance_m: 42 } });
     const second = applyResult(first.progress, 'meadow', run(25));
     expect(second.newBest).toBe(false);
-    expect(second.progress).toEqual({ coins: 60, best_m: { meadow: 42 } });
+    expect(second.progress).toEqual({ coins: 60, best_m: { meadow: 42 }, best_s: {} });
   });
 
   it('calls only a strictly farther run a new best', () => {
@@ -33,6 +33,6 @@ describe('progress', () => {
     const start = newProgress();
     const { progress } = applyResult(start, 'meadow', run(42));
     expect(applyResult(progress, 'hills', run(10)).progress.best_m).toEqual({ meadow: 42, hills: 10 });
-    expect(start).toEqual({ coins: 0, best_m: {} });
+    expect(start).toEqual({ coins: 0, best_m: {}, best_s: {} });
   });
 });

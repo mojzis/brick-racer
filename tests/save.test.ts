@@ -14,6 +14,8 @@ const NEW: SaveV1 = {
   owned: { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 },
   blueprint: { parts: [] },
   best_m: {},
+  best_s: {},
+  computerCars: false,
 };
 
 const FULL: SaveV1 = {
@@ -22,6 +24,8 @@ const FULL: SaveV1 = {
   owned: Object.fromEntries(IDS.map((id) => [id, 99])),
   blueprint: REF,
   best_m: { meadow: 199.5 },
+  best_s: { meadow: 21.4 },
+  computerCars: true,
 };
 
 /** A brick and a wheel that touch nothing. */
@@ -177,6 +181,8 @@ describe('save record', () => {
 
       const save = readSave(text);
       expect(Number.isSafeInteger(save.coins) && save.coins >= 0, text).toBe(true);
+      expect(Object.values(save.best_s).every((s) => Number.isFinite(s) && s! > 0), text).toBe(true);
+      expect(typeof save.computerCars, text).toBe('boolean');
       for (const [starter, count] of Object.entries(STARTER_INVENTORY)) {
         expect(save.owned[starter as PartId], text).toBeGreaterThanOrEqual(count);
       }
@@ -196,5 +202,44 @@ describe('save record', () => {
     }
     expect(parsed).toBeGreaterThanOrEqual(100);
     expect(withParts).toBeGreaterThanOrEqual(100);
+  });
+});
+
+describe('added save fields', () => {
+  it('added save fields: both are written and read back', () => {
+    const save = { ...NEW, best_s: { meadow: 20.6, hills: 24.7 }, computerCars: true };
+    expect(readSave(JSON.stringify(save))).toEqual(save);
+  });
+
+  it('added save fields: best times that are missing or not an object are none', () => {
+    for (const best_s of [undefined, null, 7, 'fast', [20]]) {
+      expect(read({ best_s }), String(best_s)).toEqual({ ...FULL, best_s: {} });
+    }
+  });
+
+  it('added save fields: a time that is not finite or not above 0 is dropped alone', () => {
+    const best_s = { meadow: 20.6, a: 0, b: -3, c: '9', d: null, e: 7 };
+    const text = JSON.stringify({ ...FULL, best_s }).replace('"e":7', '"e":1e999');
+    expect(readSave(text)).toEqual({ ...FULL, best_s: { meadow: 20.6 } });
+  });
+
+  it('added save fields: the toggle is on only when stored as true', () => {
+    for (const computerCars of [undefined, null, 1, 'true', {}, false]) {
+      expect(read({ computerCars }), String(computerCars)).toEqual({ ...FULL, computerCars: false });
+    }
+    expect(read({ computerCars: true }).computerCars).toBe(true);
+  });
+
+  it('added save fields: a record from before them keeps everything else', () => {
+    const text =
+      '{"version":1,"coins":540,"owned":{"wheel-t1":2},' +
+      '"blueprint":{"parts":[{"id":"seat","x":5,"y":2}]},"best_m":{"meadow":200}}';
+    expect(readSave(text)).toEqual({
+      ...NEW,
+      coins: 540,
+      owned: { ...STARTER_INVENTORY, 'wheel-t1': 2 },
+      blueprint: { parts: [{ id: 'seat', x: 5, y: 2 }] },
+      best_m: { meadow: 200 },
+    });
   });
 });

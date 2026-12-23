@@ -26,7 +26,7 @@ describe('coins', () => {
 
   it('coins are split by source', () => {
     const split = coinsFor(run({ distance_m: 200, finished: true, airtime_s: 2.5, flips: 2 }));
-    expect(split).toEqual({ distance: 200, air: 20, flips: 100, finish: 100, total: 420 });
+    expect(split).toEqual({ distance: 200, air: 20, flips: 100, finish: 100, place: 0, total: 420 });
   });
 
   it.each([

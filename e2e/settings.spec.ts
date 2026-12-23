@@ -19,6 +19,8 @@ const NEW = {
   owned: { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 },
   blueprint: { parts: [] },
   best_m: {},
+  best_s: {},
+  computerCars: false,
 };
 
 const HOLD = '#start-over-hold';
