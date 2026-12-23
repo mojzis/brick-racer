@@ -22,10 +22,10 @@ export const GAS_ICON = svg('<path d="M3 4l9 8-9 8zM12 4l9 8-9 8z" />');
 
 export const BRAKE_ICON = svg('<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" />');
 
-const TURN = '<path d="M12 4a8 8 0 1 1-8 8h3a5 5 0 1 0 5-5v3L6 5.500 12 1z" />';
+const TURN = '<path d="M12 4a8 8 0 1 1-8 8h3a5 5 0 1 0 5-5v3L6 5.5 12 1z" />';
 /** Anticlockwise: the nose of a car facing right goes up. */
-export const TILT_UP_ICON = svg(`<g transform="matrix(-1 0 0 1 24 0)">${TURN}</g>`);
-export const TILT_DOWN_ICON = svg(TURN);
+export const TILT_UP_ICON = svg(TURN);
+export const TILT_DOWN_ICON = svg(`<g transform="matrix(-1 0 0 1 24 0)">${TURN}</g>`);
 
 export const DISTANCE_ICON = svg(
   '<path d="M7 3h3L7 21H3zM14 3h3l4 18h-4zM11 4h2v4h-2zM11 10h2v4h-2zM11 16h2v4h-2z" />',

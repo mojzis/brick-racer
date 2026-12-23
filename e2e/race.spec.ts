@@ -290,6 +290,7 @@ test('results after a crash, then a run stopped at once', async ({ page, isMobil
   await page.keyboard.up('ArrowRight');
 
   await expect(results(page)).toHaveAttribute('data-end', 'head');
+  await expect(page.locator('#stage')).not.toHaveAttribute('data-car');
   const best = await result(page, 'best');
   expect(best).toBeGreaterThan(10);
   expect(await result(page, 'distance')).toBe(best);

@@ -80,8 +80,11 @@ export function createRaceScreen(
     run.height_m = followHeight(run.height_m, seat.y_m);
     const camera = cameraAt(seat.x_m, run.height_m, width, height);
     drawRace(ctx, width, height, camera, run.course, view);
-    const at = toScreen(camera, seat.x_m, seat.y_m);
-    stage.dataset.car = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+    // Behind the results the frame is only a backdrop.
+    if (!run.reported) {
+      const at = toScreen(camera, seat.x_m, seat.y_m);
+      stage.dataset.car = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+    }
 
     const metres = String(Math.floor(run.current.distance_m));
     distance.dataset.value = metres;
@@ -109,6 +112,7 @@ export function createRaceScreen(
     run.reported = true;
     stopLoop();
     controls.enable(false);
+    delete stage.dataset.car;
     run.race.quit();
     onEnd(MEADOW.id, run.race.result!);
   }

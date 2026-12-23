@@ -14,7 +14,7 @@ export interface Applied {
   progress: Progress;
   run: RunResult;
   split: Coins;
-  /** Strictly farther than any run on this track before. */
+  /** Strictly farther than any run on this track before, and at least 1 m: no star for "0 m". */
   newBest: boolean;
 }
 
@@ -23,7 +23,8 @@ export const newProgress = (): Progress => ({ coins: 0, best_m: {} });
 export function applyResult(progress: Progress, trackId: string, result: SimResult): Applied {
   const split = coinsFor(result);
   const best = progress.best_m[trackId] ?? 0;
-  const newBest = result.distance_m > best;
+  // A car settling on its wheels can creep a few millimetres.
+  const newBest = result.distance_m > best && result.distance_m >= 1;
   return {
     progress: {
       coins: progress.coins + split.total,

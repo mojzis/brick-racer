@@ -25,6 +25,8 @@ describe('progress', () => {
     expect(applyResult(progress, 'meadow', run(42)).newBest).toBe(false);
     expect(applyResult(progress, 'meadow', run(42.1)).newBest).toBe(true);
     expect(applyResult(newProgress(), 'meadow', run(0)).newBest).toBe(false);
+    // Settling on the wheels, shown as "0 m".
+    expect(applyResult(newProgress(), 'meadow', run(0.002)).newBest).toBe(false);
   });
 
   it('keeps records per track and leaves the input alone', () => {
