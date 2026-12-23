@@ -1,40 +1,61 @@
-/** Wires the screens to the stage and switches between garage and race. */
-import { drawRaceStub } from '../render/draw-garage';
+/** Wires the screens to the stage and switches between garage, race and results. */
+import { applyResult, newProgress } from '../game/progress';
 import { element } from './dom';
 import { cancelDrag, listenForDrags } from './drag';
 import { createGarageScreen } from './garage-screen';
 import { BACK_ICON } from './icons';
+import { createRaceScreen } from './race-screen';
+import { createResultsScreen } from './results-screen';
 import { sizeStage } from './stage';
+
+type Screen = 'garage' | 'race' | 'results';
 
 export function startApp(): void {
   const stage = element<HTMLCanvasElement>('#stage');
   const ctx = stage.getContext('2d');
   if (!ctx) throw new Error('canvas #stage is not available');
-  const garageEl = element('[data-screen="garage"]');
-  const raceEl = element('[data-screen="race"]');
+  const screens = (['garage', 'race', 'results'] as const).map(
+    (name) => [name, element(`[data-screen="${name}"]`)] as const,
+  );
   const back = element('#back');
   back.innerHTML = BACK_ICON;
 
   let size = sizeStage(stage, ctx);
+  let screen: Screen = 'garage';
+  let progress = newProgress();
   const garage = createGarageScreen(stage, ctx, redraw);
+  const results = createResultsScreen(() => show('garage'));
+  const race = createRaceScreen(stage, ctx, (trackId, result) => {
+    const applied = applyResult(progress, trackId, result);
+    progress = applied.progress;
+    results.show(applied, progress.coins, progress.best_m[trackId] ?? 0);
+    show('results');
+  });
 
   function redraw(): void {
     if (size.width === 0 || size.height === 0) return;
-    if (raceEl.hidden) garage.draw(size.width, size.height);
-    else drawRaceStub(ctx!, size.width, size.height, garage.blueprint());
+    // Behind the results stays the last frame of the race.
+    if (screen === 'garage') garage.draw(size.width, size.height);
+    else race.draw(size.width, size.height);
   }
 
-  function show(screen: 'garage' | 'race'): void {
+  function show(next: Screen): void {
     cancelDrag();
-    garageEl.hidden = screen !== 'garage';
-    raceEl.hidden = screen !== 'race';
+    screen = next;
+    for (const [name, el] of screens) el.hidden = name !== next;
+    if (next === 'garage') race.close();
     redraw();
   }
 
-  element('#race').addEventListener('click', () => show('race'));
-  back.addEventListener('click', () => show('garage'));
+  element('#race').addEventListener('click', () => {
+    show('race');
+    race.start(garage.blueprint());
+    redraw();
+  });
+  back.addEventListener('click', () => race.end());
   window.addEventListener('resize', () => {
     cancelDrag();
+    race.releaseControls();
     size = sizeStage(stage, ctx);
     redraw();
   });

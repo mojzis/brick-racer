@@ -17,3 +17,54 @@ export const LOOSE_ICON = svg(
 export const BACK_ICON = svg(
   '<path d="M11 4 3 12l8 8v-5h10V9H11z" />',
 );
+
+export const GAS_ICON = svg('<path d="M3 4l9 8-9 8zM12 4l9 8-9 8z" />');
+
+export const BRAKE_ICON = svg('<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" />');
+
+const TURN = '<path d="M12 4a8 8 0 1 1-8 8h3a5 5 0 1 0 5-5v3L6 5.500 12 1z" />';
+/** Anticlockwise: the nose of a car facing right goes up. */
+export const TILT_UP_ICON = svg(`<g transform="matrix(-1 0 0 1 24 0)">${TURN}</g>`);
+export const TILT_DOWN_ICON = svg(TURN);
+
+export const DISTANCE_ICON = svg(
+  '<path d="M7 3h3L7 21H3zM14 3h3l4 18h-4zM11 4h2v4h-2zM11 10h2v4h-2zM11 16h2v4h-2z" />',
+);
+
+/** A cup. */
+export const BEST_ICON = svg(
+  '<path d="M6 3h12v5a6 6 0 0 1-4.500 5.800V18H17v3H7v-3h3.500v-4.200A6 6 0 0 1 6 8zM2 5h3v5C3 9 2 7 2 5zM22 5h-3v5c2-1 3-3 3-5z" />',
+);
+
+export const STAR_ICON = svg(
+  '<path d="m12 1 3.400 7 7.600 1.100-5.500 5.400 1.300 7.600-6.800-3.600-6.800 3.600 1.300-7.600L1 9.100 8.600 8z" fill="#ffd23f" stroke="#1d2733" />',
+);
+
+const coin = (x: number, y: number) =>
+  `<circle cx="${x}" cy="${y}" r="6" fill="#ffd23f" stroke="#1d2733" stroke-width="1.500" />`;
+export const COIN_ICON = svg(coin(12, 12));
+export const TOTAL_ICON = svg(coin(9, 15) + coin(15, 14) + coin(12, 8));
+
+/** A car wheel in the air above the ground. */
+export const AIR_ICON = svg(
+  '<circle cx="14" cy="8" r="5" /><path d="M2 6h5v2H2zM3 11h5v2H3zM2 19h20v3H2z" />',
+);
+
+export const FLIP_ICON = TILT_UP_ICON;
+
+/** A helmet and a bang. */
+export const CRASH_ICON = svg(
+  '<path d="M3 18a8 8 0 0 1 16 0v1H3z" fill="#e8553d" /><path d="M2 20h20v2H2z" />' +
+    '<path d="m17 1 1.500 4L23 4l-3 3.500 3 2.500-4.500.5L18 15l-2.500-4-4 1.500L13 8 9 6l4.500-.5L13 1.500 16 4z" fill="#ffd23f" stroke="#1d2733" />',
+);
+
+export const BATTERY_EMPTY_ICON = svg(
+  '<path d="M2 6h18v4h2v4h-2v4H2zm2 2v8h14V8z" /><path d="M6 10h2v4H6z" fill="#b3001b" />',
+);
+
+/** A raised hand. */
+export const QUIT_ICON = svg(
+  '<path d="M7 11V5h2.500v6h.5V3h2.500v8h.5V4h2.500v7h.5V6H18v9a7 7 0 0 1-12 5l-4-6 2-1.500 3 3z" />',
+);
+
+export const GARAGE_ICON = svg('<path d="M2 10 12 3l10 7v11h-3v-9H5v9H2zM7 14h10v2H7zM7 18h10v2H7z" />');

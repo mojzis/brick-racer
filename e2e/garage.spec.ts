@@ -1,131 +1,29 @@
-import { devices, expect, test, type CDPSession, type Page } from '@playwright/test';
-
-/** The starter car, in an order the garage accepts; literals, like `tests/cars.ts`. */
-const REF: [string, number, number][] = [
-  ['brick-2x1', 2, 1],
-  ['brick-2x1', 4, 1],
-  ['brick-2x1', 6, 1],
-  ['wheel-small', 2, 0],
-  ['wheel-small', 7, 0],
-  ['motor-small', 3, 2],
-  ['battery-small', 7, 2],
-  ['seat', 5, 2],
-];
-const SIZES: Record<string, [number, number]> = { seat: [1, 2], 'brick-2x1': [2, 1] };
-const STARTER = { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 };
-const GRID_HEIGHT = 8;
-
-interface Point {
-  x: number;
-  y: number;
-}
-type Part = { id: string; x: number; y: number };
-type Drag = (page: Page, from: Point, to: Point) => Promise<void>;
-
-/** Listens before navigating, so errors during load are caught. */
-async function open(page: Page): Promise<string[]> {
-  const problems: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`);
-  });
-  page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-  page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
-  page.on('response', (r) => {
-    if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
-  });
-  await page.goto('./', { waitUntil: 'networkidle' });
-  return problems;
-}
-
-/** Screen point in the middle of the cells a part would take. */
-async function cell(page: Page, x: number, y: number, id = 'brick-2x1'): Promise<Point> {
-  const [w, h] = SIZES[id] ?? [1, 1];
-  const d = await page.locator('#stage').evaluate((el) => ({ ...(el as HTMLElement).dataset }));
-  const side = Number(d.gridCell);
-  return {
-    x: Number(d.gridLeft) + (x + w / 2) * side,
-    y: Number(d.gridTop) + (GRID_HEIGHT - y - h / 2) * side,
-  };
-}
-
-async function centre(page: Page, selector: string): Promise<Point> {
-  const box = await page.locator(selector).boundingBox();
-  if (!box) throw new Error(`${selector} has no box`);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-const slot = (page: Page, id: string) => centre(page, `[data-tray="${id}"]`);
-
-const mouseDrag: Drag = async (page, from, to) => {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 5 });
-  await page.mouse.up();
-};
-
-const sessions = new WeakMap<Page, CDPSession>();
-
-/** Real touch: `page.mouse` only ever sends mouse pointer events. */
-async function touch(page: Page, type: 'Start' | 'Move' | 'End' | 'Cancel', ...points: Point[]) {
-  let session = sessions.get(page);
-  if (!session) {
-    session = await page.context().newCDPSession(page);
-    sessions.set(page, session);
-  }
-  await session.send('Input.dispatchTouchEvent', {
-    type: `touch${type}`,
-    touchPoints: points.map((p, id) => ({ ...p, id })),
-  });
-}
-
-async function touchMoves(page: Page, from: Point, to: Point): Promise<void> {
-  for (let i = 1; i <= 5; i++) {
-    await touch(page, 'Move', {
-      x: from.x + ((to.x - from.x) * i) / 5,
-      y: from.y + ((to.y - from.y) * i) / 5,
-    });
-  }
-}
-
-const touchDrag: Drag = async (page, from, to) => {
-  await touch(page, 'Start', from);
-  await touchMoves(page, from, to);
-  await touch(page, 'End');
-};
-
-const dragFor = (isMobile: boolean): Drag => (isMobile ? touchDrag : mouseDrag);
-
-async function blueprint(page: Page): Promise<Part[]> {
-  return JSON.parse((await page.locator('#stage').getAttribute('data-blueprint')) ?? 'null');
-}
+import { devices, expect, test, type Page } from '@playwright/test';
+import {
+  STARTER,
+  GRID_HEIGHT,
+  open,
+  cell,
+  slot,
+  mouseDrag,
+  touch,
+  touchMoves,
+  touchDrag,
+  dragFor,
+  blueprint,
+  counts,
+  state,
+  add,
+  build,
+  resize,
+  type Point,
+  type Drag,
+} from './helpers';
 
 async function looseNames(page: Page): Promise<string[]> {
   const parts = await blueprint(page);
   const loose: number[] = JSON.parse((await page.locator('#stage').getAttribute('data-loose'))!);
   return loose.map((i) => `${parts[i]!.id} ${parts[i]!.x},${parts[i]!.y}`).sort();
-}
-
-async function counts(page: Page): Promise<Record<string, number>> {
-  return Object.fromEntries(
-    await page
-      .locator('[data-tray]')
-      .evaluateAll((slots) =>
-        slots.map((s) => [(s as HTMLElement).dataset.tray, Number((s as HTMLElement).dataset.count)]),
-      ),
-  );
-}
-
-const state = async (page: Page) => ({
-  parts: await blueprint(page),
-  counts: await counts(page),
-});
-
-async function add(page: Page, drag: Drag, id: string, x: number, y: number): Promise<void> {
-  await drag(page, await slot(page, id), await cell(page, x, y, id));
-}
-
-async function build(page: Page, drag: Drag, parts = REF): Promise<void> {
-  for (const [id, x, y] of parts) await add(page, drag, id, x, y);
 }
 
 const needs = (page: Page) =>
@@ -138,15 +36,6 @@ async function pixel(page: Page, x: number, y: number): Promise<string> {
   const at = await cell(page, x, y, 'motor-small');
   const shot = await page.screenshot({ clip: { x: at.x - 8, y: at.y - 8, width: 1, height: 1 } });
   return shot.toString('base64');
-}
-
-/** Resizes and waits for the page to have drawn the new layout. */
-async function resize(page: Page, width: number, height: number): Promise<void> {
-  await page.setViewportSize({ width, height });
-  await page.waitForFunction(([w]) => window.innerWidth === w, [width]);
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
 }
 
 test('a new game shows an empty grid, the starter parts and what the car needs', async ({ page }) => {
@@ -297,6 +186,9 @@ test('Race shows the built car and back returns to the same garage', async ({ pa
   expect(await blueprint(page)).toEqual(before.parts);
 
   await press('#back');
+  await expect(page.locator('[data-screen="results"]')).toBeVisible();
+  await expect(page.locator('#to-garage')).toBeEnabled();
+  await press('#to-garage');
   await expect(page.locator('[data-screen="garage"]')).toBeVisible();
   await expect(page.locator('[data-screen="race"]')).toBeHidden();
   expect(await state(page)).toEqual(before);

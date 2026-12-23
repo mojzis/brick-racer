@@ -1,4 +1,4 @@
-/** Draws the build grid, and the built car on flat ground for the race stub. */
+/** Draws the build grid with the parts on it. */
 import { GRID } from '../data/grid';
 import { findPart, type Blueprint } from '../sim/geometry';
 import { drawPart } from './draw-part';
@@ -101,32 +101,4 @@ function markTarget(
   const colour = allowed ? '#0b6b2b' : '#b3001b';
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
   badge(ctx, r.left + r.width, r.top, cell * 0.3, colour, allowed ? '✓' : '✗');
-}
-
-/** The car centred on flat ground. */
-export function drawRaceStub(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  blueprint: Blueprint,
-): void {
-  const placed = blueprint.parts.flatMap((p) => {
-    const part = findPart(p.id);
-    return part ? [{ part, x: p.x, y: p.y }] : [];
-  });
-  const minX = Math.min(...placed.map((p) => p.x));
-  const maxX = Math.max(...placed.map((p) => p.x + p.part.w));
-  const minY = Math.min(...placed.map((p) => p.y));
-  const cell = Math.floor(Math.min(width / (GRID.width + 2), height / (GRID.height + 3)));
-  const groundTop = Math.round(height * 0.8);
-
-  ctx.fillStyle = SKY;
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#5cb85c';
-  ctx.fillRect(0, groundTop, width, height - groundTop);
-  const left = (width - (maxX - minX) * cell) / 2;
-  for (const { part, x, y } of placed) {
-    const top = groundTop - (y - minY + part.h) * cell;
-    drawPart(ctx, part, left + (x - minX) * cell, top, cell);
-  }
 }

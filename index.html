@@ -16,7 +16,35 @@
       </div>
     </main>
     <main class="screen" data-screen="race" hidden>
-      <button id="back" type="button" aria-label="Back to the garage"></button>
+      <button id="back" type="button" aria-label="End the run"></button>
+      <div id="hud">
+        <div data-hud="distance" data-value="0" aria-label="Distance">0 m</div>
+        <div data-hud="battery" data-value="1" role="img" aria-label="Battery"><span class="charge"></span></div>
+      </div>
+      <div class="pad left">
+        <button type="button" data-control="tilt-up" aria-label="Nose up"></button>
+        <button type="button" data-control="tilt-down" aria-label="Nose down"></button>
+      </div>
+      <div class="pad right">
+        <button type="button" data-control="brake" aria-label="Brake"></button>
+        <button type="button" data-control="gas" aria-label="Gas"></button>
+      </div>
+    </main>
+    <main class="screen" data-screen="results" hidden>
+      <div id="card">
+        <div id="end-picture" role="img"></div>
+        <div id="numbers">
+          <div data-result="distance" role="group"><span class="icon"></span><span class="value"></span></div>
+          <div data-result="best" role="group">
+            <span class="icon"></span><span class="value"></span>
+            <span id="new-best" role="img" aria-label="New best" hidden></span>
+          </div>
+          <div data-result="coins" role="group"><span class="icon"></span><span class="value"></span></div>
+          <div data-result="total" role="group"><span class="icon"></span><span class="value"></span></div>
+        </div>
+        <div id="split"></div>
+        <button id="to-garage" type="button" aria-label="To the garage"></button>
+      </div>
     </main>
     <canvas id="ghost" aria-hidden="true" hidden></canvas>
     <div id="rotate" role="img" aria-label="Turn your phone">

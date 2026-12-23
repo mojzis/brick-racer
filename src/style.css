@@ -190,3 +190,145 @@ button {
     display: flex;
   }
 }
+
+#hud {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  font-size: 28px;
+  font-weight: bold;
+}
+
+[data-hud='battery'] {
+  width: 120px;
+  height: 18px;
+  border: 2px solid #1d2733;
+  border-radius: 5px;
+  background: #fff;
+  overflow: hidden;
+}
+
+[data-hud='battery'] .charge {
+  display: block;
+  height: 100%;
+  background: #3f9e4d;
+}
+
+/* 72 px on a 360 px high phone, never under 56 px. */
+.pad {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  display: flex;
+  gap: 12px;
+}
+
+.pad.left {
+  left: calc(env(safe-area-inset-left) + 12px);
+}
+
+.pad.right {
+  right: calc(env(safe-area-inset-right) + 12px);
+}
+
+[data-control] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(56px, 20vh, 96px);
+  height: clamp(56px, 20vh, 96px);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 75%);
+  touch-action: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+[data-control='gas'] svg {
+  fill: #0b6b2b;
+}
+
+[data-control='brake'] svg {
+  fill: #b3001b;
+}
+
+[data-control][data-on] {
+  background: #ffd23f;
+  transform: scale(0.94);
+}
+
+[data-control] svg {
+  width: 55%;
+  height: 55%;
+  fill: currentColor;
+}
+
+[data-screen='results'] {
+  align-items: center;
+  justify-content: center;
+}
+
+#card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  padding: 10px 24px;
+  border: 3px solid #1d2733;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 26px;
+  font-weight: bold;
+  pointer-events: auto;
+}
+
+#card svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#card #end-picture svg {
+  width: 56px;
+  height: 56px;
+}
+
+#numbers {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 32px;
+}
+
+#numbers > div,
+#split,
+#split span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#split {
+  gap: 20px;
+  min-height: 32px;
+  font-size: 20px;
+}
+
+#to-garage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 64px;
+  background: #ffd23f;
+  cursor: pointer;
+}
+
+#to-garage:disabled {
+  opacity: 0.4;
+}

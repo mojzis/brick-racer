@@ -1,0 +1,140 @@
+/** Shared by the browser tests: opening the app, building a car, mouse and touch. */
+import { type CDPSession, type Page } from '@playwright/test';
+
+/** The starter car, in an order the garage accepts; literals, like `tests/cars.ts`. */
+export const REF: [string, number, number][] = [
+  ['brick-2x1', 2, 1],
+  ['brick-2x1', 4, 1],
+  ['brick-2x1', 6, 1],
+  ['wheel-small', 2, 0],
+  ['wheel-small', 7, 0],
+  ['motor-small', 3, 2],
+  ['battery-small', 7, 2],
+  ['seat', 5, 2],
+];
+const SIZES: Record<string, [number, number]> = { seat: [1, 2], 'brick-2x1': [2, 1] };
+export const STARTER = { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 };
+export const GRID_HEIGHT = 8;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+type Part = { id: string; x: number; y: number };
+export type Drag = (page: Page, from: Point, to: Point) => Promise<void>;
+
+/** Listens before navigating, so errors during load are caught. */
+export async function open(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+  page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
+  page.on('response', (r) => {
+    if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
+  });
+  await page.goto('./', { waitUntil: 'networkidle' });
+  return problems;
+}
+
+/** Screen point in the middle of the cells a part would take. */
+export async function cell(page: Page, x: number, y: number, id = 'brick-2x1'): Promise<Point> {
+  const [w, h] = SIZES[id] ?? [1, 1];
+  const d = await page.locator('#stage').evaluate((el) => ({ ...(el as HTMLElement).dataset }));
+  const side = Number(d.gridCell);
+  return {
+    x: Number(d.gridLeft) + (x + w / 2) * side,
+    y: Number(d.gridTop) + (GRID_HEIGHT - y - h / 2) * side,
+  };
+}
+
+export async function centre(page: Page, selector: string): Promise<Point> {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) throw new Error(`${selector} has no box`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+export const slot = (page: Page, id: string) => centre(page, `[data-tray="${id}"]`);
+
+export const mouseDrag: Drag = async (page, from, to) => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+};
+
+const sessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * Real touch: `page.mouse` only ever sends mouse pointer events. A finger is numbered by
+ * its `id`, else by its place in the list; the one listed in `End` is the one lifted.
+ */
+export async function touch(
+  page: Page,
+  type: 'Start' | 'Move' | 'End' | 'Cancel',
+  ...points: (Point & { id?: number })[]
+) {
+  let session = sessions.get(page);
+  if (!session) {
+    session = await page.context().newCDPSession(page);
+    sessions.set(page, session);
+  }
+  await session.send('Input.dispatchTouchEvent', {
+    type: `touch${type}`,
+    touchPoints: points.map((p, i) => ({ ...p, id: p.id ?? i })),
+  });
+}
+
+export async function touchMoves(page: Page, from: Point, to: Point): Promise<void> {
+  for (let i = 1; i <= 5; i++) {
+    await touch(page, 'Move', {
+      x: from.x + ((to.x - from.x) * i) / 5,
+      y: from.y + ((to.y - from.y) * i) / 5,
+    });
+  }
+}
+
+export const touchDrag: Drag = async (page, from, to) => {
+  await touch(page, 'Start', from);
+  await touchMoves(page, from, to);
+  await touch(page, 'End');
+};
+
+export const dragFor = (isMobile: boolean): Drag => (isMobile ? touchDrag : mouseDrag);
+
+export async function blueprint(page: Page): Promise<Part[]> {
+  return JSON.parse((await page.locator('#stage').getAttribute('data-blueprint')) ?? 'null');
+}
+
+export async function counts(page: Page): Promise<Record<string, number>> {
+  return Object.fromEntries(
+    await page
+      .locator('[data-tray]')
+      .evaluateAll((slots) =>
+        slots.map((s) => [(s as HTMLElement).dataset.tray, Number((s as HTMLElement).dataset.count)]),
+      ),
+  );
+}
+
+export const state = async (page: Page) => ({
+  parts: await blueprint(page),
+  counts: await counts(page),
+});
+
+export async function add(page: Page, drag: Drag, id: string, x: number, y: number): Promise<void> {
+  await drag(page, await slot(page, id), await cell(page, x, y, id));
+}
+
+export async function build(page: Page, drag: Drag, parts = REF): Promise<void> {
+  for (const [id, x, y] of parts) await add(page, drag, id, x, y);
+}
+
+/** Resizes and waits for the page to have drawn the new layout. */
+export async function resize(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction(([w]) => window.innerWidth === w, [width]);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}
