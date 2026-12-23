@@ -2,6 +2,8 @@
 export const PHYSICS = {
   gravity_m_s2: 10,
   step_s: 1 / 60,
+  /** Most steps one drawn frame catches up; time beyond that is dropped. */
+  maxStepsPerFrame: 6,
   velocityIterations: 20,
   positionIterations: 3,
   friction: { ground: 0.9, wheel: 1.2, body: 0.5 },
