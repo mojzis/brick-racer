@@ -25,6 +25,9 @@ and with the same run results as before (C4).
 
 **Consequences:** a new effect needs something visible in a view. When any other e2e test fails, C19
 doesn't run. `-g C19` without `--no-deps` runs the whole suite first.
+`race-draw` sees the canvas calls, not the rasterising after them. Without a GPU that part is larger:
+a gradient over the whole sky took a frame from 2.5 to 6.9 ms and the e2e suite from 3.7 to 6.9 min with
+C19 unmoved. So the sky is 64 plain bands. After a change of the backdrop compare the suite's time too.
 → [architecture](../architecture.md).
 
 **Alternatives:**

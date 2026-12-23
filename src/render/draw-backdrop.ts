@@ -14,12 +14,31 @@ const RIM = 0.01;
 /** Below this every layer is solid. */
 const FOOT = 0.66;
 
+/** One tone per band: the steps are too small to see. */
+const SKY_BANDS = 64;
+
+/** Between two `#rrggbb` colours. */
+function mix(from: string, to: string, share: number): string {
+  const [a, b] = [from, to].map((colour) => Number.parseInt(colour.slice(1), 16)) as [number, number];
+  let mixed = 0;
+  for (const shift of [16, 8, 0]) {
+    const [x, y] = [(a >> shift) & 255, (b >> shift) & 255];
+    mixed |= Math.round(x + (y - x) * share) << shift;
+  }
+  return `#${mixed.toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * From the top tone to the one at the horizon. Plain bands and no canvas gradient: without a
+ * GPU a gradient over the whole screen takes longer than all the rest of a frame.
+ */
 export function fillSky(ctx: Ctx, width: number, height: number, { top, low }: TrackLook['sky']): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, height * FOOT);
-  sky.addColorStop(0, top);
-  sky.addColorStop(1, low);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
+  const band = (height * FOOT) / SKY_BANDS;
+  for (let i = 0; i < SKY_BANDS; i++) {
+    ctx.fillStyle = top.startsWith('#') ? mix(top, low, i / (SKY_BANDS - 1)) : top;
+    // A little into the next one, which then covers it: no seam.
+    ctx.fillRect(0, i * band, width, i === SKY_BANDS - 1 ? height : band + 1);
+  }
 }
 
 /** `progress` is the share of the track that lies behind the car. */
@@ -46,8 +65,8 @@ const vary = (values: readonly number[], i: number): number =>
   values[((i % values.length) + values.length) % values.length]!;
 
 /**
- * Adds thing number `i` to the path, its middle at `x`; `u` is the screen's height. Every
- * outline runs clockwise, so that things that overlap leave no hole.
+ * Fills thing number `i`, its middle at `x`, in the colour that is set; `u` is the screen's
+ * height. Simple shapes one by one: without a GPU one path of them all takes longer.
  */
 type Shape = {
   /** Between the middles of two neighbours. */
@@ -56,19 +75,30 @@ type Shape = {
   reach: number;
   /** Solid from its foot down to the bottom of the screen. */
   solid: boolean;
-  add(ctx: Ctx, i: number, x: number, top: number, u: number): void;
+  fill(ctx: Ctx, i: number, x: number, top: number, u: number): void;
 };
 
-const circle = (ctx: Ctx, x: number, y: number, r: number) => {
-  ctx.moveTo(x + r, y);
+const disc = (ctx: Ctx, x: number, y: number, r: number) => {
+  ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
 };
 
-/** A ring: its hole runs the other way round. */
 const tyre = (ctx: Ctx, x: number, y: number, r: number) => {
-  circle(ctx, x, y, r);
-  ctx.moveTo(x + r * 0.45, y);
-  ctx.arc(x, y, r * 0.45, 0, Math.PI * 2, true);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.72, 0, Math.PI * 2);
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = r * 0.56;
+  ctx.stroke();
+};
+
+/** The part of a circle above `foot`; its middle lies below that. */
+const dome = (ctx: Ctx, x: number, crest: number, r: number, foot: number) => {
+  const y = crest + r;
+  const from = Math.asin(Math.min(1, (y - foot) / r));
+  ctx.beginPath();
+  ctx.arc(x, y, r, Math.PI + from, 2 * Math.PI - from);
+  ctx.fill();
 };
 
 const SHAPES: Record<Layer['shape'], Shape> = {
@@ -76,37 +106,37 @@ const SHAPES: Record<Layer['shape'], Shape> = {
     gap: 0.85,
     reach: 0.25,
     solid: false,
-    add(ctx, i, x, top, u) {
+    fill(ctx, i, x, top, u) {
       const size = u * vary([0.055, 0.04, 0.048], i);
       const y = top + u * vary([0.06, 0.16, 0.1, 0.2], i);
-      circle(ctx, x - size * 1.5, y, size * 0.75);
-      circle(ctx, x - size * 0.2, y - size * 0.35, size * 1.1);
-      circle(ctx, x + size * 1.4, y, size * 0.8);
-      ctx.rect(x - size * 1.5, y, size * 2.9, size * 0.75);
+      disc(ctx, x - size * 1.5, y, size * 0.75);
+      disc(ctx, x - size * 0.2, y - size * 0.35, size * 1.1);
+      disc(ctx, x + size * 1.4, y, size * 0.8);
+      ctx.fillRect(x - size * 1.5, y, size * 2.9, size * 0.75);
     },
   },
   round: {
     gap: 0.5,
     reach: 0.6,
     solid: true,
-    add(ctx, i, x, top, u) {
+    fill(ctx, i, x, top, u) {
       const r = u * vary([0.55, 0.38, 0.46], i);
-      circle(ctx, x, top + r + u * vary([0, 0.07, 0.03, 0.09], i), r);
+      dome(ctx, x, top + u * vary([0, 0.07, 0.03, 0.09], i), r, u * (FOOT + 0.02));
     },
   },
   trees: {
     gap: 0.42,
     reach: 0.6,
     solid: true,
-    add(ctx, i, x, top, u) {
+    fill(ctx, i, x, top, u) {
       const r = u * vary([0.5, 0.42], i);
       const crest = top + u * vary([0.07, 0.1, 0.085], i);
-      circle(ctx, x, crest + r, r);
+      dome(ctx, x, crest, r, u * (FOOT + 0.02));
       const size = u * vary([0.035, 0.028, 0.04], i);
-      for (const [dx, by] of vary([0, 1], i) ? TREES.two : TREES.three) {
+      for (const [dx, by] of vary([0, 1], i) ? TREES.two : TREES.one) {
         const at = x + dx * u;
-        ctx.rect(at - size * 0.16, crest - size * 0.4, size * 0.32, size * 1.6);
-        circle(ctx, at, crest - size * by, size);
+        ctx.fillRect(at - size * 0.16, crest - size * 0.4, size * 0.32, size * 1.6);
+        disc(ctx, at, crest - size * by, size);
       }
     },
   },
@@ -114,9 +144,10 @@ const SHAPES: Record<Layer['shape'], Shape> = {
     gap: 0.46,
     reach: 0.6,
     solid: true,
-    add(ctx, i, x, top, u) {
+    fill(ctx, i, x, top, u) {
       const y = top + u * vary([0, 0.1, 0.04, 0.12, 0.07], i);
       const [foot, half] = [u * (FOOT + 0.02), u * vary([0.5, 0.36, 0.42], i)];
+      ctx.beginPath();
       ctx.moveTo(x - half, foot);
       ctx.lineTo(x - half * 0.36, y + (foot - y) * 0.3);
       ctx.lineTo(x - half * 0.22, y + (foot - y) * 0.27);
@@ -124,14 +155,14 @@ const SHAPES: Record<Layer['shape'], Shape> = {
       ctx.lineTo(x + half * 0.3, y + (foot - y) * 0.36);
       ctx.lineTo(x + half * 0.42, y + (foot - y) * 0.38);
       ctx.lineTo(x + half, foot);
-      ctx.closePath();
+      ctx.fill();
     },
   },
   heaps: {
     gap: 0.44,
     reach: 0.32,
     solid: true,
-    add(ctx, i, x, top, u) {
+    fill(ctx, i, x, top, u) {
       const foot = u * (FOOT + 0.02);
       // Crates of falling size on one another, and a tyre leaning on them.
       const tall = foot - top;
@@ -140,7 +171,7 @@ const SHAPES: Record<Layer['shape'], Shape> = {
       for (let level = 0; level < crates; level++) {
         const w = side * vary([1.7, 1.2, 1.4], i + level);
         const y = foot - side * (level + 1);
-        ctx.rect(x - w / 2 + side * vary([0, 0.25, -0.2], i + level), y, w, side);
+        ctx.fillRect(x - w / 2 + side * vary([0, 0.25, -0.2], i + level), y, w, side + 1);
       }
       const r = side * 0.55;
       tyre(ctx, x + side * 1.35, foot - r * 1.1, r);
@@ -152,26 +183,24 @@ const SHAPES: Record<Layer['shape'], Shape> = {
 
 /** Middles and heights over the crest of the trees on one hill. */
 const TREES = {
+  one: [[0.02, 1.2]],
   two: [[-0.03, 1.1], [0.06, 0.8]],
-  three: [[0.02, 1.2]],
 } as const;
 
 function drawLayer(ctx: Ctx, width: number, height: number, camera: Camera, layer: Layer): void {
-  const { gap, reach, solid, add } = SHAPES[layer.shape];
+  const { gap, reach, solid, fill } = SHAPES[layer.shape];
   const [step, around] = [gap * height, (reach + RIM) * height];
   const scroll = camera.left_m * camera.scale * layer.speed;
   const first = Math.ceil((scroll - around) / step);
   const last = Math.floor((scroll + width + around) / step);
   // All in the light tone, then all once more a little to the lower right.
   for (const [colour, shift] of [[layer.light, 0], [layer.base, RIM * height]] as const) {
-    ctx.beginPath();
-    for (let i = first; i <= last; i++) {
-      add(ctx, i, i * step - scroll + shift, layer.top * height + shift, height);
-    }
-    if (solid) ctx.rect(-1, height * FOOT + shift, width + 2, height);
     ctx.fillStyle = colour;
-    ctx.fill();
+    for (let i = first; i <= last; i++) {
+      fill(ctx, i, i * step - scroll + shift, layer.top * height + shift, height);
+    }
   }
+  if (solid) ctx.fillRect(0, height * FOOT, width, height);
 }
 
 type Landmark = (ctx: Ctx, x: number, u: number, colours: TrackLook['landmark']) => void;
@@ -194,9 +223,7 @@ const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
     ctx.fill();
     for (const [colour, shift, size] of [[shade, 0, 1], [base, -0.05, 0.93], [light, -0.42, 0.24]] as const) {
       ctx.fillStyle = colour;
-      ctx.beginPath();
-      circle(ctx, x + shift * r, y + shift * r, r * size);
-      ctx.fill();
+      disc(ctx, x + shift * r, y + shift * r, r * size);
     }
   },
 

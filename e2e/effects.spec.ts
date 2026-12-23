@@ -21,6 +21,16 @@ import {
 
 /** Lands three times on meadow and finishes after 20.7 s. */
 const UPGRADED = carSave(['wheel-t1', 'motor-t1', 'battery-small']);
+/** With gas and rocket held it finishes meadow sooner. */
+const ROCKETS = saveText(
+  0,
+  { 'wheel-t1': 2, 'motor-t2': 1, 'battery-t1': 1, 'rocket-t1': 1, 'rocket-t3': 3 },
+  [
+    ['wheel-t1', 1, 0], ['brick-2x1', 1, 1], ['brick-2x1', 3, 1], ['brick-2x1', 5, 1],
+    ['motor-t2', 3, 0], ['battery-t1', 3, 2], ['seat', 0, 1], ['rocket-t3', 1, 2],
+    ['rocket-t1', 6, 2], ['rocket-t3', 4, 0], ['rocket-t3', 5, 0], ['wheel-t1', 3, 3],
+  ],
+);
 /** Loses five parts at once after 4.08 s. */
 const TUMBLES = saveText(0, {}, [
   ['wheel-small', 1, 0], ['brick-2x1', 1, 1], ['brick-2x1', 3, 1], ['brick-2x1', 5, 1],
@@ -65,7 +75,7 @@ async function drive(page: Page, save: string): Promise<string[]> {
 /** Up to the first frame after the run ended by itself; the results come a second later. */
 async function untilSettled(page: Page, from_ms: number): Promise<void> {
   await run(page, from_ms);
-  for (let i = 0; i < 200 && (await storedSave(page)).coins === 0; i++) await run(page, 20);
+  for (let i = 0; i < 100 && (await storedSave(page)).coins === 0; i++) await run(page, 200);
   await expect(results(page)).toBeHidden();
   expect((await storedSave(page)).coins).toBeGreaterThan(0);
 }
@@ -84,10 +94,11 @@ const countFrames = (page: Page) =>
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { frames: number }).frames);
 
 test('R18 effects: a finish throws confetti, gone when the results open', async ({ page }) => {
-  const problems = await drive(page, UPGRADED);
-  await run(page, 20_000);
+  const problems = await drive(page, ROCKETS);
+  await page.keyboard.down('ArrowUp');
+  await run(page, 3000);
   expect(await confetti(page)).toBe(0);
-  await untilSettled(page, 400);
+  await untilSettled(page, 1000);
   expect(await particles(page)).toBeGreaterThan(50);
   expect(await particles(page)).toBeLessThanOrEqual(150);
   await run(page, 200);
@@ -105,8 +116,9 @@ test('R18 effects: a finish throws confetti, gone when the results open', async 
 });
 
 test('R18 effects: back during the confetti opens clean results at once', async ({ page }) => {
-  const problems = await drive(page, UPGRADED);
-  await untilSettled(page, 20_300);
+  const problems = await drive(page, ROCKETS);
+  await page.keyboard.down('ArrowUp');
+  await untilSettled(page, 4000);
   await run(page, 200);
   expect(await confetti(page)).toBeGreaterThan(0);
   await page.locator('#back').click();
@@ -176,7 +188,7 @@ test('R18 effects: a long stall brings no burst', async ({ page }) => {
 test('R18 effects: another race starts clean, with one loop, and leaves none behind', async ({ page }) => {
   const problems = await drive(page, saveText(0, {}, REF));
   await countFrames(page);
-  await run(page, 5000);
+  await run(page, 2000);
   expect(await particles(page)).toBeGreaterThan(0);
   const alone = await frames(page);
   await page.locator('#back').click();
@@ -187,7 +199,7 @@ test('R18 effects: another race starts clean, with one loop, and leaves none beh
   await run(page, 100);
   expect(await particles(page)).toBe(0);
   const from = await frames(page);
-  await run(page, 5000);
+  await run(page, 2000);
   expect(await distance(page)).toBe(0);
   expect(Math.abs((await frames(page)) - from - alone)).toBeLessThanOrEqual(3);
 

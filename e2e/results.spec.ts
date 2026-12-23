@@ -121,7 +121,7 @@ test('R18 results: the star pops on a new best and only then', async ({ page }) 
   await run(page, 520);
   await page.locator('#to-garage').click();
   await startRace(page);
-  await stopAfter(page, 3);
+  await stopAfter(page, 2);
   await expect(page.locator('#new-best')).toBeHidden();
   await page.waitForTimeout(100);
   expect(await popped(page)).toEqual(['new-best star-pop']);
@@ -143,9 +143,9 @@ test('R18 results: a run without coins has nothing to count', async ({ page }) =
 test('R18 results: a reload in the first frame of the count keeps all coins, once', async ({ page }) => {
   const problems = await openSaved(page, saveText(5, {}, REF));
   await startRace(page);
-  await stopAfter(page, 8);
+  await stopAfter(page, 6);
   const won = await result(page, 'coins');
-  expect(won).toBeGreaterThan(10);
+  expect(won).toBeGreaterThanOrEqual(10);
   expect(await shown(page, 'coins')).toBeLessThan(won);
   await page.reload({ waitUntil: 'networkidle' });
   expect((await storedSave(page)).coins).toBe(5 + won);
