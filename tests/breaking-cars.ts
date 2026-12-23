@@ -28,3 +28,18 @@ export const STRANDED = car(
   ['motor-small', 7, 2], ['battery-small', 8, 2], ['seat', 3, 2], ['brick-2x1', 4, 2],
   ['brick-2x1', 3, 4], ['brick-2x1', 6, 3],
 );
+
+/** All-part cars whose wreck, with tilt held, once tumbled until the run cap. */
+export const WRECKS = [
+  car(
+    ['wheel-t2', 2, 0], ['brick-2x1', 2, 1], ['brick-2x1', 4, 1], ['brick-2x1', 6, 1],
+    ['motor-t2', 6, 0], ['battery-small', 4, 0], ['seat', 7, 2], ['wheel-small', 8, 3],
+    ['bumper-t1', 5, 2], ['rocket-t1', 1, 1], ['wheel-t2', 1, 2], ['rocket-t2', 2, 2],
+  ),
+  car(
+    ['wheel-t2', 1, 0], ['brick-2x1', 1, 1], ['brick-2x1', 3, 1], ['brick-2x1', 5, 1],
+    ['motor-t3', 4, 2], ['battery-t1', 4, 3], ['seat', 6, 2], ['wheel-t3', 4, 0],
+    ['wheel-t3', 7, 3], ['wheel-t3', 5, 2], ['wheel-small', 2, 0], ['wheel-t3', 0, 0],
+    ['rocket-t3', 0, 1],
+  ),
+];

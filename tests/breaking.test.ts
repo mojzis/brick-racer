@@ -1,11 +1,12 @@
 /** R5: what a hard hit knocks off, and what that does to the run. */
 import { describe, expect, it } from 'vitest';
+import { coinsFor } from '../src/game/coins';
 import { PHYSICS } from '../src/data/physics';
 import { botControls } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
 import type { Race } from '../src/sim/race';
 import { runEnd } from '../src/sim/run-end';
-import { CRASHES, SHEDS, STRANDED, TUMBLES } from './breaking-cars';
+import { CRASHES, SHEDS, STRANDED, TUMBLES, WRECKS } from './breaking-cars';
 import { LOW, REF, TALL, UPGRADED } from './cars';
 import { add, asBrick, drive, finish, GAS, IDLE, lost, seeds, start, track } from './drive';
 
@@ -226,4 +227,15 @@ it('broken: ranks after head and finish, and stands in for battery', () => {
   expect(runEnd({ ...stopped, broken: true, atFinish: true })).toBe('finish');
   expect(runEnd({ ...stopped, broken: true, stopped: false })).toBe('timeout');
   expect(runEnd({ ...stopped, broken: false })).toBe('battery');
+});
+
+it('a wreck with tilt held does not tumble on to the cap', () => {
+  for (const wreck of WRECKS) {
+    for (const tilt of [1, -1, 0] as const) {
+      const run = start(wreck);
+      finish(run, { ...GAS, tilt, rocket: true });
+      expect(run.result!.end, `tilt ${tilt}`).not.toBe('timeout');
+      if (tilt === 1) expect(coinsFor(run.result!).total).toBeLessThan(500);
+    }
+  }
 });

@@ -16,6 +16,8 @@ part does and how to test parts before the shop exists. Builds on [0006](0006-si
   lost for the run, bumpers on a lost brick included. Lost parts count for nothing.
 - A lost battery takes its share of the charge. Without any motor, battery or wheel the car
   drags to a stop and ends `broken` (tie order: head, finish, broken or battery, timeout).
+- **Tilt** stops once no motor, battery or wheel is left: a wreck would tumble to the run cap
+  and farm flips. An empty battery keeps tilt; rockets and wings work on a wreck.
 - **Crash second:** `coast()` steps the world after `head`; result and gauges are fixed.
 - **Spring:** only the wheel hanging on it takes its frequency (5, 4.3, 3.7 Hz). planck derives
   stiffness from the two joined bodies, so all tiers weigh 2 kg and are tuned by sag.

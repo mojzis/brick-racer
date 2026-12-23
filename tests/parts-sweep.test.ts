@@ -69,6 +69,25 @@ function reachable(blueprint: Blueprint, view: RaceView): number[] {
   return [...reached, ...wheels].map((p) => p.index).sort((a, b) => a - b);
 }
 
+/** No attached motor, battery or wheel. */
+const cannotDrive = (view: RaceView) =>
+  ['motor', 'battery', 'wheel'].some(
+    (kind) => !view.parts.some((p) => p.attached && PARTS[p.id].kind === kind),
+  );
+
+/** With tilt held either way, a car that lost its drive still ends soon. */
+function heldTiltEnds(car: Blueprint, note: string): void {
+  for (const tilt of [1, -1] as const) {
+    const race = createRace({ blueprint: car, track: MEADOW });
+    let without = 0;
+    while (!race.result) {
+      race.step({ gas: true, brake: false, tilt, rocket: true });
+      if (cannotDrive(race.view())) without++;
+    }
+    expect(without * PHYSICS.step_s, `tilt ${tilt} ${note}`).toBeLessThanOrEqual(60);
+  }
+}
+
 it('special parts sweep: every random car ends normally', { timeout: 120_000 }, () => {
   const random = seededRandom(1);
   let raced = 0;
@@ -80,6 +99,7 @@ it('special parts sweep: every random car ends normally', { timeout: 120_000 }, 
     if (!checkCar(car).ok) continue;
     raced++;
     const note = JSON.stringify(car);
+    heldTiltEnds(car, note);
     const race = createRace({ blueprint: car, track: MEADOW });
     const controls = randomDriver(random);
     const order = race.view().parts.map((p) => p.index);

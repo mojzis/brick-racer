@@ -117,6 +117,7 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
 - `#race`, `#back` and `#to-garage` work while other fingers are down (`src/ui/press.ts`).
 - A run is credited exactly once, and the race never writes the garage's blueprint.
 - Tilt torque is `airTiltTorque_nm` while no part is on the ground, else `tiltTorque_nm`.
+  A car without motor, battery or wheel ignores tilt; an empty battery alone keeps it.
 - No sim time passes while paused; one frame runs at most `PHYSICS.maxStepsPerFrame` steps.
 - Races share no state; each has its own planck world. planck's global settings stay as shipped.
 - Tunables, stats and prices only in `src/data/`.

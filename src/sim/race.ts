@@ -99,7 +99,8 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     const empty = broken || charge_j <= 0;
     const driving = controls.gas && !controls.brake && !empty;
     applyWheels(car, controls.brake, driving, empty);
-    applyTilt(car, controls.tilt, isAirborne(car));
+    // A wreck can't be steered: held tilt would tumble it for coins until the cap.
+    if (!broken) applyTilt(car, controls.tilt, isAirborne(car));
     applyWings(car);
     applyRockets(car, controls.rocket ?? false);
     const drain_w = PHYSICS.idleDrain_w + (driving ? car.motor.drain_w : 0);
