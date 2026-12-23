@@ -8,8 +8,8 @@ export interface GarageState {
   blueprint: Blueprint;
 }
 
-export function newGarage(): GarageState {
-  return { owned: { ...STARTER_INVENTORY }, blueprint: { parts: [] } };
+export function newGarage(owned: GarageState['owned'] = STARTER_INVENTORY): GarageState {
+  return { owned: { ...owned }, blueprint: { parts: [] } };
 }
 
 /** Owned and not on the grid. */

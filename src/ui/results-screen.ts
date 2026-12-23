@@ -6,6 +6,7 @@ import {
   AIR_ICON,
   BATTERY_EMPTY_ICON,
   BEST_ICON,
+  BROKEN_ICON,
   COIN_ICON,
   CRASH_ICON,
   DISTANCE_ICON,
@@ -25,6 +26,7 @@ const END: Record<RunEnd, { icon: string; label: string }> = {
   head: { icon: CRASH_ICON, label: 'Crash' },
   finish: { icon: FLAG_ICON, label: 'Finish' },
   battery: { icon: BATTERY_EMPTY_ICON, label: 'Battery empty' },
+  broken: { icon: BROKEN_ICON, label: 'Broken' },
   timeout: { icon: BATTERY_EMPTY_ICON, label: 'Battery empty' },
   quit: { icon: QUIT_ICON, label: 'Stopped' },
 };

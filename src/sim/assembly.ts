@@ -7,6 +7,8 @@ import { findPart, sharedEdgeMiddle, touches, type Blueprint, type PlacedPart } 
 /** A blueprint part and what stands for it in the world. */
 export interface CarPart extends PlacedPart {
   body: Body;
+  /** False once knocked off, for good. */
+  attached: boolean;
 }
 
 export interface Weld {
@@ -21,13 +23,23 @@ export interface Axle {
   joint: WheelJoint;
 }
 
+export interface Rocket {
+  part: CarPart;
+  thrust_n: number;
+  /** Sim steps of burning, at the start and now. */
+  full_steps: number;
+  fuel_steps: number;
+  burning: boolean;
+}
+
 export interface Car {
   /** Sorted by y, x, id. */
   parts: CarPart[];
   seat: CarPart;
   welds: Weld[];
   axles: Axle[];
-  /** Sums over all motors and batteries. */
+  rockets: Rocket[];
+  /** Sums over the attached motors and batteries. */
   motor: { torque_nm: number; topSpeed_rad_s: number; drain_w: number };
   capacity_j: number;
 }
@@ -59,7 +71,9 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
     x: -Math.min(...placed.map((p) => p.x)) * GRID.cell_m,
     y: PHYSICS.spawnClearance_m - Math.min(...placed.map(lowestPoint_m)),
   };
-  const parts = placed.map((p): CarPart => ({ ...p, body: createBody(world, p, offset) }));
+  const parts = placed.map(
+    (p): CarPart => ({ ...p, body: createBody(world, p, offset), attached: true }),
+  );
   const chassis = parts.filter((p) => p.part.kind !== 'wheel');
 
   const welds: Weld[] = [];
@@ -81,7 +95,9 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
       const on = mountFor(wheel, chassis);
       const joint = new WheelJoint(
         {
-          frequencyHz: PHYSICS.suspension.frequency_hz,
+          // Only the wheel that hangs on a spring gets the softer suspension.
+          frequencyHz:
+            on.part.kind === 'spring' ? on.part.frequency_hz : PHYSICS.suspension.frequency_hz,
           dampingRatio: PHYSICS.suspension.dampingRatio,
         },
         on.body,
@@ -92,9 +108,23 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
       return { wheel, on, joint: world.createJoint(joint)! };
     });
 
+  const rockets = parts.flatMap((p): Rocket[] => {
+    if (p.part.kind !== 'rocket') return [];
+    const steps = Math.round(p.part.burn_s / PHYSICS.step_s);
+    const { thrust_n } = p.part;
+    return [{ part: p, thrust_n, full_steps: steps, fuel_steps: steps, burning: false }];
+  });
+
+  const seat = parts.find((p) => p.part.kind === 'seat')!;
+  return { parts, seat, welds, axles, rockets, ...drivePower(parts) };
+}
+
+/** What the attached motors and batteries give. */
+export function drivePower(parts: readonly CarPart[]): Pick<Car, 'motor' | 'capacity_j'> {
   const motor = { torque_nm: 0, topSpeed_rad_s: 0, drain_w: 0 };
   let capacity_j = 0;
-  for (const { part } of parts) {
+  for (const { part, attached } of parts) {
+    if (!attached) continue;
     if (part.kind === 'motor') {
       motor.torque_nm += part.torque_nm;
       motor.topSpeed_rad_s = Math.max(motor.topSpeed_rad_s, part.topSpeed_rad_s);
@@ -102,9 +132,7 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
     }
     if (part.kind === 'battery') capacity_j += part.capacity_j;
   }
-
-  const seat = parts.find((p) => p.part.kind === 'seat')!;
-  return { parts, seat, welds, axles, motor, capacity_j };
+  return { motor, capacity_j };
 }
 
 function lowestPoint_m({ part, y }: PlacedPart): number {

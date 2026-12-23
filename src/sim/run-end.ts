@@ -1,20 +1,22 @@
 import { PHYSICS } from '../data/physics';
 
-export type RunEnd = 'head' | 'finish' | 'battery' | 'timeout' | 'quit';
+export type RunEnd = 'head' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit';
 
 export interface RunState {
   headOnGround: boolean;
   atFinish: boolean;
   /** Battery empty and the car at rest, or getting nowhere. */
   stopped: boolean;
+  /** A motor, a battery or a wheel is missing, so the car can't drive. */
+  broken?: boolean;
   atRunCap: boolean;
 }
 
 /** Why the run is over, or null. The order settles ties within one step. */
-export function runEnd({ headOnGround, atFinish, stopped, atRunCap }: RunState): RunEnd | null {
+export function runEnd({ headOnGround, atFinish, stopped, broken, atRunCap }: RunState): RunEnd | null {
   if (headOnGround) return 'head';
   if (atFinish) return 'finish';
-  if (stopped) return 'battery';
+  if (stopped) return broken ? 'broken' : 'battery';
   return atRunCap ? 'timeout' : null;
 }
 

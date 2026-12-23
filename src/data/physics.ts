@@ -24,6 +24,8 @@ export const PHYSICS = {
   rest: { speed_m_s: 0.15, duration_s: 1 },
   /** An empty car that stays this close to one spot for this long has stopped, rocking or not. */
   stall: { distance_m: 0.5, duration_s: 5 },
+  /** A harder hit than this (sum over one step) knocks a part off. */
+  breakImpulse_ns: 70,
   /** Guards against endless runs. */
   runCap_s: 400,
   /** Shorter airborne stretches don't count. */

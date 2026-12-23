@@ -3,6 +3,8 @@ import type { PartId } from '../data/parts';
 import { PHYSICS } from '../data/physics';
 import type { Track } from '../data/tracks';
 import { assembleCar, HEAD, type Car } from './assembly';
+import { watchHits } from './breaking';
+import { applyRockets, applyTilt, applyWheels, applyWings } from './forces';
 import type { Blueprint } from './geometry';
 import { isStalled, runEnd, startStall, stepStall, type RunEnd } from './run-end';
 import { land, NO_STUNTS, stepStunts } from './stunts';
@@ -16,6 +18,7 @@ export interface Controls {
   brake: boolean;
   /** 1 = nose up. */
   tilt: -1 | 0 | 1;
+  rocket?: boolean;
 }
 
 export interface SimResult {
@@ -36,6 +39,10 @@ export interface PartView {
   x_m: number;
   y_m: number;
   angle_rad: number;
+  /** False once knocked off. */
+  attached: boolean;
+  /** A rocket that pushed in the last step. */
+  burning: boolean;
 }
 
 export interface RaceView {
@@ -46,11 +53,18 @@ export interface RaceView {
   speed_m_s: number;
   /** Charge left, 0 to 1. */
   battery: number;
+  /** Fuel left in the rockets still on the car, 0 to 1; null without a rocket. */
+  rocket: { fuel: number; burning: boolean } | null;
   time_s: number;
 }
 
 export interface Race {
   step(controls: Controls): void;
+  /**
+   * The crash playing on after an end of `head`: one step with no controls. Parts still
+   * break off and fall; result, distance, time, battery, fuel and stunts stay.
+   */
+  coast(): void;
   /** Ends a running race with `quit`; does nothing after an end. */
   quit(): void;
   /** Null while running. */
@@ -63,41 +77,53 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   const world = new World({ gravity: new Vec2(0, -PHYSICS.gravity_m_s2), allowSleep: false });
   addGround(world, track);
   const car = assembleCar(world, blueprint);
+  const breakHit = watchHits(world, car);
 
   const dt = PHYSICS.step_s;
   const start_x = car.seat.body.getPosition().x;
-  let charge_j = car.capacity_j;
+  const full_j = car.capacity_j;
+  let charge_j = full_j;
   let steps = 0;
   let rest_s = 0;
   let stall = startStall(start_x);
   let distance_m = 0;
   let stunts = NO_STUNTS;
   let result: SimResult | null = null;
+  /** Battery and fuel as they were when the run ended. */
+  let atEnd: Pick<RaceView, 'battery' | 'rocket'> | null = null;
 
   function step(controls: Controls): void {
     if (result) return;
 
-    const driving = controls.gas && !controls.brake && charge_j > 0;
-    applyWheels(car, controls.brake, driving, charge_j <= 0);
+    const broken = cannotDrive(car);
+    const empty = broken || charge_j <= 0;
+    const driving = controls.gas && !controls.brake && !empty;
+    applyWheels(car, controls.brake, driving, empty);
     applyTilt(car, controls.tilt, isAirborne(car));
+    applyWings(car);
+    applyRockets(car, controls.rocket ?? false);
     const drain_w = PHYSICS.idleDrain_w + (driving ? car.motor.drain_w : 0);
     charge_j = Math.max(0, charge_j - drain_w * dt);
 
     world.step(dt, PHYSICS.velocityIterations, PHYSICS.positionIterations);
     steps++;
+    breakOffHit();
 
     const { x } = car.seat.body.getPosition();
     const progress = x - start_x;
     distance_m = Math.max(distance_m, Math.min(progress, track.length_m));
-    const stopped = charge_j <= 0 && speed() < PHYSICS.rest.speed_m_s;
+    // A burning rocket still moves the car; fuel that is left unburnt does not.
+    const dead = (cannotDrive(car) || charge_j <= 0) && !car.rockets.some((r) => r.burning);
+    const stopped = dead && speed() < PHYSICS.rest.speed_m_s;
     rest_s = stopped ? rest_s + dt : 0;
-    stall = stepStall(stall, { x_m: x, empty: charge_j <= 0, dt_s: dt });
+    stall = stepStall(stall, { x_m: x, empty: dead, dt_s: dt });
 
-    const headOnGround = car.parts.some((p) => isTouching(p.body, HEAD));
+    const headOnGround = isTouching(car.seat.body, HEAD);
     const end = runEnd({
       headOnGround,
       atFinish: progress >= track.length_m,
       stopped: rest_s >= PHYSICS.rest.duration_s || isStalled(stall),
+      broken: cannotDrive(car),
       atRunCap: steps * dt >= PHYSICS.runCap_s,
     });
     stunts = stepStunts(stunts, {
@@ -112,12 +138,30 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     conclude(end);
   }
 
+  /** A lost battery takes its share of the remaining charge along. */
+  function breakOffHit(): void {
+    const before_j = car.capacity_j;
+    if (breakHit() && before_j > 0) charge_j *= car.capacity_j / before_j;
+  }
+
+  function coast(): void {
+    if (result?.end !== 'head') return;
+    const empty = cannotDrive(car) || charge_j <= 0;
+    applyWheels(car, false, false, empty);
+    applyWings(car);
+    applyRockets(car, false);
+    world.step(dt, PHYSICS.velocityIterations, PHYSICS.positionIterations);
+    breakOffHit();
+  }
+
   function quit(): void {
     // The airborne stretch in progress never landed, so it doesn't count.
     if (!result) conclude('quit');
   }
 
   function conclude(end: RunEnd): void {
+    for (const rocket of car.rockets) rocket.burning = false;
+    atEnd = { battery: battery(), rocket: rocketView() };
     const finished = end === 'finish';
     result = {
       distance_m,
@@ -133,22 +177,46 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     return car.seat.body.getLinearVelocity().length();
   }
 
+  const battery = () => (full_j > 0 ? charge_j / full_j : 0);
+
+  function rocketView(): RaceView['rocket'] {
+    if (car.rockets.length === 0) return null;
+    let fuel = 0;
+    let full = 0;
+    for (const rocket of car.rockets) {
+      full += rocket.full_steps;
+      if (rocket.part.attached) fuel += rocket.fuel_steps;
+    }
+    return { fuel: fuel / full, burning: car.rockets.some((r) => r.burning) };
+  }
+
   function view(): RaceView {
+    const burning = new Set(car.rockets.filter((r) => r.burning).map((r) => r.part));
     return {
-      parts: car.parts.map(({ part, index, body }) => {
-        const { x, y } = body.getPosition();
-        return { id: part.id, index, x_m: x, y_m: y, angle_rad: body.getAngle() };
+      parts: car.parts.map((p) => {
+        const { x, y } = p.body.getPosition();
+        return {
+          id: p.part.id,
+          index: p.index,
+          x_m: x,
+          y_m: y,
+          angle_rad: p.body.getAngle(),
+          attached: p.attached,
+          burning: burning.has(p),
+        };
       }),
       angle_rad: car.seat.body.getAngle(),
       distance_m,
       speed_m_s: speed(),
-      battery: charge_j / car.capacity_j,
+      battery: atEnd?.battery ?? battery(),
+      rocket: atEnd ? atEnd.rocket : rocketView(),
       time_s: steps * dt,
     };
   }
 
   return {
     step,
+    coast,
     quit,
     get result() {
       return result && { ...result };
@@ -167,39 +235,16 @@ function addGround(world: World, track: Track): void {
   ground.createFixture(new Edge(foot, top), { friction, userData: WALL });
 }
 
-/** Motor, brake or drag, shared evenly by the wheels. */
-function applyWheels(car: Car, brake: boolean, driving: boolean, empty: boolean): void {
-  let torque_nm = 0;
-  // Forward is clockwise, so negative.
-  let speed_rad_s = 0;
-  if (brake) {
-    torque_nm = PHYSICS.brakeTorque_nm;
-  } else if (driving) {
-    torque_nm = car.motor.torque_nm;
-    speed_rad_s = -car.motor.topSpeed_rad_s;
-  } else if (empty) {
-    torque_nm = PHYSICS.emptyDragTorque_nm;
-  }
-  for (const { joint } of car.axles) {
-    joint.enableMotor(torque_nm > 0);
-    joint.setMotorSpeed(speed_rad_s);
-    joint.setMaxMotorTorque(torque_nm / car.axles.length);
-  }
+/** No attached motor, battery or wheel: nothing left to drive with. */
+function cannotDrive(car: Car): boolean {
+  return (['motor', 'battery', 'wheel'] as const).some(
+    (kind) => !car.parts.some((p) => p.attached && p.part.kind === kind),
+  );
 }
 
-/** Spread over all non-wheel parts, so the welds don't have to carry it. */
-function applyTilt(car: Car, tilt: Controls['tilt'], airborne: boolean): void {
-  if (tilt === 0) return;
-  const torque_nm = airborne ? PHYSICS.airTiltTorque_nm : PHYSICS.tiltTorque_nm;
-  const chassis = car.parts.filter((p) => p.part.kind !== 'wheel');
-  for (const { body } of chassis) {
-    body.applyTorque((tilt * torque_nm) / chassis.length, true);
-  }
-}
-
-/** No part is on the ground; the wall doesn't count. */
+/** No part of the car is on the ground; the wall and lost parts don't count. */
 function isAirborne(car: Car): boolean {
-  return !car.parts.some((p) => isTouching(p.body));
+  return !car.parts.some((p) => p.attached && isTouching(p.body));
 }
 
 /** Whether the body, or only its fixtures tagged `tag`, touches the ground. The wall doesn't count. */

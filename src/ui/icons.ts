@@ -62,6 +62,12 @@ export const BATTERY_EMPTY_ICON = svg(
   '<path d="M2 6h18v4h2v4h-2v4H2zm2 2v8h14V8z" /><path d="M6 10h2v4H6z" fill="#b3001b" />',
 );
 
+/** A brick snapped in two. */
+export const BROKEN_ICON = svg(
+  '<path d="M2 9h3V6h4v3h3l-2 4 3 3-1 4H2z" fill="#e8553d" stroke="#1d2733" />' +
+    '<path d="m15 7 3 1 1-3 3 1-1 3 1 .5-3 11-7-2 2-4-3-3z" fill="#e8553d" stroke="#1d2733" />',
+);
+
 /** A raised hand. */
 export const QUIT_ICON = svg(
   '<path d="M7 11V5h2.500v6h.5V3h2.500v8h.5V4h2.500v7h.5V6H18v9a7 7 0 0 1-12 5l-4-6 2-1.500 3 3z" />',
