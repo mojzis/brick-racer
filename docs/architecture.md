@@ -107,8 +107,9 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
 - Only `src/render/grid-geometry.ts` converts between screen (y down) and cells (y up).
 - `src/sim/` and `src/data/` import nothing from `ui/`, `render/` or the DOM (lint).
 - `src/sim/` uses no `Math.random`, `Date` or `performance` (lint).
-- Same blueprint + same track + same input sequence → same result, in one JS engine. Part
-  order in the blueprint doesn't matter.
+- Same blueprint + same track + same input sequence → same result, in one **build** of a JS
+  engine: builds of one version differ in `Math.sin`, `cos` and `atan2`. Part order in the
+  blueprint doesn't matter.
 - Every run ends: finish, head (on the ground, not the start wall), battery (empty) or broken
   (no motor, battery or wheel left), both once at rest or making no progress with no rocket
   burning, the run cap, or quit.
