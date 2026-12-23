@@ -19,6 +19,7 @@ import {
   toCells,
   type GridLayout,
 } from '../render/grid-geometry';
+import { MOTION_MS, poseAt, type MotionKind } from '../render/motion';
 import { checkCar, type MissingKind } from '../sim/check-car';
 import type { Blueprint } from '../sim/geometry';
 import { looseParts } from '../sim/loose-parts';
@@ -44,6 +45,18 @@ interface Held {
   grab: { x: number; y: number };
 }
 
+/** Drawing only: the build has already changed, or not, when it starts. */
+interface Motion {
+  kind: MotionKind;
+  /** The placed part that moves; null for the ghost of a part from the tray. */
+  index: number | null;
+  startedAt: number;
+  share: number;
+  frame: number;
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 export interface GarageScreen {
   blueprint(): Blueprint;
   /** Takes another state, from a purchase or a start over; `show` turns the tray to a part. */
@@ -51,6 +64,8 @@ export interface GarageScreen {
   /** Brings the tray, the button and the data attributes up to date, and redraws. */
   update(): void;
   draw(width: number, height: number): void;
+  /** Ends a snap or a wobble at once. */
+  stopMotion(): void;
 }
 
 export function createGarageScreen(
@@ -69,6 +84,44 @@ export function createGarageScreen(
   let layout: GridLayout = { left: 0, top: 0, cell: 1 };
   let target: GarageView['target'] = null;
   let held: Held | null = null;
+  let motion: Motion | null = null;
+  /** Where the ghost was last put, CSS px. */
+  let ghostAt = { left: 0, top: 0 };
+
+  function moveGhost(shift = 0): void {
+    ghost.style.transform = `translate(${ghostAt.left + shift}px, ${ghostAt.top}px)`;
+  }
+
+  function stopMotion(): void {
+    if (!motion) return;
+    cancelAnimationFrame(motion.frame);
+    motion = null;
+    delete stage.dataset.motion;
+    ghost.hidden = true;
+  }
+
+  function startMotion(kind: MotionKind, index: number | null): void {
+    stopMotion();
+    if (calm.matches) return;
+    motion = { kind, index, startedAt: performance.now(), share: 0, frame: requestAnimationFrame(play) };
+    stage.dataset.motion = kind;
+    // The ghost still has the picture and the place of the drop.
+    if (index === null) ghost.hidden = false;
+  }
+
+  function play(now: number): void {
+    if (!motion) return;
+    motion.share = (now - motion.startedAt) / MOTION_MS[motion.kind];
+    if (motion.share >= 1) stopMotion();
+    else {
+      motion.frame = requestAnimationFrame(play);
+      if (motion.index === null) {
+        moveGhost(poseAt(motion.kind, motion.share).shift * layout.cell);
+        return;
+      }
+    }
+    redraw();
+  }
 
   /** The cell under the dragged part, if the pointer is over the grid. */
   function cellAt(part: Held, px: number, py: number) {
@@ -93,9 +146,11 @@ export function createGarageScreen(
       if (g) drawPart(g, PARTS[part.id], pad, pad, layout.cell);
       ghost.hidden = false;
     }
-    const left = px - part.grab.x * layout.cell - pad;
-    const top = py - (h - part.grab.y) * layout.cell - pad;
-    ghost.style.transform = `translate(${left}px, ${top}px)`;
+    ghostAt = {
+      left: px - part.grab.x * layout.cell - pad,
+      top: py - (h - part.grab.y) * layout.cell - pad,
+    };
+    moveGhost();
   }
 
   function endDrag(): void {
@@ -107,6 +162,7 @@ export function createGarageScreen(
 
   function drag(event: PointerEvent, part: Held): void {
     if (dragging()) return;
+    stopMotion();
     held = part;
     startDrag(event, {
       move(px, py) {
@@ -124,6 +180,7 @@ export function createGarageScreen(
       drop(px, py) {
         const before = JSON.stringify(state.blueprint);
         const cell = cellAt(part, px, py);
+        const from = part.index === null ? null : state.blueprint.parts[part.index]!;
         if (part.index === null) {
           if (cell) state = placePart(state, part.id, cell.x, cell.y);
         } else {
@@ -132,7 +189,12 @@ export function createGarageScreen(
             : removePart(state, part.index);
         }
         endDrag();
-        if (JSON.stringify(state.blueprint) !== before) onChange(state.blueprint);
+        const changed = JSON.stringify(state.blueprint) !== before;
+        if (changed) onChange(state.blueprint);
+        // Off the grid is a removal or a change of mind, not a mistake.
+        if (!cell) return;
+        if (changed) startMotion('snap', part.index ?? state.blueprint.parts.length - 1);
+        else if (cell.x !== from?.x || cell.y !== from.y) startMotion('wobble', part.index);
       },
       cancel: endDrag,
     });
@@ -146,6 +208,12 @@ export function createGarageScreen(
 
   // Without this Chrome reads a quick drag as a fling and swallows the next tap.
   stage.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+
+  window.addEventListener('blur', () => {
+    if (!motion) return;
+    stopMotion();
+    redraw();
+  });
 
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || element('[data-screen="garage"]').hidden) return;
@@ -201,6 +269,7 @@ export function createGarageScreen(
   return {
     blueprint: () => state.blueprint,
     load(next, show) {
+      stopMotion();
       state = next;
       update();
       if (show) tray.show(show);
@@ -216,8 +285,13 @@ export function createGarageScreen(
         loose: looseParts(state.blueprint),
         dragging: held?.index ?? null,
         target,
+        moving:
+          motion && motion.index !== null
+            ? { index: motion.index, ...poseAt(motion.kind, motion.share) }
+            : null,
       });
     },
+    stopMotion,
     update,
   };
 }

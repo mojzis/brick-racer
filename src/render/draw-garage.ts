@@ -3,6 +3,7 @@ import { GRID } from '../data/grid';
 import { findPart, type Blueprint } from '../sim/geometry';
 import { drawPart } from './draw-part';
 import { footprintRect, type Footprint, type GridLayout, type Rect } from './grid-geometry';
+import type { Pose } from './motion';
 import { PALETTE } from './palette';
 
 export interface GarageView {
@@ -13,6 +14,8 @@ export interface GarageView {
   dragging: number | null;
   /** Cells the dragged part would take. */
   target: (Footprint & { allowed: boolean }) | null;
+  /** The part that is snapping in or wobbling, and how. */
+  moving: ({ index: number } & Pose) | null;
 }
 
 export function drawGarage(
@@ -26,7 +29,8 @@ export function drawGarage(
   ctx.fillRect(0, 0, width, height);
   drawGrid(ctx, layout);
 
-  view.blueprint.parts.forEach((placed, index) => {
+  const draw = (index: number) => {
+    const placed = view.blueprint.parts[index]!;
     const part = findPart(placed.id);
     if (!part) return;
     const r = footprintRect(layout, { ...placed, w: part.w, h: part.h });
@@ -34,9 +38,35 @@ export function drawGarage(
     drawPart(ctx, part, r.left, r.top, layout.cell);
     ctx.globalAlpha = 1;
     if (view.loose.includes(index)) markLoose(ctx, r, layout.cell);
+  };
+  const { moving } = view;
+  view.blueprint.parts.forEach((_, index) => {
+    if (index !== moving?.index) draw(index);
   });
+  // Over its neighbours, while it is larger or beside its place.
+  if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
 
   if (view.target) markTarget(ctx, footprintRect(layout, view.target), layout.cell, view.target.allowed);
+}
+
+function drawMoving(
+  ctx: CanvasRenderingContext2D,
+  layout: GridLayout,
+  blueprint: Blueprint,
+  { index, scale, shift }: { index: number } & Pose,
+  draw: (index: number) => void,
+): void {
+  const placed = blueprint.parts[index];
+  const part = placed && findPart(placed.id);
+  if (!part) return;
+  const r = footprintRect(layout, { ...placed, w: part.w, h: part.h });
+  const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+  ctx.save();
+  ctx.translate(x + shift * layout.cell, y);
+  ctx.scale(scale, scale);
+  ctx.translate(-x, -y);
+  draw(index);
+  ctx.restore();
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, { left, top, cell }: GridLayout): void {

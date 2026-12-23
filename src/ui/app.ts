@@ -117,6 +117,7 @@ export function startApp(): void {
 
   function show(next: Screen): void {
     cancelDrag();
+    garage.stopMotion();
     if (screen === 'shop' && next !== 'shop') shop.close();
     if (screen === 'settings' && next !== 'settings') settings.close();
     screen = next;
@@ -140,6 +141,7 @@ export function startApp(): void {
   });
   window.addEventListener('resize', () => {
     cancelDrag();
+    garage.stopMotion();
     race.releaseControls();
     size = sizeStage(stage, ctx);
     redraw();

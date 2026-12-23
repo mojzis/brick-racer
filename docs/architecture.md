@@ -1,7 +1,7 @@
 ---
 title: Architecture
 tags: [architecture]
-code: [src/, vite.config.ts, .github/workflows/]
+code: [src/, public/, vite.config.ts, .github/workflows/]
 ---
 
 <!-- Current state only. Change it together with the decision that changes it. -->
@@ -32,11 +32,12 @@ flowchart LR
 |---|---|---|---|
 | data | `src/data/` | part stats, build grid, tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid, race scene, each track's colours | reads blueprint and view; no state |
-| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel), results, shop, settings; `onPress` for tap buttons | game, render, sim |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid and its motion curves, race scene, the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look | reads blueprint and view; no state |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel), results, shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
-`index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up.
+`index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up. `public/`
+holds the favicon and the touch icon, copied as they are.
 
 **Screens** ([0008](decisions/0008-race-and-coins.md))
 
@@ -81,6 +82,14 @@ stateDiagram-v2
   dragging --> idle: pointerup (place, move or remove)
   dragging --> idle: pointercancel, resize, rotation, blur, screen change (no change)
 ```
+
+After a drop on the grid that changed the build the part snaps; after a refused one it wobbles
+(`#stage[data-motion]`, at most 250 ms). Only the drawing moves: build and save change at the drop.
+Frames run only during a motion; a new drag, resize, blur or screen change ends it. None under
+`prefers-reduced-motion`.
+
+**Pressed buttons:** `src/ui/pressed.ts` sets `data-pressed` while a pointer is on a button; it goes
+on lift, slide-off, cancel, blur, disabling and hiding. Race controls use `data-on` instead.
 
 **Sim API** (`createRace`, `runBot`, `checkCar`)
 
@@ -142,6 +151,8 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
   shrink, and only they ground, drive, tilt, damp, burn or store charge.
 - The seat is never lost: camera, distance, speed and stall follow it.
 - The production bundle has no QA inventory code.
+- A press counts by the button's resting box: the 2 px it moves lose none (`onButton`).
+- No colour literal in `src/` outside `palette.ts` and the `:root` block of `style.css`.
 - Every tap button works while other fingers are down (`src/ui/press.ts`).
 - Stored text is data: whatever it holds, the game opens with whole coins ≥ 0, at least the
   starter parts, no overlap and no more of a part on the grid than owned.
