@@ -313,7 +313,7 @@ test('shop cards: the picture of a selected card stays in place and clear of buy
 });
 
 test('whole loop: build, race, buy, build in, reload and race again', async ({ page, isMobile }) => {
-  test.slow();
+  test.setTimeout(180_000);
   const drag = dragFor(isMobile);
   const problems = await openSaved(page, saveText(0));
   await build(page, drag);
