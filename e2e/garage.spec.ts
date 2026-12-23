@@ -396,6 +396,8 @@ function measure(page: Page) {
 }
 
 async function expectFits(page: Page, minCell: number): Promise<void> {
+  // A button still on its way up has a height like 47.99999.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)).then(() => {}));
   const m = await measure(page);
   expect(m.side).toBeGreaterThanOrEqual(minCell);
   expect(m.overflow).toEqual([0, 0]);
