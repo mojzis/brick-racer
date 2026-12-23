@@ -6,7 +6,7 @@ status: accepted
 date: 2026-12-23
 ---
 
-**Context:** R1 and R2 of the [pitch](../pitch.md) say a part must touch an existing part and
+**Context:** R1 and R2 of the [pitch](../pitches/v1.md) say a part must touch an existing part and
 a placed part can be picked up again. They leave open what happens to what it held.
 
 **Decision:**

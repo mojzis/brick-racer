@@ -6,7 +6,7 @@ status: accepted
 date: 2026-12-23
 ---
 
-**Context:** R4 and R6 of the [pitch](../pitch.md) leave open what leaving a race does, what a
+**Context:** R4 and R6 of the [pitch](../pitches/v1.md) leave open what leaving a race does, what a
 run pays, how tilt feels and what happens when the game can't draw.
 
 **Decision:**

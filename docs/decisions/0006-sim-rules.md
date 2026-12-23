@@ -6,7 +6,7 @@ status: accepted
 date: 2026-12-23
 ---
 
-**Context:** [0002](0002-physics-planck.md) picks planck.js; R2-R4 of the [pitch](../pitch.md)
+**Context:** [0002](0002-physics-planck.md) picks planck.js; R2-R4 of the [pitch](../pitches/v1.md)
 leave open how a blueprint becomes bodies and when a run ends.
 
 **Decision:**
