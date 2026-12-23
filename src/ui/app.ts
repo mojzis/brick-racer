@@ -120,6 +120,7 @@ export function startApp(): void {
     garage.stopMotion();
     if (screen === 'shop' && next !== 'shop') shop.close();
     if (screen === 'settings' && next !== 'settings') settings.close();
+    if (screen === 'results' && next !== 'results') results.close();
     screen = next;
     for (const [name, el] of screens) el.hidden = name !== next;
     if (next === 'garage') race.close();

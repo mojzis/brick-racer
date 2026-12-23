@@ -33,7 +33,7 @@ flowchart LR
 | data | `src/data/` | part stats, build grid, tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid and its motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
-| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results, shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up. `public/`
@@ -70,6 +70,10 @@ the loop keeps calling `coast()` for that second, else the player's car stands s
 time, then `effects.step(view, gas)` follows every sim step and finds what starts: dust, chips,
 landings. A finish throws confetti. `#stage[data-particles]` has the live count during a race.
 Results, quit and a new race start without any.
+
+**Results:** `data-value`, labels and the split are final in the first frame; the text of the coins
+won and of all coins counts up to them in 450 ms, before `#to-garage` opens. Under
+`prefers-reduced-motion` it is final at once.
 
 **Frame time:** the QA build measures `race-draw` around `drawRace`; the `frame-time` project of
 `playwright.config.ts` checks it (C19) after all other e2e tests, alone.
@@ -186,6 +190,7 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - The camera's dip never reaches `followHeight`.
 - Far layers scroll slower than the ground, nearer ones faster; every sky and layer colour keeps
   3:1 to the part outlines (`tests/backdrop.test.ts`). The surface's upper edge is the sim's ground line.
+- No frame loop runs once the results have counted up.
 - No sim time passes while paused; one frame runs at most `PHYSICS.maxStepsPerFrame` steps.
 - Races share no state; each has its own planck world. planck's global settings stay as shipped.
 - Tunables, stats and prices only in `src/data/`.

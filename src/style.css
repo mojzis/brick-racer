@@ -515,6 +515,38 @@ button[data-pressed] {
   white-space: nowrap;
 }
 
+/* A counting number keeps the width of its last one. */
+#numbers .value[data-final] {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+#numbers .value[data-final]::after {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-final);
+}
+
+#new-best,
+#new-best-time {
+  animation: star-pop 240ms ease-out;
+}
+
+@keyframes star-pop {
+  from {
+    transform: scale(0.2);
+  }
+
+  60% {
+    transform: scale(1.25);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
 #to-garage {
   display: flex;
   align-items: center;

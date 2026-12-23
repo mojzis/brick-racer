@@ -22,6 +22,10 @@ import {
 } from './icons';
 import { onPress } from './press';
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The coins have counted up before the way back opens. */
+const COUNT_MS = 450;
 /** A thumb still mashing the gas must not skip the results. */
 const GUARD_MS = 500;
 
@@ -44,6 +48,8 @@ const SOURCES = [
 
 export interface ResultsScreen {
   show(applied: Applied, total: number, best_m: number, best_s: number | undefined): void;
+  /** Leaves nothing running. */
+  close(): void;
 }
 
 export function createResultsScreen(onGarage: () => void): ResultsScreen {
@@ -53,6 +59,8 @@ export function createResultsScreen(onGarage: () => void): ResultsScreen {
   const timeStar = element('#new-best-time');
   const medal = element('[data-result="place"]');
   const split = element('#split');
+  const coinsText = element('[data-result="coins"] .value');
+  const totalText = element('[data-result="total"] .value');
   const toGarage = element<HTMLButtonElement>('#to-garage');
   let guard: number | undefined;
 
@@ -74,6 +82,31 @@ export function createResultsScreen(onGarage: () => void): ResultsScreen {
     element(`[data-result="${name}"] .value`).textContent = text;
   }
 
+  let frame: number | null = null;
+
+  /**
+   * Counts the shown coins up to numbers that are in place already: `won` from 0, `total` from
+   * what there was before.
+   */
+  function countUp(won: number, total: number): void {
+    stopCount();
+    if (won === 0 || calm.matches) return;
+    const startedAt = performance.now();
+    const play = (now_ms: number) => {
+      const share = Math.min(1, Math.max(0, now_ms - startedAt) / COUNT_MS);
+      const sofar = Math.round(won * (1 - (1 - share) ** 2));
+      coinsText.textContent = `+${sofar}`;
+      totalText.textContent = String(total - won + sofar);
+      frame = share < 1 ? requestAnimationFrame(play) : null;
+    };
+    play(startedAt);
+  }
+
+  function stopCount(): void {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  }
+
   /** A time row: gone without a time. */
   function time(name: string, seconds: number | null | undefined, label: string): void {
     const given = typeof seconds === 'number';
@@ -92,6 +125,9 @@ export function createResultsScreen(onGarage: () => void): ResultsScreen {
       value('best', best, `${best} m`, 'Best distance in metres');
       value('coins', coins.total, `+${coins.total}`, 'Coins won');
       value('total', total, String(total), 'All coins');
+      // Both keep the room of their last number while they count.
+      for (const text of [coinsText, totalText]) text.dataset.final = text.textContent;
+      countUp(coins.total, total);
       star.hidden = !newBest;
       time('time', run.time_s, 'Time in seconds');
       time('best-time', best_s, 'Best time in seconds');
@@ -116,5 +152,6 @@ export function createResultsScreen(onGarage: () => void): ResultsScreen {
       window.clearTimeout(guard);
       guard = window.setTimeout(() => (toGarage.disabled = false), GUARD_MS);
     },
+    close: stopCount,
   };
 }
