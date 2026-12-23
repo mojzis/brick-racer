@@ -132,12 +132,19 @@ button[data-pressed] {
 
 /* Yellow: the way on. */
 #race,
-#to-garage,
-[data-buy] {
+#to-garage {
   --rest: var(--gold-base);
   --down: var(--gold-shade);
   --top: var(--gold-light);
   --edge: var(--gold-shade);
+}
+
+/* Green, so that the gold coin of the price stands out. */
+[data-buy] {
+  --rest: var(--on);
+  --down: var(--on-down);
+  --top: var(--on);
+  --edge: var(--on-edge);
 }
 
 /* Grey: closed or off. */
@@ -203,8 +210,19 @@ button[data-pressed] {
   height: 32px;
 }
 
+/* Room for the row of what is missing, clear of the shaded edge. */
+#race:disabled {
+  padding-bottom: 4px;
+}
+
 #race:disabled .flag {
+  display: flex;
   opacity: 0.35;
+}
+
+#race:disabled .flag svg {
+  width: 24px;
+  height: 24px;
 }
 
 .needs {
@@ -246,6 +264,11 @@ button[data-pressed] {
   left: 0;
   opacity: 0.7;
   pointer-events: none;
+}
+
+/* Refused: no longer a preview. */
+#stage[data-motion='wobble'] ~ #ghost {
+  opacity: 1;
 }
 
 #rotate {
@@ -338,6 +361,8 @@ button[data-pressed] {
 }
 
 [data-control][data-on] {
+  --top: var(--gold-light);
+  --edge: var(--gold-shade);
   background: var(--gold-base);
 }
 
@@ -986,6 +1011,8 @@ button[data-pressed] {
 #computer-cars > svg {
   width: 72px;
   height: 72px;
+  /* Clear of the box. */
+  margin-right: 12px;
   pointer-events: none;
 }
 

@@ -42,7 +42,8 @@ export function createRaceControls(): RaceControls {
   const rocketButton = element<HTMLButtonElement>('[data-control="rocket"]');
   const fuel = document.createElement('span');
   fuel.className = 'fuel';
-  rocketButton.append(fuel);
+  // Before the icon, which stays clear of the veil.
+  rocketButton.prepend(fuel);
   /** What each pointer and key holds. */
   const holds = new Map<string, Control>();
   let enabled = false;
