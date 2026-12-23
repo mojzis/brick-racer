@@ -34,7 +34,7 @@ set shapes.
 Pixel 7 emulation. Art is drawn in code (canvas 2D, inline SVG). No bitmap assets, no new
 dependencies, no fonts beyond the system font.
 
-**Art review asks**, per screen touched, at desktop and phone landscape:
+**Art review asks** (the artist role, [.orch/roles/artist.md](../.orch/roles/artist.md), uses them), per screen touched, at desktop and phone landscape:
 1. Does it follow the rules above?
 2. Can a kid tell every button and part apart without reading?
 3. Is anything harder to see than before (contrast, size, clutter behind the car)?

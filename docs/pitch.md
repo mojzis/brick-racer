@@ -3,6 +3,7 @@ title: "Pitch: Brick Racer v2, harder tracks and a bigger garage"
 tags: [domain, ui]
 code: []
 appetite: medium, about 7 phases
+roles: [artist]
 ---
 
 **Problem.** v1 plays well, but once a car gets through the three tracks there is nothing new
