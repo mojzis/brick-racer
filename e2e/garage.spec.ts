@@ -466,6 +466,23 @@ test('a narrow desktop window shows no turn hint', async ({ browser, baseURL }) 
   await context.close();
 });
 
+// Behaviour can't show this: with nothing to scroll, Chromium sends no `pointercancel`.
+test('nothing a finger drags on lets the browser take the gesture', async ({ page }) => {
+  const problems = await open(page);
+  for (const [selector, count] of [
+    ['#stage', 1],
+    ['.side', 1],
+    ['[data-tray]', 5],
+    ['#rotate', 1],
+  ] as const) {
+    const actions = await page
+      .locator(selector)
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).touchAction));
+    expect(actions, selector).toEqual(Array(count).fill('none'));
+  }
+  expect(problems).toEqual([]);
+});
+
 /** Boxes of the grid and the controls, and how far the page can scroll. */
 function measure(page: Page) {
   return page.evaluate(() => {
