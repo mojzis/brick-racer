@@ -333,10 +333,14 @@ test('narrow window: race buttons and the coin split stay apart and inside', asy
   await expect(page.locator('#split [data-source]')).toHaveCount(4);
   const [box] = await boxes(page, ['#card']);
   expectApart([box!], 390, 844);
-  for (const item of await boxes(page, await names(page, '#split [data-source]', 'data-source'))) {
+  const items = await boxes(page, await names(page, '#split [data-source]', 'data-source'));
+  for (const item of items) {
     expect(item.x, item.name).toBeGreaterThanOrEqual(box!.x);
     expect(item.x + item.width, item.name).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(item.y, item.name).toBeGreaterThanOrEqual(box!.y);
+    expect(item.y + item.height, item.name).toBeLessThanOrEqual(box!.y + box!.height);
   }
+  expectApart(items, 390, 844);
   expect(problems).toEqual([]);
   await context.close();
 });
