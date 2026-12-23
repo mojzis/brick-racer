@@ -433,6 +433,121 @@ test('R18 motion: a refused drop on the grid wobbles', async ({ page, isMobile }
   expect(problems).toEqual([]);
 });
 
+/** The red of the refusal on the stage, device px: of the cross at the cells' corner, and of the dashes. */
+const refusal = (page: Page, x: number, y: number, w = 2) =>
+  page.locator('#stage').evaluate(
+    (el, [x, y, w]) => {
+      const canvas = el as HTMLCanvasElement;
+      const copy = document.createElement('canvas');
+      Object.assign(copy, { width: canvas.width, height: canvas.height });
+      const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(canvas, 0, 0);
+      const { data, width } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const ratio = canvas.width / canvas.clientWidth;
+      const side = Number(canvas.dataset.gridCell);
+      const corner = [
+        Number(canvas.dataset.gridLeft) + (x + w) * side,
+        Number(canvas.dataset.gridTop) + (8 - y - 1) * side,
+      ] as const;
+      let [cross, dashes] = [0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] !== 0xb3 || data[i + 1] !== 0x00 || data[i + 2] !== 0x1b) continue;
+        const px = ((i / 4) % width) / ratio;
+        const py = Math.floor(i / 4 / width) / ratio;
+        if (Math.hypot(px - corner[0], py - corner[1]) < side * 0.3) cross++;
+        else dashes++;
+      }
+      return { cross, dashes };
+    },
+    [x, y, w] as const,
+  );
+const NO_REFUSAL = { cross: 0, dashes: 0 };
+
+test('R18 motion: a refused drop stays marked while it wobbles', async ({ page, isMobile }) => {
+  const problems = await frozenGarage(page, [['brick-2x1', 4, 1], ['motor-small', 4, 2]]);
+  const pointer = isMobile ? POINTERS.finger : POINTERS.mouse;
+  const target = await cell(page, 4, 1);
+  /** From the tray, and the placed motor; each onto the brick. */
+  for (const [from, w] of [
+    [await slot(page, 'brick-2x1'), 2],
+    [await cell(page, 4, 2, 'motor-small'), 1],
+  ] as const) {
+    const tray = w === 2;
+    // In the middle of the cells it would take.
+    const to = tray ? target : await cell(page, 4, 1, 'motor-small');
+    await pointer.down(page, from);
+    await pointer.move(page, to);
+    const dragged = await refusal(page, 4, 1, w);
+    expect(dragged.cross).toBeGreaterThan(20);
+    expect(dragged.dashes).toBeGreaterThan(20);
+    await expect(ghost(page)).toHaveCSS('opacity', '0.7');
+    await pointer.up(page);
+    for (let at = 0; at < 200; at += 50) {
+      expect(await motion(page)).toBe('wobble');
+      const still = await refusal(page, 4, 1, w);
+      expect(still.cross, `${at} ms`).toBe(dragged.cross);
+      // The wobbling part is drawn under the frame, so its dashes are all there.
+      expect(still.dashes, `${at} ms`).toBe(dragged.dashes);
+      if (tray) await expect(ghost(page)).toHaveCSS('opacity', '1');
+      else await expect(ghost(page)).toBeHidden();
+      await run(page, 50);
+    }
+    await expectEnds(page);
+    expect(await refusal(page, 4, 1, w)).toEqual(NO_REFUSAL);
+  }
+
+  // Dropped up and to the right the ghost lies over the cross, which shows on it, and stands still.
+  const onGhost = () =>
+    ghost(page).evaluate((el) => {
+      const { width, height } = el as HTMLCanvasElement;
+      const ratio = window.devicePixelRatio;
+      const copy = document.createElement('canvas');
+      Object.assign(copy, { width, height });
+      const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(el as HTMLCanvasElement, 0, 0);
+      const { data } = ctx.getImageData(0, 0, width, height);
+      let [right, count] = [-Infinity, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] !== 0xb3 || data[i + 1] !== 0x00 || data[i + 2] !== 0x1b) continue;
+        [right, count] = [Math.max(right, (i / 4) % width), count + 1];
+      }
+      return { right: el.getBoundingClientRect().left + right / ratio, count };
+    });
+  const side = Number(await page.locator('#stage').getAttribute('data-grid-cell'));
+  await pointer.down(page, await slot(page, 'brick-2x1'));
+  await pointer.move(page, { x: target.x + 0.4 * side, y: target.y - 0.4 * side });
+  expect((await onGhost()).count).toBe(0);
+  await pointer.up(page);
+  const rights: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const { right, count } = await onGhost();
+    expect(count).toBeGreaterThan(side);
+    rights.push(right);
+    await run(page, 40);
+  }
+  expect(Math.max(...rights) - Math.min(...rights)).toBeLessThan(1.5);
+  await expectEnds(page);
+
+  // A drag begun in mid-wobble: nothing is left over.
+  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
+  expect(await motion(page)).toBe('wobble');
+  await pointer.down(page, await slot(page, 'wheel-small'));
+  await pointer.move(page, await slot(page, 'seat'));
+  expect(await refusal(page, 4, 1)).toEqual(NO_REFUSAL);
+  await expect(ghost(page)).toHaveCSS('opacity', '0.7');
+  expect((await onGhost()).count).toBe(0);
+  await pointer.up(page);
+
+  // Cut short, and no wobble at all.
+  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(await refusal(page, 4, 1)).toEqual(NO_REFUSAL);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
+  expect(await refusal(page, 4, 1)).toEqual(NO_REFUSAL);
+  expect(problems).toEqual([]);
+});
+
 test('R18 motion: removal, cancel, a miss and a drop in place stay calm', async ({ page }) => {
   const problems = await frozenGarage(page, [['brick-2x1', 4, 1], ['motor-small', 9, 6]]);
   await page.evaluate(() => {

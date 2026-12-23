@@ -37,7 +37,13 @@ flowchart LR
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up. `public/`
-holds the favicon and the touch icon, copied as they are.
+holds the favicon and the touch icon, copied as they are. After a change of `public/favicon.svg` or of
+the brick or sky colours, render the touch icon again, from the repo root:
+
+```sh
+sed 's#viewBox="0 0 32 32">#viewBox="-6 -6 44 44"><path fill="\#9fd8f0" d="M-6-6h44v44H-6z"/>#' public/favicon.svg |
+  rsvg-convert -w 180 -h 180 | magick png:- -alpha off -strip public/apple-touch-icon.png
+```
 
 **Screens** ([0008](decisions/0008-race-and-coins.md))
 
@@ -85,6 +91,7 @@ stateDiagram-v2
 
 After a drop on the grid that changed the build the part snaps; after a refused one it wobbles
 (`#stage[data-motion]`, at most 250 ms). Only the drawing moves: build and save change at the drop.
+The refused cells stay marked as long.
 Frames run only during a motion; a new drag, resize, blur or screen change ends it. None under
 `prefers-reduced-motion`.
 

@@ -49,7 +49,7 @@ export function drawGarage(
   // Over its neighbours, while it is larger or beside its place.
   if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
 
-  if (view.target) markTarget(ctx, footprintRect(layout, view.target), layout.cell, view.target.allowed);
+  if (view.target) markTarget(ctx, layout, view.target);
 }
 
 /** With room for studs and big wheels around the footprint. */
@@ -132,12 +132,14 @@ function markLoose(ctx: CanvasRenderingContext2D, r: Rect, cell: number): void {
 }
 
 /** Allowed: solid outline and a tick. Refused: dashed outline and a cross. */
-function markTarget(
+export function markTarget(
   ctx: CanvasRenderingContext2D,
-  r: Rect,
-  cell: number,
-  allowed: boolean,
+  layout: GridLayout,
+  target: NonNullable<GarageView['target']>,
 ): void {
+  const { cell } = layout;
+  const { allowed } = target;
+  const r = footprintRect(layout, target);
   const colour = allowed ? PALETTE.go.base : PALETTE.stop.base;
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
   badge(ctx, r.left + r.width, r.top, cell * 0.3, colour, allowed ? '✓' : '✗');

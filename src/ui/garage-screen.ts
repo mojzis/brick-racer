@@ -8,7 +8,7 @@ import {
   removePart,
   type GarageState,
 } from '../game/garage';
-import { drawGarage, type GarageView } from '../render/draw-garage';
+import { drawGarage, markTarget, type GarageView } from '../render/draw-garage';
 import { drawPart, overhang } from '../render/draw-part';
 import {
   fitGrid,
@@ -48,8 +48,11 @@ interface Held {
 /** Drawing only: the build has already changed, or not, when it starts. */
 interface Motion {
   kind: MotionKind;
+  id: PartId;
   /** The placed part that moves; null for the ghost of a part from the tray. */
   index: number | null;
+  /** The cells that refused the part: they stay marked while it wobbles. */
+  refused: GarageView['target'];
   startedAt: number;
   share: number;
   frame: number;
@@ -92,6 +95,30 @@ export function createGarageScreen(
     ghost.style.transform = `translate(${ghostAt.left + shift}px, ${ghostAt.top}px)`;
   }
 
+  /** Room around the ghost for studs and big wheels, CSS px. */
+  const padOf = (id: PartId) => Math.ceil(overhang(PARTS[id]) * layout.cell);
+
+  /** `refused`: cells whose mark is not to be hidden by the ghost, which lies over the stage. */
+  function paintGhost(id: PartId, shift = 0, refused: GarageView['target'] = null): void {
+    const g = ghost.getContext('2d');
+    if (!g) return;
+    const ratio = window.devicePixelRatio;
+    const pad = padOf(id);
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, ghost.width, ghost.height);
+    drawPart(g, PARTS[id], pad, pad, layout.cell);
+    if (!refused) return;
+    g.translate(-ghostAt.left - shift, -ghostAt.top);
+    markTarget(g, layout, refused);
+  }
+
+  /** A frame of the wobble of a part from the tray. */
+  function wobbleGhost({ id, refused, share }: Motion): void {
+    const shift = poseAt('wobble', share).shift * layout.cell;
+    moveGhost(shift);
+    paintGhost(id, shift, refused);
+  }
+
   function stopMotion(): void {
     if (!motion) return;
     cancelAnimationFrame(motion.frame);
@@ -100,13 +127,31 @@ export function createGarageScreen(
     ghost.hidden = true;
   }
 
-  function startMotion(kind: MotionKind, index: number | null): void {
+  function startMotion(
+    kind: MotionKind,
+    { id }: Held,
+    index: number | null,
+    refused: GarageView['target'] = null,
+  ): void {
     stopMotion();
     if (calm.matches) return;
-    motion = { kind, index, startedAt: performance.now(), share: 0, frame: requestAnimationFrame(play) };
+    motion = {
+      kind,
+      id,
+      index,
+      refused,
+      startedAt: performance.now(),
+      share: 0,
+      frame: requestAnimationFrame(play),
+    };
     stage.dataset.motion = kind;
     // The ghost still has the picture and the place of the drop.
-    if (index === null) ghost.hidden = false;
+    if (index === null) {
+      ghost.hidden = false;
+      wobbleGhost(motion);
+    }
+    // The frames of a ghost's wobble don't draw the stage.
+    redraw();
   }
 
   function play(now: number): void {
@@ -116,7 +161,7 @@ export function createGarageScreen(
     else {
       motion.frame = requestAnimationFrame(play);
       if (motion.index === null) {
-        moveGhost(poseAt(motion.kind, motion.share).shift * layout.cell);
+        wobbleGhost(motion);
         return;
       }
     }
@@ -132,7 +177,7 @@ export function createGarageScreen(
 
   function showGhost(part: Held, px: number, py: number): void {
     const { w, h } = PARTS[part.id];
-    const pad = Math.ceil(overhang(PARTS[part.id]) * layout.cell);
+    const pad = padOf(part.id);
     const width = w * layout.cell + 2 * pad;
     const height = h * layout.cell + 2 * pad;
     const ratio = window.devicePixelRatio;
@@ -141,9 +186,7 @@ export function createGarageScreen(
       ghost.height = Math.round(height * ratio);
       ghost.style.width = `${width}px`;
       ghost.style.height = `${height}px`;
-      const g = ghost.getContext('2d');
-      g?.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (g) drawPart(g, PARTS[part.id], pad, pad, layout.cell);
+      paintGhost(part.id);
       ghost.hidden = false;
     }
     ghostAt = {
@@ -193,8 +236,11 @@ export function createGarageScreen(
         if (changed) onChange(state.blueprint);
         // Off the grid is a removal or a change of mind, not a mistake.
         if (!cell) return;
-        if (changed) startMotion('snap', part.index ?? state.blueprint.parts.length - 1);
-        else if (cell.x !== from?.x || cell.y !== from.y) startMotion('wobble', part.index);
+        if (changed) startMotion('snap', part, part.index ?? state.blueprint.parts.length - 1);
+        else if (cell.x !== from?.x || cell.y !== from.y) {
+          const { w, h } = PARTS[part.id];
+          startMotion('wobble', part, part.index, { ...cell, w, h, allowed: false });
+        }
       },
       cancel: endDrag,
     });
@@ -284,7 +330,7 @@ export function createGarageScreen(
         blueprint: state.blueprint,
         loose: looseParts(state.blueprint),
         dragging: held?.index ?? null,
-        target,
+        target: target ?? motion?.refused ?? null,
         moving:
           motion && motion.index !== null
             ? { index: motion.index, ...poseAt(motion.kind, motion.share) }
