@@ -89,7 +89,8 @@ Frames run only during a motion; a new drag, resize, blur or screen change ends 
 `prefers-reduced-motion`.
 
 **Pressed buttons:** `src/ui/pressed.ts` sets `data-pressed` while a pointer is on a button; it goes
-on lift, slide-off, cancel, blur, disabling and hiding. Race controls use `data-on` instead.
+on lift, slide-off, cancel, blur, disabling and hiding. Race controls use `data-on` instead. A press held
+through a blur, a hidden tab or a hidden screen doesn't act when it is lifted (`onPress`).
 
 **Sim API** (`createRace`, `runBot`, `checkCar`)
 

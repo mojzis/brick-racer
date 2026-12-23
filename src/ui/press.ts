@@ -11,10 +11,24 @@ export function onPress(button: HTMLButtonElement, action: (startedAt: number) =
   const fingers = new Map<number, number>();
   /** The mouse button that is down on the button. */
   let mouse: { pointerId: number; startedAt: number } | null = null;
-  /** The next click belongs to a press that has been dealt with. */
-  let clickIsOurs = false;
+  /** The last press by mouse, until its own click has had its turn: that click is not another. */
+  let clicking: { pointerId: number } | null = null;
   /** When a key went down. */
   let keyAt: number | null = null;
+
+  /** What is held down no longer counts; the button shows as up too (`pressed.ts`). */
+  function forget(): void {
+    fingers.clear();
+    mouse = null;
+    hiding.disconnect();
+  }
+  // Seen when it happens: the screen may be back before the finger lifts.
+  const hiding = new MutationObserver(() => {
+    if (button.closest('[hidden]')) forget();
+  });
+  const watch = () => hiding.observe(document.body, { subtree: true, attributeFilter: ['hidden'] });
+  window.addEventListener('blur', forget);
+  document.addEventListener('visibilitychange', forget);
 
   button.addEventListener(
     'touchstart',
@@ -27,6 +41,7 @@ export function onPress(button: HTMLButtonElement, action: (startedAt: number) =
       mouse = null;
       if (button.disabled) return;
       for (const touch of e.changedTouches) fingers.set(touch.identifier, performance.now());
+      watch();
     },
     { passive: false },
   );
@@ -45,9 +60,17 @@ export function onPress(button: HTMLButtonElement, action: (startedAt: number) =
   button.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch' || e.button !== 0 || button.disabled) return;
     mouse = { pointerId: e.pointerId, startedAt: performance.now() };
-    clickIsOurs = true;
+    clicking = mouse;
+    watch();
   });
   window.addEventListener('pointerup', (e) => {
+    const press = clicking;
+    if (press?.pointerId === e.pointerId) {
+      // Its click, if it gets one, comes before any timer.
+      setTimeout(() => {
+        if (clicking === press) clicking = null;
+      });
+    }
     if (mouse?.pointerId !== e.pointerId) return;
     const { startedAt } = mouse;
     mouse = null;
@@ -55,6 +78,7 @@ export function onPress(button: HTMLButtonElement, action: (startedAt: number) =
   });
   window.addEventListener('pointercancel', (e) => {
     if (mouse?.pointerId === e.pointerId) mouse = null;
+    if (clicking?.pointerId === e.pointerId) clicking = null;
   });
 
   // Keyboard and assistive tech.
@@ -65,9 +89,10 @@ export function onPress(button: HTMLButtonElement, action: (startedAt: number) =
     else keyAt = performance.now();
   });
   button.addEventListener('click', (e) => {
-    const ours = clickIsOurs && e.detail > 0;
-    clickIsOurs = false;
-    if (ours) return;
+    if (clicking && e.detail > 0) {
+      clicking = null;
+      return;
+    }
     const startedAt = keyAt ?? performance.now();
     keyAt = null;
     action(startedAt);
