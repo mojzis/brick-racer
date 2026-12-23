@@ -266,7 +266,15 @@ test('track screens layout: the picker', async ({ page, browser, baseURL }) => {
       await seed(on, save);
       await on.locator('#race').click();
     },
-    (on) => expectFits(on, ['#tracks-back', ...IDS.map(trackCard)]),
+    async (on) => {
+      await expectFits(on, ['#tracks-back', ...IDS.map(trackCard)]);
+      for (const id of IDS) {
+        const card = (await on.locator(trackCard(id)).boundingBox())!;
+        const view = (await on.locator(`${trackCard(id)} canvas`).boundingBox())!;
+        const off = view.x + view.width / 2 - (card.x + card.width / 2);
+        expect(Math.abs(off), `picture of ${id}`).toBeLessThan(2);
+      }
+    },
   );
 });
 

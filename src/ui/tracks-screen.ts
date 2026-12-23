@@ -10,8 +10,8 @@ import { onPress } from './press';
 /** The card lies under the Race button on a phone: a double tap must not start a race. */
 const GUARD_MS = 400;
 
-/** The picture is scaled by the browser to the card. */
-const PICTURE = { width: 640, height: 400 };
+/** The browser stretches the picture to the card, so that the whole track is always on it. */
+const PICTURE = { width: 480, height: 400 };
 /** Flat tracks keep their bumps small: the picture never spans less height than this. */
 const MIN_RANGE_M = 4;
 
