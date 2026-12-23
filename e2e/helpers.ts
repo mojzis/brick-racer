@@ -12,7 +12,12 @@ export const REF: [string, number, number][] = [
   ['battery-small', 7, 2],
   ['seat', 5, 2],
 ];
-const SIZES: Record<string, [number, number]> = { seat: [1, 2], 'brick-2x1': [2, 1] };
+const SIZES: Record<string, [number, number]> = {
+  seat: [1, 2],
+  'brick-2x1': [2, 1],
+  'bumper-t2': [1, 2],
+  'bumper-t3': [1, 3],
+};
 export const STARTER = { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 };
 export const GRID_HEIGHT = 8;
 

@@ -10,6 +10,25 @@ const COLOURS: Record<PartId, string> = {
   'motor-small': '#8a55c9',
   'motor-t1': '#6b36ad',
   'battery-small': '#3f9e4d',
+  'wheel-t2': '#2b2b33',
+  'wheel-t3': '#2b2b33',
+  'motor-t2': '#53288c',
+  'motor-t3': '#3b1a68',
+  'battery-t1': '#3f9e4d',
+  'battery-t2': '#3f9e4d',
+  'battery-t3': '#3f9e4d',
+  'spring-t1': '#8b96a8',
+  'spring-t2': '#8b96a8',
+  'spring-t3': '#8b96a8',
+  'wing-t1': '#f08a24',
+  'wing-t2': '#f08a24',
+  'wing-t3': '#f08a24',
+  'bumper-t1': '#2b2b33',
+  'bumper-t2': '#2b2b33',
+  'bumper-t3': '#2b2b33',
+  'rocket-t1': '#c9ced8',
+  'rocket-t2': '#c9ced8',
+  'rocket-t3': '#c9ced8',
 };
 
 /** Stud height, in cells. */
@@ -41,6 +60,22 @@ function box(
   ctx.fillRect(x, y, w, h);
 }
 
+function shape(ctx: CanvasRenderingContext2D, colour: string, points: [number, number][]) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  for (const [x, y] of points) ctx.lineTo(x, y);
+  ctx.fill();
+}
+
+/** One dot per tier, so the tiers can be told apart without colour. */
+function pips(ctx: CanvasRenderingContext2D, tier: number, cx: number, y: number, cell: number) {
+  for (let i = 0; i < tier; i++) {
+    const x = cx + (i - (tier - 1) / 2) * cell * 0.25;
+    disc(ctx, x, y, cell * 0.11, '#1d2733');
+    disc(ctx, x, y, cell * 0.07, '#fff');
+  }
+}
+
 /** `left` and `top` are the footprint's top-left corner, `cell` the side of a cell. */
 export function drawPart(
   ctx: CanvasRenderingContext2D,
@@ -60,6 +95,54 @@ export function drawPart(
     disc(ctx, cx, cy, r, colour);
     disc(ctx, cx, cy, r * 0.55, '#c9ced8');
     disc(ctx, cx, cy, r * 0.18, '#555b66');
+    pips(ctx, part.tier, cx, cy, cell);
+    return;
+  }
+
+  if (part.kind === 'spring') {
+    // A coil between two plates.
+    box(ctx, left + 1, top + 1, width - 2, cell * 0.18, colour);
+    box(ctx, left + 1, top + cell * 0.81, width - 2, cell * 0.18, colour);
+    ctx.strokeStyle = '#1d2733';
+    ctx.lineWidth = cell * 0.1;
+    ctx.beginPath();
+    for (let i = 0; i <= 5; i++) {
+      ctx.lineTo(left + cell * (i % 2 === 0 ? 0.22 : 0.78), top + cell * (0.18 + i * 0.126));
+    }
+    ctx.stroke();
+    pips(ctx, part.tier, cx, cy, cell);
+    return;
+  }
+
+  if (part.kind === 'wing') {
+    // A post and a slanted blade, over a base plate.
+    const at = (x: number, y: number): [number, number] => [left + x * cell, top + y * cell];
+    box(ctx, left + 1, top + cell * 0.8, width - 2, cell * 0.2 - 1, '#555b66');
+    box(ctx, left + cell * 0.42, top + cell * 0.3, cell * 0.16, cell * 0.5, '#555b66');
+    shape(ctx, colour, [at(0.02, 0.05), at(0.98, 0.3), at(0.98, 0.5), at(0.02, 0.4)]);
+    pips(ctx, part.tier, cx, top + cell * 0.66, cell);
+    return;
+  }
+
+  if (part.kind === 'bumper') {
+    // Rubber with warning stripes; taller with every tier.
+    box(ctx, left + 1, top + 1, width - 2, height - 2, colour);
+    for (let y = 0.15; y < part.h; y += 0.4) {
+      box(ctx, left + 1, top + y * cell, width - 2, cell * 0.18, '#ffd23f');
+    }
+    pips(ctx, part.tier, cx, top + height - cell * 0.2, cell);
+    return;
+  }
+
+  if (part.kind === 'rocket') {
+    // Nose to the right, the nozzle at the back.
+    const at = (x: number, y: number): [number, number] => [left + x * cell, top + y * cell];
+    shape(ctx, '#555b66', [at(0.02, 0.28), at(0.2, 0.36), at(0.2, 0.64), at(0.02, 0.72)]);
+    box(ctx, left + cell * 0.18, top + cell * 0.25, cell * 0.55, cell * 0.5, colour);
+    shape(ctx, '#e8553d', [at(0.72, 0.25), at(0.99, 0.5), at(0.72, 0.75)]);
+    shape(ctx, '#e8553d', [at(0.18, 0.25), at(0.18, 0.02), at(0.45, 0.25)]);
+    shape(ctx, '#e8553d', [at(0.18, 0.75), at(0.18, 0.98), at(0.45, 0.75)]);
+    pips(ctx, part.tier, cx - cell * 0.04, cy, cell);
     return;
   }
 
@@ -94,4 +177,6 @@ export function drawPart(
     }
     ctx.fill();
   }
+  // The seat has no tiers, and a starter part none yet.
+  pips(ctx, part.tier, cx, top + height - cell * 0.14, cell);
 }
