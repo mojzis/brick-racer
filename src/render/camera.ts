@@ -34,6 +34,10 @@ export function cameraAt(x_m: number, height_m: number, width: number, height: n
   };
 }
 
+/** The world x that `cameraAt` was given. */
+export const followed = (camera: Camera, width: number): number =>
+  camera.left_m + (width * AT.x) / camera.scale;
+
 export function toScreen(camera: Camera, x_m: number, y_m: number): { x: number; y: number } {
   return { x: (x_m - camera.left_m) * camera.scale, y: (camera.top_m - y_m) * camera.scale };
 }

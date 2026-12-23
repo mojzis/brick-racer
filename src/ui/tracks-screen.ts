@@ -1,6 +1,7 @@
 /** The track picker: a big card for every track, with its records; closed ones have a lock. */
 import { TRACKS, type Track } from '../data/tracks';
 import { isOpen, recordOf, type Progress } from '../game/progress';
+import { fillSky } from '../render/draw-backdrop';
 import { PALETTE } from '../render/palette';
 import { lookOf } from '../render/track-look';
 import { buildGround } from '../sim/terrain';
@@ -38,26 +39,35 @@ function picture(track: Track): HTMLCanvasElement {
   const x = (x_m: number) => (x_m / end) * width;
   const y = (y_m: number) => height * 0.8 - ((y_m - lowest) / range) * height * 0.55;
 
-  ctx.fillStyle = look.sky;
-  ctx.fillRect(0, 0, width, height);
-  ctx.beginPath();
-  for (const p of ground) ctx.lineTo(x(p.x), y(p.y));
-  ctx.strokeStyle = look.turf;
-  ctx.lineWidth = 18;
-  ctx.stroke();
-  ctx.lineTo(width, height);
-  ctx.lineTo(0, height);
-  ctx.fillStyle = look.soil;
-  ctx.fill();
+  // Without the landmark: the card would squash it.
+  fillSky(ctx, width, height, look.sky);
+  // One over the other, each starting deeper: the surface with its lit top, soil, the dark band.
+  for (const [colour, deep] of [
+    [look.turf.light, 0],
+    [look.turf.base, 6],
+    [look.turf.shade, 17],
+    [look.soil, 21],
+  ] as const) {
+    ctx.beginPath();
+    for (const p of ground) ctx.lineTo(x(p.x), y(p.y) + deep);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  }
+  ctx.fillStyle = look.deep;
+  ctx.fillRect(0, height - 26, width, 26);
 
   // The finish flag.
   const at = x(track.length_m);
   const foot = y(ground.find((p) => p.x >= track.length_m)!.y);
   ctx.fillStyle = PALETTE.ink;
-  ctx.fillRect(at - 4, foot - 90, 8, 90);
+  ctx.fillRect(at - 5, foot - 92, 10, 94);
+  ctx.fillRect(at - 4 - 3 * 18 - 3, foot - 93, 3 * 18 + 3, 2 * 18 + 6);
   for (let col = 0; col < 3; col++) {
     for (let row = 0; row < 2; row++) {
-      ctx.fillStyle = (col + row) % 2 === 0 ? PALETTE.ink : PALETTE.paper;
+      if ((col + row) % 2 === 0) continue;
+      ctx.fillStyle = PALETTE.paper;
       ctx.fillRect(at - 4 - (col + 1) * 18, foot - 90 + row * 18, 18, 18);
     }
   }

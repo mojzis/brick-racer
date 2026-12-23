@@ -1,31 +1,73 @@
-/** How each track looks: colours and the shape of what stands far behind it. */
+/** How each track looks: its colours, and what stands far behind it. */
 import { PALETTE } from './palette';
 
-export interface TrackLook {
-  sky: string;
-  /** Far behind: round hills, mountain peaks or heaps of junk. */
-  far: 'round' | 'peak' | 'junk';
-  farColour: string;
-  soil: string;
-  /** The top of the ground. */
-  turf: string;
-  pebble: string;
+/** Lit from the top left: `light` is the rim on that side. */
+export interface Lit {
+  light: string;
+  base: string;
 }
 
-type LookColours = Record<'sky' | 'far' | 'soil' | 'turf' | 'pebble', string>;
+export interface Layer extends Lit {
+  shape: 'clouds' | 'round' | 'trees' | 'peaks' | 'heaps';
+  /** Share of the ground's pace at which it scrolls: 0 stands still. */
+  speed: number;
+  /** Height of its highest point on the screen, 0 = top, 1 = bottom. */
+  top: number;
+}
 
-const look = (far: TrackLook['far'], { far: farColour, ...colours }: LookColours): TrackLook => ({
-  far,
-  farColour,
-  ...colours,
-});
+export interface TrackLook {
+  sky: { top: string; low: string };
+  /** From the farthest to the nearest. */
+  layers: readonly Layer[];
+  landmark: Lit & {
+    kind: 'sun' | 'castle' | 'crane';
+    shade: string;
+    /** How many of the layers it stands in front of. */
+    over: number;
+  };
+  turf: Lit & { shade: string };
+  soil: string;
+  /** The band at the bottom of the screen. */
+  deep: string;
+  pebble: Lit;
+  dust: string;
+}
 
-const MEADOW = look('round', PALETTE.meadow);
+const { meadow, hills, junkyard } = PALETTE;
+
+const MEADOW: TrackLook = {
+  ...meadow,
+  layers: [
+    { shape: 'clouds', speed: 0.08, top: 0.1, ...meadow.cloud },
+    { shape: 'round', speed: 0.14, top: 0.4, ...meadow.far },
+    { shape: 'trees', speed: 0.32, top: 0.5, ...meadow.near },
+  ],
+  landmark: { kind: 'sun', over: 0, ...meadow.landmark },
+};
+
+const HILLS: TrackLook = {
+  ...hills,
+  layers: [
+    { shape: 'clouds', speed: 0.08, top: 0.08, ...hills.cloud },
+    { shape: 'peaks', speed: 0.14, top: 0.32, ...hills.far },
+    { shape: 'peaks', speed: 0.32, top: 0.48, ...hills.near },
+  ],
+  landmark: { kind: 'castle', over: 2, ...hills.landmark },
+};
+
+const JUNKYARD: TrackLook = {
+  ...junkyard,
+  layers: [
+    { shape: 'heaps', speed: 0.12, top: 0.4, ...junkyard.far },
+    { shape: 'heaps', speed: 0.32, top: 0.5, ...junkyard.near },
+  ],
+  landmark: { kind: 'crane', over: 1, ...junkyard.landmark },
+};
 
 const LOOKS: Readonly<Record<string, TrackLook>> = {
   meadow: MEADOW,
-  hills: look('peak', PALETTE.hills),
-  junkyard: look('junk', PALETTE.junkyard),
+  hills: HILLS,
+  junkyard: JUNKYARD,
 };
 
 export const lookOf = (trackId: string): TrackLook =>

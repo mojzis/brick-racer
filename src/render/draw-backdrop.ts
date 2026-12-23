@@ -1,0 +1,306 @@
+/**
+ * What stands behind a track: the sky, layers that scroll slower than the ground, and the
+ * landmark. Sizes are shares of the screen's height, so nothing is squashed on a wide screen.
+ */
+import type { Camera } from './camera';
+import type { Layer, TrackLook } from './track-look';
+
+type Ctx = CanvasRenderingContext2D;
+
+/** Where the landmark stands at the start and at the finish, as shares of the width. */
+const LANDMARK_X = { start: 0.68, finish: 0.54 };
+/** Width of the lit rim. */
+const RIM = 0.01;
+/** Below this every layer is solid. */
+const FOOT = 0.66;
+
+export function fillSky(ctx: Ctx, width: number, height: number, { top, low }: TrackLook['sky']): void {
+  const sky = ctx.createLinearGradient(0, 0, 0, height * FOOT);
+  sky.addColorStop(0, top);
+  sky.addColorStop(1, low);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+}
+
+/** `progress` is the share of the track that lies behind the car. */
+export function drawBackdrop(
+  ctx: Ctx,
+  width: number,
+  height: number,
+  camera: Camera,
+  look: TrackLook,
+  progress: number,
+): void {
+  fillSky(ctx, width, height, look.sky);
+  const { landmark, layers } = look;
+  const share = Math.min(Math.max(progress, 0), 1);
+  const x = width * (LANDMARK_X.start + (LANDMARK_X.finish - LANDMARK_X.start) * share);
+  for (let i = 0; i <= layers.length; i++) {
+    if (i === landmark.over) LANDMARKS[landmark.kind](ctx, x, height, landmark);
+    if (i < layers.length) drawLayer(ctx, width, height, camera, layers[i]!);
+  }
+}
+
+/** A value that repeats along the layer: the same thing has the same shape in every frame. */
+const vary = (values: readonly number[], i: number): number =>
+  values[((i % values.length) + values.length) % values.length]!;
+
+/**
+ * Adds thing number `i` to the path, its middle at `x`; `u` is the screen's height. Every
+ * outline runs clockwise, so that things that overlap leave no hole.
+ */
+type Shape = {
+  /** Between the middles of two neighbours. */
+  gap: number;
+  /** No thing reaches farther than this from its middle. */
+  reach: number;
+  /** Solid from its foot down to the bottom of the screen. */
+  solid: boolean;
+  add(ctx: Ctx, i: number, x: number, top: number, u: number): void;
+};
+
+const circle = (ctx: Ctx, x: number, y: number, r: number) => {
+  ctx.moveTo(x + r, y);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+};
+
+/** A ring: its hole runs the other way round. */
+const tyre = (ctx: Ctx, x: number, y: number, r: number) => {
+  circle(ctx, x, y, r);
+  ctx.moveTo(x + r * 0.45, y);
+  ctx.arc(x, y, r * 0.45, 0, Math.PI * 2, true);
+};
+
+const SHAPES: Record<Layer['shape'], Shape> = {
+  clouds: {
+    gap: 0.85,
+    reach: 0.25,
+    solid: false,
+    add(ctx, i, x, top, u) {
+      const size = u * vary([0.055, 0.04, 0.048], i);
+      const y = top + u * vary([0.06, 0.16, 0.1, 0.2], i);
+      circle(ctx, x - size * 1.5, y, size * 0.75);
+      circle(ctx, x - size * 0.2, y - size * 0.35, size * 1.1);
+      circle(ctx, x + size * 1.4, y, size * 0.8);
+      ctx.rect(x - size * 1.5, y, size * 2.9, size * 0.75);
+    },
+  },
+  round: {
+    gap: 0.5,
+    reach: 0.6,
+    solid: true,
+    add(ctx, i, x, top, u) {
+      const r = u * vary([0.55, 0.38, 0.46], i);
+      circle(ctx, x, top + r + u * vary([0, 0.07, 0.03, 0.09], i), r);
+    },
+  },
+  trees: {
+    gap: 0.42,
+    reach: 0.6,
+    solid: true,
+    add(ctx, i, x, top, u) {
+      const r = u * vary([0.5, 0.42], i);
+      const crest = top + u * vary([0.07, 0.1, 0.085], i);
+      circle(ctx, x, crest + r, r);
+      const size = u * vary([0.035, 0.028, 0.04], i);
+      for (const [dx, by] of vary([0, 1], i) ? TREES.two : TREES.three) {
+        const at = x + dx * u;
+        ctx.rect(at - size * 0.16, crest - size * 0.4, size * 0.32, size * 1.6);
+        circle(ctx, at, crest - size * by, size);
+      }
+    },
+  },
+  peaks: {
+    gap: 0.46,
+    reach: 0.6,
+    solid: true,
+    add(ctx, i, x, top, u) {
+      const y = top + u * vary([0, 0.1, 0.04, 0.12, 0.07], i);
+      const [foot, half] = [u * (FOOT + 0.02), u * vary([0.5, 0.36, 0.42], i)];
+      ctx.moveTo(x - half, foot);
+      ctx.lineTo(x - half * 0.36, y + (foot - y) * 0.3);
+      ctx.lineTo(x - half * 0.22, y + (foot - y) * 0.27);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + half * 0.3, y + (foot - y) * 0.36);
+      ctx.lineTo(x + half * 0.42, y + (foot - y) * 0.38);
+      ctx.lineTo(x + half, foot);
+      ctx.closePath();
+    },
+  },
+  heaps: {
+    gap: 0.44,
+    reach: 0.32,
+    solid: true,
+    add(ctx, i, x, top, u) {
+      const foot = u * (FOOT + 0.02);
+      // Crates of falling size on one another, and a tyre leaning on them.
+      const tall = foot - top;
+      const crates = vary([3, 1, 2], i);
+      const side = tall / 3;
+      for (let level = 0; level < crates; level++) {
+        const w = side * vary([1.7, 1.2, 1.4], i + level);
+        const y = foot - side * (level + 1);
+        ctx.rect(x - w / 2 + side * vary([0, 0.25, -0.2], i + level), y, w, side);
+      }
+      const r = side * 0.55;
+      tyre(ctx, x + side * 1.35, foot - r * 1.1, r);
+      tyre(ctx, x - side * 1.45, foot - r * 0.9, r * 1.1);
+      if (crates === 1) tyre(ctx, x, foot - side - r * 0.9, r);
+    },
+  },
+};
+
+/** Middles and heights over the crest of the trees on one hill. */
+const TREES = {
+  two: [[-0.03, 1.1], [0.06, 0.8]],
+  three: [[0.02, 1.2]],
+} as const;
+
+function drawLayer(ctx: Ctx, width: number, height: number, camera: Camera, layer: Layer): void {
+  const { gap, reach, solid, add } = SHAPES[layer.shape];
+  const [step, around] = [gap * height, (reach + RIM) * height];
+  const scroll = camera.left_m * camera.scale * layer.speed;
+  const first = Math.ceil((scroll - around) / step);
+  const last = Math.floor((scroll + width + around) / step);
+  // All in the light tone, then all once more a little to the lower right.
+  for (const [colour, shift] of [[layer.light, 0], [layer.base, RIM * height]] as const) {
+    ctx.beginPath();
+    for (let i = first; i <= last; i++) {
+      add(ctx, i, i * step - scroll + shift, layer.top * height + shift, height);
+    }
+    if (solid) ctx.rect(-1, height * FOOT + shift, width + 2, height);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  }
+}
+
+type Landmark = (ctx: Ctx, x: number, u: number, colours: TrackLook['landmark']) => void;
+
+const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
+  sun(ctx, x, u, { light, base, shade }) {
+    const [y, r] = [u * 0.24, u * 0.12];
+    ctx.fillStyle = light;
+    // Twelve short rays.
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const at = (i * Math.PI) / 6;
+      const ray = (turn: number, far: number) =>
+        [x + Math.cos(at + turn) * r * far, y + Math.sin(at + turn) * r * far] as const;
+      ctx.moveTo(...ray(-0.13, 1.14));
+      ctx.lineTo(...ray(0, 1.5));
+      ctx.lineTo(...ray(0.13, 1.14));
+      ctx.closePath();
+    }
+    ctx.fill();
+    for (const [colour, shift, size] of [[shade, 0, 1], [base, -0.05, 0.93], [light, -0.42, 0.24]] as const) {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      circle(ctx, x + shift * r, y + shift * r, r * size);
+      ctx.fill();
+    }
+  },
+
+  castle(ctx, x, u, { light, base, shade }) {
+    const top = u * 0.37;
+    // Its own peak, the right side in the shade.
+    const half = u * 0.36;
+    const foot = u * (FOOT + 0.02);
+    for (const [colour, to] of [[base, -half], [shade, half]] as const) {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.moveTo(x + to, foot);
+      ctx.lineTo(x + Math.sign(to) * u * 0.11, top);
+      ctx.lineTo(x, top);
+      ctx.lineTo(x + (to > 0 ? -1 : 1) * u * 0.02, foot);
+      ctx.fill();
+    }
+    /** Walls with the light on their left. */
+    const wall = (left: number, y: number, w: number, h: number) => {
+      ctx.fillStyle = base;
+      ctx.fillRect(x + left * u, y, w * u, h);
+      ctx.fillStyle = light;
+      ctx.fillRect(x + left * u, y, w * u * 0.35, h);
+      ctx.fillStyle = shade;
+      ctx.fillRect(x + (left + w * 0.8) * u, y, w * u * 0.2, h);
+    };
+    const teeth = (left: number, y: number, w: number, count: number) => {
+      const side = w / (2 * count - 1);
+      for (let i = 0; i < count; i++) wall(left + 2 * i * side, y - side * u, side, side * u * 1.05);
+    };
+    const roof = (left: number, y: number, w: number) => {
+      for (const [colour, from] of [[light, 0], [shade, 0.5]] as const) {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.moveTo(x + (left + w / 2) * u, y - w * u * 1.1);
+        ctx.lineTo(x + (left + w * (from ? 1.12 : 0.5)) * u, y);
+        ctx.lineTo(x + (left + w * (from ? 0.5 : -0.12)) * u, y);
+        ctx.fill();
+      }
+    };
+    wall(-0.045, top - u * 0.13, 0.09, u * 0.14);
+    teeth(-0.052, top - u * 0.13, 0.104, 4);
+    wall(-0.1, top - u * 0.06, 0.2, u * 0.065);
+    teeth(-0.1, top - u * 0.06, 0.2, 7);
+    for (const left of [-0.12, 0.075]) {
+      wall(left, top - u * 0.11, 0.045, u * 0.115);
+      roof(left, top - u * 0.11, 0.045);
+    }
+    // The gate.
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(x, top - u * 0.025, u * 0.017, Math.PI, 0);
+    ctx.lineTo(x + u * 0.017, top + u * 0.004);
+    ctx.lineTo(x - u * 0.017, top + u * 0.004);
+    ctx.fill();
+  },
+
+  crane(ctx, x, u, { light, base, shade }) {
+    const [top, foot, w] = [u * 0.17, u * (FOOT + 0.02), u * 0.034];
+    const lattice = (from: readonly [number, number], to: readonly [number, number], bays: number) => {
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      const length = Math.hypot(dx, dy);
+      // To the right of the way from one end to the other.
+      const [sx, sy] = [(-dy / length) * w, (dx / length) * w];
+      ctx.beginPath();
+      for (let i = 0; i <= bays; i++) {
+        const side = i % 2;
+        ctx.lineTo(from[0] + (dx * i) / bays + sx * side, from[1] + (dy * i) / bays + sy * side);
+      }
+      ctx.strokeStyle = base;
+      ctx.lineWidth = u * 0.007;
+      ctx.stroke();
+      for (const [colour, side] of [[shade, 1], [light, 0]] as const) {
+        ctx.beginPath();
+        ctx.moveTo(from[0] + sx * side, from[1] + sy * side);
+        ctx.lineTo(to[0] + sx * side, to[1] + sy * side);
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = u * 0.011;
+        ctx.stroke();
+      }
+    };
+    ctx.lineJoin = 'round';
+    lattice([x - w / 2, foot], [x - w / 2, top], 12);
+    // The jib to the right with its hook, a short arm with the counterweight to the left.
+    lattice([x - u * 0.13, top], [x + u * 0.34, top], 11);
+    ctx.lineWidth = u * 0.006;
+    ctx.strokeStyle = shade;
+    ctx.beginPath();
+    ctx.moveTo(x - u * 0.12, top);
+    ctx.lineTo(x, top - u * 0.075);
+    ctx.lineTo(x + u * 0.27, top);
+    ctx.moveTo(x + u * 0.24, top + w);
+    ctx.lineTo(x + u * 0.24, top + u * 0.13);
+    ctx.stroke();
+    const box = (left: number, y: number, wide: number, tall: number) => {
+      ctx.fillStyle = shade;
+      ctx.fillRect(left, y, wide, tall);
+      ctx.fillStyle = base;
+      ctx.fillRect(left, y, wide * 0.82, tall * 0.82);
+      ctx.fillStyle = light;
+      ctx.fillRect(left, y, wide * 0.82, tall * 0.2);
+    };
+    box(x - u * 0.13, top + w * 0.6, u * 0.055, u * 0.06);
+    box(x - u * 0.03, top + w * 0.4, u * 0.06, u * 0.055);
+    box(x + u * 0.205, top + u * 0.13, u * 0.07, u * 0.055);
+  },
+};

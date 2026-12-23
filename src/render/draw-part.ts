@@ -19,7 +19,7 @@ export function overhang(part: Readonly<Part>): number {
 }
 
 /** Outline width, CSS px. */
-const outline = (cell: number) => Math.max(1, cell / 16);
+export const outline = (cell: number) => Math.max(1, cell / 16);
 
 function disc(ctx: Ctx, x: number, y: number, r: number, colour: string) {
   ctx.fillStyle = colour;
@@ -50,7 +50,7 @@ function shape(ctx: Ctx, fill: string, edge: string, line: number, points: [numb
 }
 
 /** A shaded block: outline, light top face, darker right and bottom edge. */
-function block(ctx: Ctx, x: number, y: number, w: number, h: number, cell: number, tones: Tones) {
+export function block(ctx: Ctx, x: number, y: number, w: number, h: number, cell: number, tones: Tones) {
   const line = outline(cell);
   const edge = Math.min(cell * 0.12, (h - 2 * line) / 3);
   ctx.fillStyle = tones.line;

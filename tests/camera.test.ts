@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEADOW } from '../src/data/tracks';
-import { cameraAt, followHeight, toScreen, toWorld } from '../src/render/camera';
+import { cameraAt, followed, followHeight, toScreen, toWorld } from '../src/render/camera';
 import { botControls } from '../src/sim/bot';
 import { createRace } from '../src/sim/race';
 import { REF, UPGRADED } from './cars';
@@ -53,5 +53,28 @@ describe('camera', () => {
       }
     }
     expect(steps).toBeGreaterThan(600);
+  });
+
+  it('keeps the car in view with the deepest dip on every frame', () => {
+    const race = createRace({ blueprint: UPGRADED, track: MEADOW });
+    const seat = () => race.view().parts.find((p) => p.id === 'seat')!;
+    let height_m = seat().y_m;
+    while (!race.result) {
+      race.step(botControls(race.view()));
+      const { x_m, y_m } = seat();
+      height_m = followHeight(height_m, y_m);
+      for (const [width, height] of SIZES) {
+        const camera = cameraAt(x_m, height_m - 0.25, width, height);
+        for (const part of race.view().parts) {
+          const { y } = toScreen(camera, part.x_m, part.y_m);
+          if (y <= 0 || y >= height) expect.fail(`part ${part.index} at ${y} of ${height}`);
+        }
+      }
+    }
+    expect(race.result.finished).toBe(true);
+  });
+
+  it('knows which point it follows', () => {
+    expect(followed(cameraAt(12, 1.5, 863, 360), 863)).toBeCloseTo(12);
   });
 });

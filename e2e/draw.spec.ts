@@ -48,13 +48,19 @@ const raceAlphas = (page: Page, ratio: number) =>
       const car = (parts: unknown[]) =>
         ({ view: { parts }, order: parts.map((_, i) => i) }) as never;
       const none = 'transparent';
+      const lit = { light: none, base: none, shade: none };
       const course = {
         // Far below, and the finish far to the right.
         ground: [{ x: -100, y: -100 }, { x: 1000, y: -100 }],
         wall_height_m: 0,
         start_x_m: 900,
         length_m: 0,
-        look: { sky: none, far: 'round', farColour: none, soil: none, turf: none, pebble: none },
+        look: {
+          sky: { top: none, low: none },
+          layers: [{ shape: 'round', speed: 0.3, top: 0.4, ...lit }],
+          landmark: { kind: 'sun', over: 0, ...lit },
+          turf: lit, soil: none, deep: none, pebble: lit, dust: none,
+        },
       } as never;
       const alphas = (player: unknown[], rivals: unknown[][]) => {
         const canvas = document.createElement('canvas');
