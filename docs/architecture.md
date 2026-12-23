@@ -8,9 +8,8 @@ code: [src/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** garage, shop, race on track 1 with breaking parts, results and coins, settings. The
-game is saved in the browser. One track, no computer cars yet; the diagram shows the target from
-the [decisions](decisions/).
+**State:** garage, shop, three tracks that unlock in turn, races with breaking parts and
+optional computer cars, results and coins, settings. The game is saved in the browser.
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
 publishes `dist/` to GitHub Pages from `main`. A QA build (`--mode qa`, `dist-qa/`, never
@@ -31,11 +30,11 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, build grid, tracks, sim tunables, coin rates and prices | read by all |
+| data | `src/data/` | part stats, build grid, tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid, race scene | reads blueprint and view; no state |
-| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, race (loop, HUD, keys and touch buttons, rocket fuel), results, shop, settings; `onPress` for tap buttons | game, render, sim |
-| game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, progress, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid, race scene, each track's colours | reads blueprint and view; no state |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel), results, shop, settings; `onPress` for tap buttons | game, render, sim |
+| game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up.
 
@@ -43,7 +42,9 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-  garage --> race: Race
+  garage --> tracks: Race
+  tracks --> garage: #tracks-back
+  tracks --> race: tap on an open card
   race --> paused: tab hidden or turn hint
   paused --> race: back again (controls released)
   race --> results: 1 s after the run ends (saved already), or #back (quit, or skip the second)
@@ -56,14 +57,19 @@ stateDiagram-v2
 
 The race loop (`requestAnimationFrame`) runs only in `race`, one at a time. It steps the sim at
 `PHYSICS.step_s` and draws between the last two views. When the run ends the controls drop; after a `head` end
-the loop keeps calling `coast()` for that second, else the picture stands still.
+the loop keeps calling `coast()` for that second, else the player's car stands still.
+
+**Computer cars** ([0011](decisions/0011-tracks-and-computer-cars.md)): one `Race` each, driven by
+`botControls`, the same number of steps per frame as the player, paused with it, drawn pale behind
+it. A second unseen set per track (`src/ui/computer-cars.ts`) runs ahead a few steps at a time, in
+timer slices out of a race and per frame in one, so the place is there when the result appears.
 
 **Saving** ([0010](decisions/0010-shop-save-and-flip-cap.md))
 
 ```mermaid
 flowchart LR
   L[(localStorage)] -- "readSave, once at start" --> A[app state]
-  A -- "storeSave after a drop that changed the build, a run ending (before the results), a purchase, a start over" --> L
+  A -- "storeSave after a drop that changed the build, a run ending (before the results), a purchase, the toggle, a start over" --> L
 ```
 
 **Garage drag** ([0007](decisions/0007-garage-rules.md))
@@ -105,10 +111,12 @@ type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number;
 type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
                    finished: boolean; airtime_s: number; flips: number;
                    end: 'head' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit' }
-type RunResult = SimResult & { place: number | null /* null: no computer cars yet */; coins: number }
-type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>> }
+type RunResult = SimResult & { place: 1 | 2 | 3 | 4 | null /* null without computer cars */; coins: number }
+type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>>;
+                   best_s: Partial<Record<string /* track id */, number>> /* finished runs */ }
 type Wallet    = { coins: number; owned: GarageState['owned'] }
-type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['best_m'] }
+type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['best_m'];
+                            best_s: Progress['best_s']; computerCars: boolean }
                  // localStorage key 'brick-racer:save'
 ```
 
@@ -137,6 +145,9 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Stored text is data: whatever it holds, the game opens with whole coins ≥ 0, at least the
   starter parts, no overlap and no more of a part on the grid than owned.
 - Only the game's own key is read or written; storage that throws never stops the game.
+- Tracks open in the order of `TRACKS`; open is derived from `best_m`, never stored. Ids are
+  looked up in `TRACKS` or with `Object.hasOwn`.
+- Computer cars never change the player's run: separate worlds, no shared state.
 - Coins come only from runs; a purchase never takes them below 0. At most 99 of a part.
 - A run pays at most 3 flips.
 - A tray slot of another page stays in the DOM, hidden.
