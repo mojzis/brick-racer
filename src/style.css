@@ -405,6 +405,11 @@ button {
   font-size: 20px;
 }
 
+#numbers .value,
+#split span {
+  white-space: nowrap;
+}
+
 #to-garage {
   display: flex;
   align-items: center;
@@ -734,6 +739,36 @@ button {
 
   #to-garage {
     grid-area: back;
+  }
+}
+
+/* Lower still: tighter and smaller, to fit between safe-area insets too. */
+@media (max-height: 340px) and (min-width: 501px) {
+  #card {
+    column-gap: 12px;
+    row-gap: 4px;
+    padding: 6px 12px;
+    font-size: 22px;
+  }
+
+  #numbers {
+    gap: 4px 16px;
+  }
+
+  #split {
+    gap: 2px 14px;
+    font-size: 18px;
+  }
+
+  #card svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  #card #end-picture svg,
+  #card [data-result='place'] svg {
+    width: 48px;
+    height: 48px;
   }
 }
 

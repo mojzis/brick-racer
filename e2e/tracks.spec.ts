@@ -315,24 +315,25 @@ const STUNT: [string, number, number][] = [
   ['wheel-t1', 3, 3],
 ];
 
+const STUNT_SAVE = JSON.stringify({
+  version: 1,
+  coins: 98000,
+  owned: { 'wheel-t1': 2, 'motor-t2': 1, 'battery-t1': 1, 'rocket-t1': 1, 'rocket-t3': 3 },
+  blueprint: { parts: STUNT.map(([id, x, y]) => ({ id, x, y })) },
+  best_m: {},
+  computerCars: true,
+});
+
 test('track screens layout: results with a place, times and five coin sources', async ({
   page,
   browser,
   baseURL,
 }) => {
   test.setTimeout(150_000);
-  const save = JSON.stringify({
-    version: 1,
-    coins: 98000,
-    owned: { 'wheel-t1': 2, 'motor-t2': 1, 'battery-t1': 1, 'rocket-t1': 1, 'rocket-t3': 3 },
-    blueprint: { parts: STUNT.map(([id, x, y]) => ({ id, x, y })) },
-    best_m: {},
-    computerCars: true,
-  });
   await atEverySize(
     { page, browser, baseURL },
     async (on) => {
-      await openSaved(on, save);
+      await openSaved(on, STUNT_SAVE);
       await startRace(on);
       await on.keyboard.down('ArrowUp');
       await driveToResults(on);
@@ -364,6 +365,39 @@ test('track screens layout: results with a place, times and five coin sources', 
     },
   );
   expect(Number((await stored(page))!.match(/"coins":(\d+)/)![1])).toBeGreaterThan(98000);
+});
+
+test('track screens layout: results inside safe-area insets in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { left: 44, right: 44, bottom: 21 },
+  });
+  await openSaved(page, STUNT_SAVE);
+  await startRace(page);
+  await page.keyboard.down('ArrowUp');
+  await driveToResults(page);
+  await page.keyboard.up('ArrowUp');
+  await run(page, 600);
+  await expect(page.locator('#split [data-source]')).toHaveCount(5);
+  await expect(page.locator('[data-result="place"]')).toBeVisible();
+  const card = (await page.locator('#card').boundingBox())!;
+  expect(card.x).toBeGreaterThanOrEqual(44);
+  expect(card.x + card.width).toBeLessThanOrEqual(568 - 44);
+  expect(card.y).toBeGreaterThanOrEqual(0);
+  expect(card.y + card.height).toBeLessThanOrEqual(320 - 21);
+  const lines = await page.locator('#numbers .value, #split span').evaluateAll((values) =>
+    values.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      // Only the text: an icon beside it is not a second line.
+      const texts = [...range.getClientRects()].filter((r) => r.width > 0);
+      const middles = texts.map((r) => r.y + r.height / 2);
+      return Math.max(...middles) - Math.min(...middles) < 8;
+    }),
+  );
+  expect(lines.length).toBeGreaterThanOrEqual(10);
+  expect(lines).not.toContain(false);
 });
 
 test('other finger track: a second finger picks a track while the gas is held', async ({
