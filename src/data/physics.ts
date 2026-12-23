@@ -8,6 +8,8 @@ export const PHYSICS = {
   positionIterations: 3,
   friction: { ground: 0.9, wheel: 1.2, body: 0.5 },
   suspension: { frequency_hz: 6, dampingRatio: 0.7 },
+  /** Damping of a wheel that hangs on a spring; less throws a fast car off its wheels. */
+  springDampingRatio: 1.2,
   /** Gap under the lowest point of a car when it spawns. */
   spawnClearance_m: 0.02,
   /** Tilt while a part is on the ground. */

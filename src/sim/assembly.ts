@@ -93,12 +93,13 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
     .filter((p) => p.part.kind === 'wheel')
     .map((wheel): Axle => {
       const on = mountFor(wheel, chassis);
+      // Only the wheel that hangs on a spring gets the softer, better damped suspension.
+      const { frequency_hz, dampingRatio } = PHYSICS.suspension;
+      const soft = on.part.kind === 'spring' ? on.part : null;
       const joint = new WheelJoint(
         {
-          // Only the wheel that hangs on a spring gets the softer suspension.
-          frequencyHz:
-            on.part.kind === 'spring' ? on.part.frequency_hz : PHYSICS.suspension.frequency_hz,
-          dampingRatio: PHYSICS.suspension.dampingRatio,
+          frequencyHz: soft ? soft.frequency_hz : frequency_hz,
+          dampingRatio: soft ? PHYSICS.springDampingRatio : dampingRatio,
         },
         on.body,
         wheel.body,

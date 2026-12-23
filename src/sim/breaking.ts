@@ -26,10 +26,13 @@ export function watchHits(world: World, car: Car): () => boolean {
     }
   });
 
+  // A spring under load is part of its wheel's suspension: its hits are the wheel's bumps.
+  const carrying = new Set(car.axles.map((a) => a.on).filter((p) => p.part.kind === 'spring'));
+
   return () => {
     const broken = new Set<CarPart>();
     for (const [part, sum_ns] of hits) {
-      const tough = TOUGH.has(part.part.kind);
+      const tough = TOUGH.has(part.part.kind) || carrying.has(part);
       if (part.attached && !tough && sum_ns > PHYSICS.breakImpulse_ns) broken.add(part);
     }
     hits.clear();

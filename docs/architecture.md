@@ -97,6 +97,8 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
 ```
 
 **Invariants**
+- Seat, wheels, bumpers and springs carrying a wheel are never hit off; all but the seat still fall
+  with what they hang on. A wheel on a spring has its frequency and `springDampingRatio`.
 - Garage: for every part, on the grid + remaining = owned; parts never overlap or leave the grid.
 - `looseParts` is non-empty exactly when `checkCar` reports `disconnected`.
 - Race is enabled exactly when `checkCar(...).ok`.

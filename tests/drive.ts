@@ -1,6 +1,6 @@
 /** Small helpers for tests that step a race by hand. */
 import { PHYSICS } from '../src/data/physics';
-import { PARTS, type PartId } from '../src/data/parts';
+import { PARTS, type PartId, type PartKind } from '../src/data/parts';
 import { MEADOW, type Track } from '../src/data/tracks';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
@@ -41,10 +41,12 @@ export function lost(blueprint: Blueprint, view: RaceView): string[] {
 }
 
 /** Runs with another kind for a part: same mass, shape and motion, other rules. */
-export function asBrick<T>(id: PartId, run: () => T): T {
-  const part = PARTS[id] as { kind: string };
+export const asBrick = <T>(id: PartId, run: () => T): T => asKind(id, 'brick', run);
+
+export function asKind<T>(id: PartId, kind: PartKind, run: () => T): T {
+  const part = PARTS[id] as { kind: PartKind };
   const before = part.kind;
-  part.kind = 'brick';
+  part.kind = kind;
   try {
     return run();
   } finally {

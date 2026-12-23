@@ -11,7 +11,8 @@ part does and how to test parts before the shop exists. Builds on [0006](0006-si
 
 **Decision:**
 - **A hit** is the sum of the track's normal impulses on one part in one step; above 70 N·s
-  it cuts all welds of that part. Seat, wheels and bumpers are never hit off.
+  it cuts all welds of that part. Seat, wheels and bumpers are never hit off, nor is a spring
+  that carries a wheel: its hits are that wheel's own bumps.
 - **The car** is what still reaches the seat through welds, plus the wheels on it. The rest is
   lost for the run, bumpers on a lost brick included. Lost parts count for nothing.
 - A lost battery takes its share of the charge. Without any motor, battery or wheel the car
@@ -20,7 +21,8 @@ part does and how to test parts before the shop exists. Builds on [0006](0006-si
   and farm flips. An empty battery keeps tilt; rockets and wings work on a wreck.
 - **Crash second:** `coast()` steps the world after `head`; result and gauges are fixed.
 - **Spring:** only the wheel hanging on it takes its frequency (5, 4.3, 3.7 Hz). planck derives
-  stiffness from the two joined bodies, so all tiers weigh 2 kg and are tuned by sag.
+  stiffness from the two joined bodies, so all tiers weigh 2 kg and are tuned by sag. That wheel's damping ratio is 1.2 (others 0.7),
+  so fast cars stay on their wheels.
 - **Wing:** damps the seat's rotation, flips included; capped so a small wreck can't be
   thrown the other way.
 - **Rocket:** hold to burn; pushes along the seat's heading, shared by mass. Own fuel; a lost

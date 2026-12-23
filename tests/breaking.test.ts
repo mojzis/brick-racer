@@ -8,7 +8,7 @@ import type { Race } from '../src/sim/race';
 import { runEnd } from '../src/sim/run-end';
 import { CRASHES, SHEDS, STRANDED, TUMBLES, WRECKS } from './breaking-cars';
 import { LOW, REF, TALL, UPGRADED } from './cars';
-import { add, asBrick, drive, finish, GAS, IDLE, lost, seeds, start, track } from './drive';
+import { add, asBrick, asKind, drive, finish, GAS, IDLE, lost, seeds, start, swap, track } from './drive';
 
 function withThreshold<T>(impulse_ns: number, run: () => T): T {
   const tunables = PHYSICS as { breakImpulse_ns: number };
@@ -126,6 +126,44 @@ it('bumper: a hit that takes a brick of the same mass leaves a bumper', () => {
   asBrick('bumper-t1', () => {
     const control = start(BUMPED);
     expect(lost(BUMPED, finish(control))).toContain('bumper-t1@6,1');
+  });
+});
+
+it('spring: a spring without a wheel is still knocked off by a hard hit', () => {
+  // The bumper of BUMPED as a spring: same place and mass, no wheel on it.
+  asKind('bumper-t1', 'spring', () => {
+    expect(lost(BUMPED, finish(start(BUMPED)))).toContain('bumper-t1@6,1');
+  });
+});
+
+/** REF with tier 2 or 3 drive parts, raised one row, on two springs. */
+function raised(tier: 2 | 3, spring: 1 | 2 | 3): Blueprint {
+  let car = swap(REF, 'wheel-small', `wheel-t${tier}`);
+  car = swap(car, 'motor-small', `motor-t${tier}`);
+  car = swap(car, 'battery-small', `battery-t${tier}`);
+  const up = { parts: car.parts.map((p) => (p.y > 0 ? { ...p, y: p.y + 1 } : p)) };
+  return add(up, [`spring-t${spring}`, 2, 1], [`spring-t${spring}`, 7, 1]);
+}
+
+describe('spring on fast cars', () => {
+  const runs = (car: Blueprint) =>
+    seeds.map((on) => {
+      const run = start(car, on);
+      while (!run.result) run.step(botControls(run.view()));
+      return { end: run.result.end, lost: lost(car, run.view()) };
+    });
+
+  it('spring: the t3 car on t3 springs finishes every track whole', () => {
+    expect(runs(raised(3, 3))).toEqual(seeds.map(() => ({ end: 'finish', lost: [] })));
+  });
+
+  it.each([1, 2, 3] as const)('spring: the t2 car on t%i springs keeps them', (spring) => {
+    const done = runs(raised(2, spring));
+    expect(done.filter((r) => r.end === 'finish').length).toBeGreaterThanOrEqual(5);
+    // A spring only goes along with a brick it hangs on, never by its own hit.
+    for (const { lost: gone } of done) {
+      if (gone.some((p) => p.startsWith('spring'))) expect(gone.join()).toContain('brick');
+    }
   });
 });
 
