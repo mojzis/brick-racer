@@ -17,8 +17,8 @@ export const MEADOW: Track = {
   points: [
     // flat start
     [-3, 0], [14, 0],
-    // first bump
-    [17, 0.45], [19, 0],
+    // first bump: tips a top-heavy car
+    [16, 0.86], [18, 0],
     // hills
     [28, 0], [36, 1.2], [45, 0.1], [55, 0], [63, 0.9], [72, 0.1],
     // washboard
