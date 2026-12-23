@@ -95,7 +95,8 @@ export function drawPart(
     disc(ctx, cx, cy, r, colour);
     disc(ctx, cx, cy, r * 0.55, '#c9ced8');
     disc(ctx, cx, cy, r * 0.18, '#555b66');
-    pips(ctx, part.tier, cx, cy, cell);
+    // Sized by the wheel: a tray picture shrinks the cell for a big one.
+    pips(ctx, part.tier, cx, cy, r);
     return;
   }
 
