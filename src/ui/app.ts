@@ -1,10 +1,12 @@
 /** Wires the screens to the stage, owns the game state and saves every change of it. */
+import { TRACKS } from '../data/tracks';
 import { parseOwn } from '../game/own';
-import { applyResult } from '../game/progress';
+import { applyResult, isOpen } from '../game/progress';
 import { loadSave, newSave, storeSave, type SaveV1 } from '../game/save';
 import { purchase } from '../game/shop';
 import { element } from './dom';
 import { cancelDrag, listenForDrags } from './drag';
+import { prepare, stopPreparing } from './computer-cars';
 import { createGarageScreen } from './garage-screen';
 import { BACK_ICON, CART_ICON, GEAR_ICON } from './icons';
 import { onPress } from './press';
@@ -86,6 +88,7 @@ export function startApp(): void {
   );
   const tracks = createTracksScreen(
     (track) => {
+      stopPreparing();
       show('race');
       race.start(garage.blueprint(), track, game.computerCars);
       redraw();
@@ -101,9 +104,17 @@ export function startApp(): void {
     },
     () => {
       commit({ computerCars: !game.computerCars });
+      prepareRivals();
       return game.computerCars;
     },
   );
+
+  /** With computer cars on, their ends are worked out ahead; the newest open track first. */
+  function prepareRivals(): void {
+    stopPreparing();
+    if (!game.computerCars) return;
+    prepare(TRACKS.filter((track) => isOpen(game.best_m, track.id)).reverse());
+  }
 
   function redraw(): void {
     if (size.width === 0 || size.height === 0) return;
@@ -120,7 +131,10 @@ export function startApp(): void {
     if (screen === 'settings' && next !== 'settings') settings.close();
     screen = next;
     for (const [name, el] of screens) el.hidden = name !== next;
-    if (next === 'garage') race.close();
+    if (next === 'garage') {
+      race.close();
+      prepareRivals();
+    }
     redraw();
   }
 
@@ -151,4 +165,5 @@ export function startApp(): void {
   listenForDrags();
   showCoins();
   garage.update();
+  prepareRivals();
 }
