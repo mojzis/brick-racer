@@ -21,3 +21,4 @@ one: supersede it and link both ways.
 - [0010](0010-shop-save-and-flip-cap.md) shop, saved game, start over, tray pages, at most 3 flips paid
 - [0011](0011-tracks-and-computer-cars.md) track picker and unlock, computer cars, place and bonus
 - [0012](0012-palette.md) every colour in one palette module, mirrored in CSS
+- [0013](0013-race-effects.md) race effects read off the views, 150 particles, frame time measured alone

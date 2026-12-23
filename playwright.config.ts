@@ -4,6 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 const URL = 'http://127.0.0.1:4179/brick-racer/';
 export const QA_URL = 'http://127.0.0.1:4180/brick-racer/';
 
+// Beside other tests its clock would measure the machine's load (docs/decisions/0013).
+const FRAME_TIME = 'frame-time.spec.ts';
+
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
@@ -14,9 +17,16 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
+      testIgnore: FRAME_TIME,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } },
     },
-    { name: 'phone', use: { ...devices['Pixel 7 landscape'] } },
+    { name: 'phone', testIgnore: FRAME_TIME, use: { ...devices['Pixel 7 landscape'] } },
+    {
+      name: 'frame-time',
+      testMatch: FRAME_TIME,
+      dependencies: ['desktop', 'phone'],
+      use: { ...devices['Pixel 7 landscape'] },
+    },
   ],
   webServer: [
     {

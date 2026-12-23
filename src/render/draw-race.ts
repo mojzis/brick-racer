@@ -1,4 +1,4 @@
-/** Draws the race: backdrop, track and cars. */
+/** Draws the race: backdrop, track, cars and particles. */
 import { GRID } from '../data/grid';
 import { findPart } from '../sim/geometry';
 import type { PartView, RaceView } from '../sim/race';
@@ -6,6 +6,7 @@ import { followed, toScreen, type Camera } from './camera';
 import { drawBackdrop } from './draw-backdrop';
 import { drawFinish, drawGround, drawMarks, type Course } from './draw-ground';
 import { drawPart } from './draw-part';
+import { drawParticles, type Particle } from './effects';
 import { drawFaded } from './faded';
 import type { Rect } from './grid-geometry';
 import { PALETTE } from './palette';
@@ -29,6 +30,7 @@ export function drawRace(
   course: Course,
   car: DrawnCar,
   rivals: readonly DrawnCar[] = [],
+  particles: readonly Particle[] = [],
 ): void {
   const progress = (followed(camera, width) - course.start_x_m) / course.length_m || 0;
   drawBackdrop(ctx, width, height, camera, course.look, progress);
@@ -40,7 +42,9 @@ export function drawRace(
       for (const rival of rivals) drawCar(layer, camera, rival);
     });
   }
+  drawParticles(ctx, camera, particles, 'behind');
   drawCar(ctx, camera, car);
+  drawParticles(ctx, camera, particles, 'front');
 }
 
 /** An area with every part and flame of these cars in it. */

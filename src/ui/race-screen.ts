@@ -5,8 +5,10 @@ import { frameSteps } from '../game/fixed-step';
 import { placeOf } from '../game/place';
 import { cameraAt, followHeight, toScreen } from '../render/camera';
 import { drawOrder } from '../render/draw-order';
-import type { Course } from '../render/draw-ground';
+import { FLAG_M, type Course } from '../render/draw-ground';
 import { drawRace } from '../render/draw-race';
+import { createEffects, type Effects } from '../render/effects';
+import { groundAt } from '../render/ground-line';
 import { interpolate, seatOf } from '../render/race-view';
 import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
@@ -15,6 +17,8 @@ import { buildGround } from '../sim/terrain';
 import { createComputerCars, type ComputerCars } from './computer-cars';
 import { element } from './dom';
 import { createRaceControls } from './race-controls';
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The crash or the finish stays on screen this long. */
 const LINGER_S = 1;
@@ -37,6 +41,7 @@ interface Run {
   course: Course;
   /** In which its parts are drawn. */
   order: readonly number[];
+  effects: Effects;
   previous: RaceView;
   current: RaceView;
   /** How far the frame is between the two views. */
@@ -77,13 +82,21 @@ export function createRaceScreen(
     const view = interpolate(run.previous, run.current, run.share);
     const seat = seatOf(view);
     run.height_m = followHeight(run.height_m, seat.y_m);
-    const camera = cameraAt(seat.x_m, run.height_m, width, height);
+    // The dip is only added here: `followHeight` must not hold on to it.
+    const { particles, dip_m } = run.effects;
+    const camera = cameraAt(seat.x_m, run.height_m - dip_m, width, height);
     const rivals = run.rivals?.cars(run.share) ?? [];
-    drawRace(ctx, width, height, camera, run.course, { view, order: run.order }, rivals);
+    const player = { view, order: run.order };
+    const startedAt = performance.now();
+    drawRace(ctx, width, height, camera, run.course, player, rivals, particles);
+    if (import.meta.env.MODE === 'qa') {
+      performance.measure('race-draw', { start: startedAt, end: performance.now() });
+    }
     controls.showRocket(run.current.rocket);
     // Behind the results the frame is only a backdrop.
     if (!run.reported) {
       const at = toScreen(camera, seat.x_m, seat.y_m);
+      stage.dataset.particles = String(particles.length);
       stage.dataset.car = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
       stage.dataset.lost = JSON.stringify(
         view.parts
@@ -133,6 +146,7 @@ export function createRaceScreen(
     stopLoop();
     controls.enable(false);
     clearCarData();
+    run.effects.clear();
     run.race.quit();
     // The backdrop is drawn from this: after the end nothing burns.
     run.current = run.race.view();
@@ -142,8 +156,14 @@ export function createRaceScreen(
 
   function clearCarData(): void {
     delete stage.dataset.car;
+    delete stage.dataset.particles;
     delete stage.dataset.lost;
     delete stage.dataset.rivals;
+  }
+
+  function celebrate({ effects, course }: Run): void {
+    const x_m = course.start_x_m + course.length_m;
+    effects.celebrate(x_m, groundAt(course.ground, x_m) + FLAG_M);
   }
 
   /**
@@ -151,7 +171,7 @@ export function createRaceScreen(
    * cars go on when the player's run is over.
    */
   function advance(current: Run, elapsed_s: number): void {
-    const { race, rivals } = current;
+    const { race, rivals, effects } = current;
     const crashed = race.result?.end === 'head';
     // After a finish or a stop the player's picture stays still.
     const still = race.result !== null && !crashed;
@@ -162,9 +182,13 @@ export function createRaceScreen(
       if (!moves && !rivals) break;
       if (moves) {
         current.previous = current.current;
+        const held = controls.read();
         if (crashed) race.coast();
-        else race.step(controls.read());
+        else race.step(held);
         current.current = race.view();
+        // The brake beats the gas.
+        effects.step(current.current, !crashed && held.gas && !held.brake);
+        if (race.result?.end === 'finish') celebrate(current);
       }
       rivals?.step();
     }
@@ -185,6 +209,8 @@ export function createRaceScreen(
     run.last_ms = now_ms;
 
     if (run.race.result) run.ended_s += elapsed_s;
+    // First, so that what starts in this frame is drawn from its beginning.
+    run.effects.age(elapsed_s);
     advance(run, elapsed_s);
     if (!run.settled) run.rivals?.think();
     settle(run);
@@ -201,18 +227,21 @@ export function createRaceScreen(
       const race = createRace({ blueprint, track });
       const view = race.view();
       const seat = seatOf(view);
+      const ground = buildGround(track);
+      const look = lookOf(track.id);
       run = {
         race,
         trackId: track.id,
         rivals: computerCars ? createComputerCars(track) : null,
         course: {
-          ground: buildGround(track),
+          ground,
           wall_height_m: track.wall_height_m,
           start_x_m: seat.x_m,
           length_m: track.length_m,
-          look: lookOf(track.id),
+          look,
         },
         order: drawOrder(blueprint),
+        effects: createEffects(view, ground, look.dust, () => calm.matches),
         previous: view,
         current: view,
         share: 1,
