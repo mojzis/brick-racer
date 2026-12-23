@@ -7,6 +7,11 @@ updates:
       day: "monday"
     open-pull-requests-limit: 10
     labels: ["dependencies"]
+    # typescript-eslint accepts TypeScript <6.1.0 (docs/decisions/0005). Remove this
+    # rule once its peer range covers the newer release.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]

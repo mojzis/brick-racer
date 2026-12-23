@@ -1,0 +1,132 @@
+/** The track picker: a big card for every track, with its records; closed ones have a lock. */
+import { TRACKS, type Track } from '../data/tracks';
+import { isOpen, recordOf, type Progress } from '../game/progress';
+import { lookOf } from '../render/track-look';
+import { buildGround } from '../sim/terrain';
+import { element } from './dom';
+import { BACK_ICON, DISTANCE_ICON, LOCK_ICON, TIME_ICON } from './icons';
+import { onPress } from './press';
+
+/** The card lies under the Race button on a phone: a double tap must not start a race. */
+const GUARD_MS = 400;
+
+/** The browser stretches the picture to the card, so that the whole track is always on it. */
+const PICTURE = { width: 480, height: 400 };
+/** Flat tracks keep their bumps small: the picture never spans less height than this. */
+const MIN_RANGE_M = 4;
+
+export interface TracksScreen {
+  /** Shows the records and which tracks are open. */
+  show(records: Pick<Progress, 'best_m' | 'best_s'>): void;
+}
+
+/** The track's real ground line in its colours. */
+function picture(track: Track): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, PICTURE);
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const { width, height } = PICTURE;
+  const look = lookOf(track.id);
+  const ground = buildGround(track).filter((p) => p.x >= 0 && p.x <= track.length_m + 10);
+  const heights = ground.map((p) => p.y);
+  const lowest = Math.min(...heights);
+  const range = Math.max(Math.max(...heights) - lowest, MIN_RANGE_M);
+  const end = ground.at(-1)!.x;
+  const x = (x_m: number) => (x_m / end) * width;
+  const y = (y_m: number) => height * 0.8 - ((y_m - lowest) / range) * height * 0.55;
+
+  ctx.fillStyle = look.sky;
+  ctx.fillRect(0, 0, width, height);
+  ctx.beginPath();
+  for (const p of ground) ctx.lineTo(x(p.x), y(p.y));
+  ctx.strokeStyle = look.turf;
+  ctx.lineWidth = 18;
+  ctx.stroke();
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.fillStyle = look.soil;
+  ctx.fill();
+
+  // The finish flag.
+  const at = x(track.length_m);
+  const foot = y(ground.find((p) => p.x >= track.length_m)!.y);
+  ctx.fillStyle = '#1d2733';
+  ctx.fillRect(at - 4, foot - 90, 8, 90);
+  for (let col = 0; col < 3; col++) {
+    for (let row = 0; row < 2; row++) {
+      ctx.fillStyle = (col + row) % 2 === 0 ? '#1d2733' : '#fff';
+      ctx.fillRect(at - 4 - (col + 1) * 18, foot - 90 + row * 18, 18, 18);
+    }
+  }
+  return canvas;
+}
+
+/** An icon and a number. */
+function row(icon: string): { row: HTMLElement; value: HTMLElement } {
+  const line = document.createElement('span');
+  line.className = 'record';
+  line.innerHTML = icon;
+  const value = document.createElement('span');
+  line.append(value);
+  return { row: line, value };
+}
+
+export function createTracksScreen(
+  onPick: (track: Track) => void,
+  onBack: () => void,
+): TracksScreen {
+  const grid = element('#track-cards');
+  const back = element<HTMLButtonElement>('#tracks-back');
+  back.innerHTML = BACK_ICON;
+  onPress(back, onBack);
+  /** Presses on a card that started before this don't count. */
+  let armedAt = 0;
+
+  const cards = TRACKS.map((track) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.track = track.id;
+    const view = document.createElement('span');
+    view.className = 'view';
+    view.append(picture(track));
+    const lock = document.createElement('span');
+    lock.className = 'lock';
+    lock.innerHTML = LOCK_ICON;
+    view.append(lock);
+    const distance = row(DISTANCE_ICON);
+    const time = row(TIME_ICON);
+    button.append(view, distance.row, time.row);
+    grid.append(button);
+    onPress(button, (startedAt) => {
+      if (startedAt < armedAt || button.hasAttribute('data-locked')) return;
+      onPick(track);
+    });
+    return { track, button, lock, distance: distance.value, time: time.value };
+  });
+  // With nothing to scroll, a sliding finger must still not be taken as a gesture.
+  grid.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+
+  return {
+    show({ best_m, best_s }) {
+      armedAt = performance.now() + GUARD_MS;
+      for (const { track, button, lock, distance, time } of cards) {
+        const locked = !isOpen(best_m, track.id);
+        const metres = recordOf(best_m, track.id);
+        const seconds = recordOf(best_s, track.id);
+        const far = metres === undefined ? '–' : `${Math.floor(metres)} m`;
+        const fast = seconds === undefined ? '–' : `${seconds.toFixed(1)} s`;
+        button.toggleAttribute('data-locked', locked);
+        button.setAttribute('aria-disabled', String(locked));
+        button.dataset.bestM = metres === undefined ? '' : String(metres);
+        button.dataset.bestS = seconds === undefined ? '' : String(seconds);
+        const name = `Track ${track.id}${locked ? ', locked' : ''}`;
+        button.setAttribute('aria-label', `${name}. Best distance ${far}. Best time ${fast}`);
+        lock.hidden = !locked;
+        distance.textContent = far;
+        time.textContent = fast;
+      }
+    },
+  };
+}

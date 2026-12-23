@@ -1,0 +1,951 @@
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #9fd8f0;
+  color: #1d2733;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Lies over the stage and lets presses through to it, except on its controls. */
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  pointer-events: none;
+}
+
+#grid-area {
+  flex: 1;
+  min-width: 0;
+  margin: 4px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(5px, 1.2vh, 8px);
+  box-sizing: border-box;
+  width: clamp(156px, 20vw, 240px);
+  padding: 4px 8px 4px 4px;
+  pointer-events: auto;
+}
+
+#tray {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(5px, 1vh, 6px);
+}
+
+button {
+  border: 2px solid #1d2733;
+  border-radius: 10px;
+  padding: 0;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+}
+
+/* Without this a finger on the tray scrolls or zooms the page instead of dragging. */
+.side,
+.tray-slot {
+  touch-action: none;
+}
+
+.tray-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(48px, 14vh, 64px);
+  cursor: grab;
+}
+
+.tray-slot canvas {
+  pointer-events: none;
+}
+
+.tray-slot[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.count {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#race {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  background: #ffd23f;
+  cursor: pointer;
+}
+
+#race:disabled {
+  background: #d5dbe1;
+  cursor: default;
+}
+
+#race svg,
+#back svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#race:disabled .flag {
+  opacity: 0.35;
+}
+
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+.need {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #b3001b;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.need canvas {
+  display: block;
+}
+
+#race .need svg {
+  width: 22px;
+  height: 26px;
+}
+
+#back {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  width: 64px;
+  height: 64px;
+}
+
+#ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+#rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: #1d2733;
+  color: #fff;
+  touch-action: none;
+}
+
+#rotate svg {
+  width: 50vmin;
+  height: 50vmin;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate {
+    display: flex;
+  }
+}
+
+#hud {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  font-size: 28px;
+  font-weight: bold;
+}
+
+[data-hud='battery'] {
+  width: 120px;
+  height: 18px;
+  border: 2px solid #1d2733;
+  border-radius: 5px;
+  background: #fff;
+  overflow: hidden;
+}
+
+[data-hud='battery'] .charge {
+  display: block;
+  height: 100%;
+  background: #3f9e4d;
+}
+
+/* 72 px on a 360 px high phone, never under 56 px. */
+.pad {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  display: flex;
+  gap: 12px;
+}
+
+.pad.left {
+  left: calc(env(safe-area-inset-left) + 12px);
+}
+
+.pad.right {
+  right: calc(env(safe-area-inset-right) + 12px);
+}
+
+/* The size of a race button. */
+[data-screen='race'] {
+  /* By width too, so that the two pads never meet in a narrow window. */
+  --control: clamp(56px, min(20vh, 20vw), 96px);
+}
+
+[data-control] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control);
+  height: var(--control);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 75%);
+  touch-action: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+[data-control][data-on] {
+  background: #ffd23f;
+  transform: scale(0.94);
+}
+
+[data-control] svg {
+  width: 55%;
+  height: 55%;
+  fill: currentColor;
+}
+
+[data-control='gas'] svg {
+  fill: #0b6b2b;
+}
+
+[data-control='brake'] svg {
+  fill: #b3001b;
+}
+
+/* Above the middle of the two tilt buttons. */
+[data-control='rocket'] {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 18px + var(--control) / 2);
+  bottom: calc(env(safe-area-inset-bottom) + 24px + var(--control));
+  overflow: hidden;
+}
+
+[data-control='rocket'] .fuel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgb(240 138 36 / 55%);
+}
+
+[data-control='rocket'] svg {
+  position: relative;
+}
+
+[data-control='rocket'][aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+[data-screen='results'] {
+  align-items: center;
+  justify-content: center;
+}
+
+#card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  padding: 10px 24px;
+  border: 3px solid #1d2733;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 26px;
+  font-weight: bold;
+  pointer-events: auto;
+}
+
+#card svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#card #end-picture svg,
+#card [data-result='place'] svg {
+  width: 56px;
+  height: 56px;
+}
+
+#result-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Gold, silver, bronze; 4th is plain. */
+[data-result='place'] .disc {
+  fill: #fff;
+}
+
+#split .disc,
+[data-result='place'][data-value='1'] .disc {
+  fill: #ffd23f;
+}
+
+[data-result='place'][data-value='2'] .disc {
+  fill: #c9ced8;
+}
+
+[data-result='place'][data-value='3'] .disc {
+  fill: #d9925b;
+}
+
+#numbers {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 32px;
+}
+
+/* Fixed places, so that a missing time moves nothing. */
+[data-result='distance'],
+[data-result='time'],
+[data-result='coins'] {
+  grid-column: 1;
+}
+
+[data-result='best'],
+[data-result='best-time'],
+[data-result='total'] {
+  grid-column: 2;
+}
+
+#numbers [data-result='distance'],
+#numbers [data-result='best'] {
+  grid-row: 1;
+}
+
+#numbers [data-result='time'],
+#numbers [data-result='best-time'] {
+  grid-row: 2;
+}
+
+#numbers [data-result='coins'],
+#numbers [data-result='total'] {
+  grid-row: 3;
+}
+
+#numbers > div,
+#split,
+#split span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#split {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  min-height: 32px;
+  font-size: 20px;
+}
+
+#numbers .value,
+#split span {
+  white-space: nowrap;
+}
+
+#to-garage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 64px;
+  background: #ffd23f;
+  cursor: pointer;
+}
+
+#to-garage:disabled {
+  opacity: 0.4;
+}
+
+.side-top,
+#tray-arrows {
+  display: flex;
+  gap: 6px;
+}
+
+#to-shop,
+#to-settings,
+#tray-arrows button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  cursor: pointer;
+}
+
+#to-shop,
+#tray-arrows button {
+  flex: 1;
+  min-width: 0;
+}
+
+#to-shop {
+  gap: 4px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#to-settings {
+  flex: none;
+  width: 48px;
+}
+
+#to-shop svg,
+#to-settings svg,
+#tray-arrows svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+#tray-arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Everything a finger can press on the new screens keeps its gesture. */
+.side button,
+[data-screen='shop'],
+[data-screen='shop'] *,
+[data-screen='settings'],
+[data-screen='settings'] * {
+  touch-action: none;
+}
+
+[data-screen='shop'] {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-screen='shop'] header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px 0;
+}
+
+#shop-back,
+#settings-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 48px;
+  cursor: pointer;
+}
+
+#shop-back svg,
+#settings-back svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#shop-coins {
+  display: flex;
+  box-sizing: border-box;
+  height: 48px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 2px solid #1d2733;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+#shop-coins svg {
+  width: 28px;
+  height: 28px;
+}
+
+#shop-cards {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1300px;
+  max-height: 660px;
+  min-height: 0;
+  padding: 0 4px 4px;
+  pointer-events: auto;
+}
+
+.card {
+  position: relative;
+  grid-column: var(--col);
+  grid-row: var(--row);
+  min-height: 0;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.pick canvas {
+  display: block;
+  pointer-events: none;
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.price svg {
+  width: 16px;
+  height: 16px;
+}
+
+.owned {
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.card[aria-disabled='true'] .pick {
+  background: #d5dbe1;
+  cursor: default;
+}
+
+/* Only the picture is dimmed: the price stays readable. */
+.card[aria-disabled='true'] .picture {
+  opacity: 0.35;
+}
+
+.card[data-selected] .pick {
+  border-color: #0b6b2b;
+  border-width: 3px;
+}
+
+/* The buy button shows the price now. */
+.card[data-selected] .pick .price {
+  visibility: hidden;
+}
+
+/* Low cards: the picture moves up, clear of the buy button. */
+@media (max-height: 500px), (max-width: 500px) {
+  .card[data-selected] .pick {
+    justify-content: flex-start;
+  }
+}
+
+/* Smaller, so that it stays in sight above the buy button. */
+@media (max-height: 500px) {
+  .card[data-selected] canvas {
+    transform: scale(0.8);
+    transform-origin: top;
+  }
+}
+
+[data-buy] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border-color: #0b6b2b;
+  background: #ffd23f;
+  cursor: pointer;
+}
+
+[data-buy] .price {
+  font-size: 17px;
+}
+
+[data-screen='settings'] {
+  align-items: center;
+  justify-content: center;
+}
+
+#settings-back {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: calc(env(safe-area-inset-left) + 8px);
+}
+
+#confirm {
+  display: flex;
+  gap: 32px;
+}
+
+#start-over,
+#start-over-hold,
+#start-over-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140px;
+  height: 96px;
+  cursor: pointer;
+}
+
+#start-over-hold {
+  position: relative;
+  overflow: hidden;
+  background: #e8553d;
+}
+
+#start-over-hold .fill {
+  position: absolute;
+  inset: 0;
+  background: #8c0014;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+#start-over svg,
+#start-over-hold svg,
+#start-over-cancel svg {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+#start-over-hold svg {
+  fill: #fff;
+}
+
+/* A window taller than wide: four columns of cards. */
+@media (max-width: 500px) {
+  #shop-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+  }
+
+  .card {
+    grid-column: var(--narrow-col);
+    grid-row: var(--narrow-row);
+  }
+}
+
+/* A low window: the pictures and the way back beside the numbers. */
+@media (max-height: 500px) and (min-width: 501px) {
+  #card {
+    display: grid;
+    grid-template-areas:
+      'head numbers'
+      'back split';
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-items: center;
+    column-gap: 24px;
+  }
+
+  #result-head {
+    grid-area: head;
+  }
+
+  #numbers {
+    grid-area: numbers;
+  }
+
+  #split {
+    grid-area: split;
+    max-width: 360px;
+  }
+
+  #to-garage {
+    grid-area: back;
+  }
+}
+
+/* Lower still: tighter and smaller, to fit between safe-area insets too. */
+@media (max-height: 340px) and (min-width: 501px) {
+  #card {
+    column-gap: 12px;
+    row-gap: 4px;
+    padding: 6px 12px;
+    font-size: 22px;
+  }
+
+  #numbers {
+    gap: 4px 16px;
+  }
+
+  #split {
+    gap: 2px 14px;
+    font-size: 18px;
+  }
+
+  #card svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  #card #end-picture svg,
+  #card [data-result='place'] svg {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+[data-screen='results'],
+[data-screen='results'] *,
+[data-screen='tracks'],
+[data-screen='tracks'] * {
+  touch-action: none;
+}
+
+[data-screen='tracks'] {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+#tracks-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 64px;
+  height: 48px;
+  margin: 4px 8px 0;
+  cursor: pointer;
+}
+
+#tracks-back svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#track-cards {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  max-height: 480px;
+  min-height: 0;
+  margin: auto 0;
+  padding: 4px 8px 8px;
+  pointer-events: auto;
+}
+
+[data-track] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+[data-track] .view {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+[data-track] canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+[data-track] .lock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-track] .lock svg {
+  width: 72px;
+  max-width: 60%;
+  height: 72px;
+  max-height: 80%;
+  fill: currentColor;
+}
+
+[data-track] .record {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-track] .record svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+[data-track][data-locked] {
+  background: #d5dbe1;
+  cursor: default;
+}
+
+[data-track][data-locked] canvas {
+  opacity: 0.3;
+}
+
+[data-screen='settings'] {
+  gap: 32px;
+}
+
+#computer-cars {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140px;
+  height: 96px;
+  background: #d5dbe1;
+  cursor: pointer;
+}
+
+#computer-cars > svg {
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+}
+
+/* An empty box; ticked and green while on. */
+#computer-cars .mark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #1d2733;
+  border-radius: 5px;
+  background: #fff;
+  pointer-events: none;
+}
+
+#computer-cars .mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #0b6b2b;
+  visibility: hidden;
+}
+
+#computer-cars[aria-pressed='true'] {
+  border-color: #0b6b2b;
+  border-width: 4px;
+  background: #b9e3c6;
+}
+
+#computer-cars[aria-pressed='true'] .mark svg {
+  visibility: visible;
+}
+
+/* A window taller than wide: the tracks one below another. */
+@media (max-width: 500px) {
+  #track-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    max-height: 820px;
+  }
+}

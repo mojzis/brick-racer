@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Brick Racer</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <main class="screen" data-screen="garage">
+      <div id="grid-area"></div>
+      <div class="side">
+        <div class="side-top">
+          <button id="to-shop" type="button" aria-label="Shop"></button>
+          <button id="to-settings" type="button" aria-label="Settings"></button>
+        </div>
+        <div id="tray"></div>
+        <div id="tray-arrows" hidden>
+          <button id="tray-prev" type="button" aria-label="Previous parts"></button>
+          <button id="tray-next" type="button" aria-label="More parts"></button>
+        </div>
+        <button id="race" type="button" aria-label="Race" disabled></button>
+      </div>
+    </main>
+    <main class="screen" data-screen="tracks" hidden>
+      <button id="tracks-back" type="button" aria-label="To the garage"></button>
+      <div id="track-cards"></div>
+    </main>
+    <main class="screen" data-screen="race" hidden>
+      <button id="back" type="button" aria-label="End the run"></button>
+      <div id="hud">
+        <div data-hud="distance" data-value="0" aria-label="Distance">0 m</div>
+        <div data-hud="battery" data-value="1" role="img" aria-label="Battery"><span class="charge"></span></div>
+      </div>
+      <div class="pad left">
+        <button type="button" data-control="tilt-up" aria-label="Nose up"></button>
+        <button type="button" data-control="tilt-down" aria-label="Nose down"></button>
+      </div>
+      <button type="button" data-control="rocket" data-value="1" aria-label="Rocket" hidden></button>
+      <div class="pad right">
+        <button type="button" data-control="brake" aria-label="Brake"></button>
+        <button type="button" data-control="gas" aria-label="Gas"></button>
+      </div>
+    </main>
+    <main class="screen" data-screen="results" hidden>
+      <div id="card">
+        <div id="result-head">
+          <div id="end-picture" role="img"></div>
+          <div data-result="place" role="img" hidden></div>
+        </div>
+        <div id="numbers">
+          <div data-result="distance" role="group">
+            <span class="icon"></span><span class="value"></span>
+          </div>
+          <div data-result="best" role="group">
+            <span class="icon"></span><span class="value"></span>
+            <span id="new-best" class="star" role="img" aria-label="New best" hidden></span>
+          </div>
+          <div data-result="time" role="group" hidden>
+            <span class="icon"></span><span class="value"></span>
+          </div>
+          <div data-result="best-time" role="group" hidden>
+            <span class="icon"></span><span class="value"></span>
+            <span id="new-best-time" class="star" role="img" aria-label="New best time" hidden></span>
+          </div>
+          <div data-result="coins" role="group">
+            <span class="icon"></span><span class="value"></span>
+          </div>
+          <div data-result="total" role="group">
+            <span class="icon"></span><span class="value"></span>
+          </div>
+        </div>
+        <div id="split"></div>
+        <button id="to-garage" type="button" aria-label="To the garage"></button>
+      </div>
+    </main>
+    <main class="screen" data-screen="shop" hidden>
+      <header>
+        <button id="shop-back" type="button" aria-label="To the garage"></button>
+        <div id="shop-coins" data-value="0" role="group"><span class="icon"></span><span class="value"></span></div>
+      </header>
+      <div id="shop-cards"></div>
+    </main>
+    <main class="screen" data-screen="settings" hidden>
+      <button id="settings-back" type="button" aria-label="To the garage"></button>
+      <button id="computer-cars" type="button" aria-label="Computer cars" aria-pressed="false"></button>
+      <button id="start-over" type="button" aria-label="Start over"></button>
+      <div id="confirm" hidden>
+        <button id="start-over-hold" type="button" aria-label="Hold to start over" data-progress="0"></button>
+        <button id="start-over-cancel" type="button" aria-label="Cancel"></button>
+      </div>
+    </main>
+    <canvas id="ghost" aria-hidden="true" hidden></canvas>
+    <div id="rotate" role="img" aria-label="Turn your phone">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="3" y="7" width="9" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M11 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M17 11h6l-3 4z" fill="currentColor" />
+      </svg>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

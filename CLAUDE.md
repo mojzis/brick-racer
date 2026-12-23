@@ -16,12 +16,13 @@ track, earn coins, buy better parts. Start at [docs/pitch.md](docs/pitch.md), th
 
 ## Commands
 
-Defined in `package.json` once the app exists; keep this list true.
+Defined in `package.json`; keep this list true.
 
 - `npm ci` — install
 - `npm run dev` — local dev server
 - `npm run check` — typecheck, lint, unit tests (the `fast` QA tier)
-- `npm run e2e` — Playwright smoke tests (`-- --trace off` unless debugging)
+- `npm run e2e` — Playwright smoke tests (`-- --trace off` unless debugging); also builds the
+  QA build in `dist-qa/`
 - `npm run build` — static build to `dist/`
 
 ## CI

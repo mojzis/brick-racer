@@ -13,3 +13,10 @@ one: supersede it and link both ways.
 - [0002](0002-physics-planck.md) planck.js for physics
 - [0003](0003-product-scope.md) v1 product choices
 - [0004](0004-testing.md) Vitest + Playwright
+- [0005](0005-typescript-6-pin.md) TypeScript held at 6.0
+- [0006](0006-sim-rules.md) car assembly and run rules
+- [0007](0007-garage-rules.md) garage placement, loose parts, commit on drop
+- [0008](0008-race-and-coins.md) race loop, quit counts, coin rates and prices, air tilt
+- [0009](0009-breaking-and-special-parts.md) what breaks, shop parts in the sim, rocket, QA build
+- [0010](0010-shop-save-and-flip-cap.md) shop, saved game, start over, tray pages, at most 3 flips paid
+- [0011](0011-tracks-and-computer-cars.md) track picker and unlock, computer cars, place and bonus
