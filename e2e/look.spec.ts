@@ -55,7 +55,7 @@ test.beforeAll(async () => {
 interface Picture {
   /** Every opaque colour in it. */
   seen: string[];
-  /** Painted pixels further out than `overhang()` and one more px. */
+  /** Painted pixels beyond the footprint, the studs or wheel around it, and one more px. */
   outside: number;
   /** The colours at the points asked for, CSS px from the footprint's top-left corner. */
   at: number[][];
@@ -82,14 +82,18 @@ const picture = (
       drawPart(ctx, part, margin, margin, side);
       const { data } = ctx.getImageData(0, 0, size, size);
       const reach = overhang(part) * side + 1;
-      const far = (at: number, cells: number) =>
-        at + 1 <= margin - reach || at >= margin + cells * side + reach;
+      // Only a wheel reaches out on every side; studs stand on top.
+      const around = part.kind === 'wheel' ? reach : 1;
+      const far = (at: number, cells: number, before: number) =>
+        at + 1 <= margin - before || at >= margin + cells * side + around;
       const seen = new Set<string>();
       let outside = 0;
       for (let i = 0; i < data.length; i += 4) {
         if (data[i + 3] === 0) continue;
         const pixel = i / 4;
-        if (far(pixel % size, part.w) || far(Math.floor(pixel / size), part.h)) outside++;
+        if (far(pixel % size, part.w, around) || far(Math.floor(pixel / size), part.h, reach)) {
+          outside++;
+        }
         if (data[i + 3] !== 255) continue;
         const hex = (data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!;
         seen.add(`#${hex.toString(16).padStart(6, '0')}`);
