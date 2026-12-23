@@ -8,7 +8,10 @@ export const PHYSICS = {
   suspension: { frequency_hz: 6, dampingRatio: 0.7 },
   /** Gap under the lowest point of a car when it spawns. */
   spawnClearance_m: 0.02,
+  /** Tilt while a part is on the ground. */
   tiltTorque_nm: 20,
+  /** Tilt while no part is. */
+  airTiltTorque_nm: 120,
   /** Total over all wheels. */
   brakeTorque_nm: 150,
   /** Total drag on the wheels once the battery is empty, so a car comes to rest. */

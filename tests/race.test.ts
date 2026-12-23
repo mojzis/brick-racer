@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '../src/data/tracks';
+import { PHYSICS } from '../src/data/physics';
 import { MEADOW } from '../src/data/tracks';
 import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
@@ -275,5 +276,77 @@ describe('controls', () => {
     expect(at(-0.5).tilt).toBe(1);
     // A full turn on, the car is level again.
     expect(at(2 * Math.PI).tilt).toBe(0);
+  });
+});
+
+/** Runs with another air torque, to compare against. */
+function withAirTorque<T>(torque_nm: number, run: () => T): T {
+  const tunables = PHYSICS as { airTiltTorque_nm: number };
+  const before = tunables.airTiltTorque_nm;
+  tunables.airTiltTorque_nm = torque_nm;
+  try {
+    return run();
+  } finally {
+    tunables.airTiltTorque_nm = before;
+  }
+}
+
+describe('air tilt', () => {
+  const drop = { ...flat, points: [[-3, -5], [300, -5]] as const };
+  const turned = () => drive(race(REF, drop), { ...IDLE, tilt: 1 }, 0.8).angle_rad;
+
+  it('air tilt turns a falling car at least 3 times as far as the ground torque', () => {
+    const weak = withAirTorque(PHYSICS.tiltTorque_nm, turned);
+    expect(weak).toBeGreaterThan(0.05);
+    expect(turned()).toBeGreaterThan(3 * weak);
+  });
+
+  it('air tilt changes nothing on flat ground', () => {
+    const tilted = () => {
+      const run = race();
+      drive(run, IDLE, 1);
+      return ([1, -1] as const).map((tilt) => drive(run, { ...GAS, tilt }, 2));
+    };
+    expect(tilted()).toEqual(withAirTorque(PHYSICS.tiltTorque_nm, tilted));
+  });
+});
+
+describe('quit', () => {
+  it('quit ends a running race with what was counted so far', () => {
+    const run = race();
+    const view = drive(run, GAS, 3);
+    run.quit();
+    expect(run.result).toEqual({
+      distance_m: view.distance_m,
+      time_s: null,
+      finished: false,
+      airtime_s: 0,
+      flips: 0,
+      end: 'quit',
+    });
+    expect(drive(run, GAS, 1)).toEqual(view);
+  });
+
+  it('quit does not count the airborne stretch in progress', () => {
+    const cliff = track([[10, 0], [10.02, -5], [300, -5]]);
+    const run = race(REF, cliff);
+    // Past the edge and still falling.
+    while (run.view().parts.every((p) => p.y_m > -1)) run.step(GAS);
+    run.quit();
+    expect(run.result).toMatchObject({ end: 'quit', airtime_s: 0 });
+  });
+
+  it('quit after an end changes nothing', () => {
+    const run = race(REF, track([[100, 0]], 10));
+    finish(run, GAS);
+    const result = run.result;
+    run.quit();
+    expect(run.result).toEqual(result);
+  });
+
+  it('quit before the first step gives nothing', () => {
+    const run = race();
+    run.quit();
+    expect(run.result).toMatchObject({ distance_m: 0, airtime_s: 0, end: 'quit' });
   });
 });

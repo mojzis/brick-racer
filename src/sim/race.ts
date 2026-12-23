@@ -51,6 +51,8 @@ export interface RaceView {
 
 export interface Race {
   step(controls: Controls): void;
+  /** Ends a running race with `quit`; does nothing after an end. */
+  quit(): void;
   /** Null while running. */
   readonly result: SimResult | null;
   view(): RaceView;
@@ -77,7 +79,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
 
     const driving = controls.gas && !controls.brake && charge_j > 0;
     applyWheels(car, controls.brake, driving, charge_j <= 0);
-    applyTilt(car, controls.tilt);
+    applyTilt(car, controls.tilt, isAirborne(car));
     const drain_w = PHYSICS.idleDrain_w + (driving ? car.motor.drain_w : 0);
     charge_j = Math.max(0, charge_j - drain_w * dt);
 
@@ -99,15 +101,24 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
       atRunCap: steps * dt >= PHYSICS.runCap_s,
     });
     stunts = stepStunts(stunts, {
-      airborne: !car.parts.some((p) => isTouching(p.body)),
+      airborne: isAirborne(car),
       angle_rad: car.seat.body.getAngle(),
       dt_s: dt,
       headHit: headOnGround,
     });
     if (!end) return;
 
+    if (end === 'finish') stunts = land(stunts);
+    conclude(end);
+  }
+
+  function quit(): void {
+    // The airborne stretch in progress never landed, so it doesn't count.
+    if (!result) conclude('quit');
+  }
+
+  function conclude(end: RunEnd): void {
     const finished = end === 'finish';
-    if (finished) stunts = land(stunts);
     result = {
       distance_m,
       time_s: finished ? steps * dt : null,
@@ -138,6 +149,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
 
   return {
     step,
+    quit,
     get result() {
       return result && { ...result };
     },
@@ -176,12 +188,18 @@ function applyWheels(car: Car, brake: boolean, driving: boolean, empty: boolean)
 }
 
 /** Spread over all non-wheel parts, so the welds don't have to carry it. */
-function applyTilt(car: Car, tilt: Controls['tilt']): void {
+function applyTilt(car: Car, tilt: Controls['tilt'], airborne: boolean): void {
   if (tilt === 0) return;
+  const torque_nm = airborne ? PHYSICS.airTiltTorque_nm : PHYSICS.tiltTorque_nm;
   const chassis = car.parts.filter((p) => p.part.kind !== 'wheel');
   for (const { body } of chassis) {
-    body.applyTorque((tilt * PHYSICS.tiltTorque_nm) / chassis.length, true);
+    body.applyTorque((tilt * torque_nm) / chassis.length, true);
   }
+}
+
+/** No part is on the ground; the wall doesn't count. */
+function isAirborne(car: Car): boolean {
+  return !car.parts.some((p) => isTouching(p.body));
 }
 
 /** Whether the body, or only its fixtures tagged `tag`, touches the ground. The wall doesn't count. */

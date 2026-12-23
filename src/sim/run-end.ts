@@ -1,6 +1,6 @@
 import { PHYSICS } from '../data/physics';
 
-export type RunEnd = 'head' | 'finish' | 'battery' | 'timeout';
+export type RunEnd = 'head' | 'finish' | 'battery' | 'timeout' | 'quit';
 
 export interface RunState {
   headOnGround: boolean;
