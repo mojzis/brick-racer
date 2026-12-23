@@ -1,16 +1,26 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import {
   blueprint,
-  build,
+  boxes,
+  car,
   centre,
+  control,
+  distance,
   dragFor,
+  expectApart,
+  finger,
+  gas,
   mouseDrag,
-  open,
+  race,
   REF,
+  result,
+  results,
+  run,
+  RACE_SIZES,
   state,
   touch,
   touchDrag,
-  type Drag,
+  value,
 } from './helpers';
 
 /** Top-heavy: with the gas held it hits its head after about 4.4 s, at 16.7 m. */
@@ -27,40 +37,6 @@ const TALL: typeof REF = [
 ];
 
 const CONTROLS = ['tilt-up', 'tilt-down', 'brake', 'gas'] as const;
-
-const control = (name: string) => `[data-control="${name}"]`;
-const gas = (page: Page) => page.locator(control('gas'));
-const results = (page: Page) => page.locator('[data-screen="results"]');
-
-async function value(page: Page, selector: string): Promise<number> {
-  return Number(await page.locator(selector).getAttribute('data-value'));
-}
-const distance = (page: Page) => value(page, '[data-hud="distance"]');
-const result = (page: Page, name: string) => value(page, `[data-result="${name}"]`);
-
-/** The seat on the screen, CSS px. */
-async function car(page: Page): Promise<{ x: number; y: number }> {
-  const [x, y] = (await page.locator('#stage').getAttribute('data-car'))!.split(',').map(Number);
-  return { x: x!, y: y! };
-}
-
-/** Stops the page's clock: from here time passes only through `runFor`. */
-async function freeze(page: Page): Promise<void> {
-  await page.clock.pauseAt(new Date(Date.now() + 3_600_000));
-}
-
-/** Builds a car in the garage and races it, with the clock stopped. */
-async function race(page: Page, drag: Drag, parts = REF): Promise<string[]> {
-  await page.clock.install();
-  const problems = await open(page);
-  await build(page, drag, parts);
-  await freeze(page);
-  await page.locator('#race').click();
-  await expect(page.locator('[data-screen="race"]')).toBeVisible();
-  return problems;
-}
-
-const run = (page: Page, ms: number) => page.clock.runFor(ms);
 
 /** Holds gas by the mouse or a finger until `release`. */
 async function press(page: Page, name: string, isMobile: boolean): Promise<void> {
@@ -383,44 +359,9 @@ test('results ignore an early press on the garage button', async ({ page, isMobi
   expect(problems).toEqual([]);
 });
 
-const SIZES = [
-  { width: 1280, height: 720, min: 72 },
-  { width: 863, height: 360, min: 72 },
-  { width: 568, height: 320, min: 56 },
-];
-
-interface Box {
-  name: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Everything inside the viewport and apart from each other. */
-function expectApart(boxes: Box[], width: number, height: number): void {
-  boxes.forEach((a, i) => {
-    expect(a.x, a.name).toBeGreaterThanOrEqual(0);
-    expect(a.y, a.name).toBeGreaterThanOrEqual(0);
-    expect(a.x + a.width, a.name).toBeLessThanOrEqual(width);
-    expect(a.y + a.height, a.name).toBeLessThanOrEqual(height);
-    for (const b of boxes.slice(i + 1)) {
-      const apart =
-        a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-      expect(apart, `${a.name} meets ${b.name}`).toBe(true);
-    }
-  });
-}
-
-async function boxes(page: Page, selectors: string[]): Promise<Box[]> {
-  return Promise.all(
-    selectors.map(async (name) => ({ name, ...(await page.locator(name).boundingBox())! })),
-  );
-}
-
 test('race controls fit and are big enough', async ({ page, isMobile }) => {
   const problems = await race(page, dragFor(isMobile));
-  for (const { width, height, min } of SIZES) {
+  for (const { width, height, min } of RACE_SIZES) {
     await page.setViewportSize({ width, height });
     await run(page, 100);
     const all = await boxes(page, [
@@ -437,7 +378,7 @@ test('race controls fit and are big enough', async ({ page, isMobile }) => {
 
   // The results fit at the same sizes.
   await page.locator('#back').click();
-  for (const { width, height } of SIZES) {
+  for (const { width, height } of RACE_SIZES) {
     await page.setViewportSize({ width, height });
     await run(page, 100);
     expectApart(await boxes(page, ['#card']), width, height);
@@ -451,7 +392,7 @@ test('race controls keep the gesture', async ({ page, isMobile }) => {
   const actions = await page
     .locator('[data-control]')
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).touchAction));
-  expect(actions).toEqual(Array(4).fill('none'));
+  expect(actions).toEqual(Array(5).fill('none'));
   // Green goes, red stops.
   for (const [name, colour] of [
     ['gas', 'rgb(11, 107, 43)'],
@@ -460,12 +401,6 @@ test('race controls keep the gesture', async ({ page, isMobile }) => {
     await expect(page.locator(`${control(name)} svg`)).toHaveCSS('fill', colour);
   }
   expect(problems).toEqual([]);
-});
-
-/** A finger on the middle of an element; `id` tells the fingers apart. */
-const finger = async (page: Page, selector: string, id: number) => ({
-  ...(await centre(page, selector)),
-  id,
 });
 
 test('a second finger on back ends the run while gas is held', async ({ page, isMobile }) => {

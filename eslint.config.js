@@ -9,7 +9,7 @@ const noUi = {
 const domGlobals = ['window', 'document', 'localStorage', 'performance'];
 
 export default defineConfig(
-  globalIgnores(['dist/', 'coverage/', 'test-results/', 'playwright-report/']),
+  globalIgnores(['dist/', 'dist-qa/', 'coverage/', 'test-results/', 'playwright-report/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

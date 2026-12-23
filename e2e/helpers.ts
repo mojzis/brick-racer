@@ -1,5 +1,5 @@
 /** Shared by the browser tests: opening the app, building a car, mouse and touch. */
-import { type CDPSession, type Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 
 /** The starter car, in an order the garage accepts; literals, like `tests/cars.ts`. */
 export const REF: [string, number, number][] = [
@@ -29,7 +29,7 @@ type Part = { id: string; x: number; y: number };
 export type Drag = (page: Page, from: Point, to: Point) => Promise<void>;
 
 /** Listens before navigating, so errors during load are caught. */
-export async function open(page: Page): Promise<string[]> {
+export async function open(page: Page, url = './'): Promise<string[]> {
   const problems: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`);
@@ -39,7 +39,7 @@ export async function open(page: Page): Promise<string[]> {
   page.on('response', (r) => {
     if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
   });
-  await page.goto('./', { waitUntil: 'networkidle' });
+  await page.goto(url, { waitUntil: 'networkidle' });
   return problems;
 }
 
@@ -143,3 +143,78 @@ export async function resize(page: Page, width: number, height: number): Promise
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 }
+
+export const control = (name: string) => `[data-control="${name}"]`;
+export const gas = (page: Page) => page.locator(control('gas'));
+export const results = (page: Page) => page.locator('[data-screen="results"]');
+
+export async function value(page: Page, selector: string): Promise<number> {
+  return Number(await page.locator(selector).getAttribute('data-value'));
+}
+export const distance = (page: Page) => value(page, '[data-hud="distance"]');
+export const result = (page: Page, name: string) => value(page, `[data-result="${name}"]`);
+
+/** The seat on the screen, CSS px. */
+export async function car(page: Page): Promise<{ x: number; y: number }> {
+  const [x, y] = (await page.locator('#stage').getAttribute('data-car'))!.split(',').map(Number);
+  return { x: x!, y: y! };
+}
+
+/** Stops the page's clock: from here time passes only through `runFor`. */
+export async function freeze(page: Page): Promise<void> {
+  await page.clock.pauseAt(new Date(Date.now() + 3_600_000));
+}
+
+/** Builds a car in the garage and races it, with the clock stopped. */
+export async function race(page: Page, drag: Drag, parts = REF, url = './'): Promise<string[]> {
+  await page.clock.install();
+  const problems = await open(page, url);
+  await build(page, drag, parts);
+  await freeze(page);
+  await page.locator('#race').click();
+  await expect(page.locator('[data-screen="race"]')).toBeVisible();
+  return problems;
+}
+
+export const run = (page: Page, ms: number) => page.clock.runFor(ms);
+
+export const RACE_SIZES = [
+  { width: 1280, height: 720, min: 72 },
+  { width: 863, height: 360, min: 72 },
+  { width: 568, height: 320, min: 56 },
+];
+
+export interface Box {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Everything inside the viewport and apart from each other. */
+export function expectApart(boxes: Box[], width: number, height: number): void {
+  boxes.forEach((a, i) => {
+    expect(a.x, a.name).toBeGreaterThanOrEqual(0);
+    expect(a.y, a.name).toBeGreaterThanOrEqual(0);
+    expect(a.x + a.width, a.name).toBeLessThanOrEqual(width);
+    expect(a.y + a.height, a.name).toBeLessThanOrEqual(height);
+    for (const b of boxes.slice(i + 1)) {
+      const apart =
+        a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart, `${a.name} meets ${b.name}`).toBe(true);
+    }
+  });
+}
+
+export async function boxes(page: Page, selectors: string[]): Promise<Box[]> {
+  return Promise.all(
+    selectors.map(async (name) => ({ name, ...(await page.locator(name).boundingBox())! })),
+  );
+}
+
+/** A finger on the middle of an element; `id` tells the fingers apart. */
+export const finger = async (page: Page, selector: string, id: number) => ({
+  ...(await centre(page, selector)),
+  id,
+});

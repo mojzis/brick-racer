@@ -1,6 +1,14 @@
 /** The garage: tray, build grid, dragging and the Race button. */
 import { PARTS, type PartId } from '../data/parts';
-import { canPlace, movePart, newGarage, placePart, remaining, removePart } from '../game/garage';
+import {
+  canPlace,
+  movePart,
+  newGarage,
+  placePart,
+  remaining,
+  removePart,
+  type GarageState,
+} from '../game/garage';
 import { drawGarage, type GarageView } from '../render/draw-garage';
 import { drawPart, overhang } from '../render/draw-part';
 import {
@@ -76,13 +84,14 @@ export function createGarageScreen(
   stage: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   redraw: () => void,
+  owned?: GarageState['owned'],
 ): GarageScreen {
   const area = element('#grid-area');
   const tray = element('#tray');
   const race = element<HTMLButtonElement>('#race');
   const ghost = element<HTMLCanvasElement>('#ghost');
 
-  let state = newGarage();
+  let state = newGarage(owned);
   let layout: GridLayout = { left: 0, top: 0, cell: 1 };
   let target: GarageView['target'] = null;
   let held: Held | null = null;

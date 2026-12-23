@@ -68,6 +68,11 @@ export const BROKEN_ICON = svg(
     '<path d="m15 7 3 1 1-3 3 1-1 3 1 .5-3 11-7-2 2-4-3-3z" fill="#e8553d" stroke="#1d2733" />',
 );
 
+export const ROCKET_ICON = svg(
+  '<path d="M12 1c4 3 5 8 4 14H8C7 9 8 4 12 1zM8 10l-4 8h4zM16 10l4 8h-4z" />' +
+    '<path d="M9 16h6l-3 7z" fill="#e8553d" />',
+);
+
 /** A raised hand. */
 export const QUIT_ICON = svg(
   '<path d="M7 11V5h2.500v6h.5V3h2.500v8h.5V4h2.500v7h.5V6H18v9a7 7 0 0 1-12 5l-4-6 2-1.500 3 3z" />',

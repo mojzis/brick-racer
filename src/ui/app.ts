@@ -1,4 +1,5 @@
 /** Wires the screens to the stage and switches between garage, race and results. */
+import { parseOwn } from '../game/own';
 import { applyResult, newProgress } from '../game/progress';
 import { element } from './dom';
 import { cancelDrag, listenForDrags } from './drag';
@@ -10,6 +11,13 @@ import { createResultsScreen } from './results-screen';
 import { sizeStage } from './stage';
 
 type Screen = 'garage' | 'race' | 'results';
+
+/** The QA build takes the owned parts from the address; the real one has none of this. */
+function qaInventory() {
+  if (import.meta.env.MODE !== 'qa') return undefined;
+  document.documentElement.dataset.build = 'qa-inventory';
+  return parseOwn(location.search);
+}
 
 export function startApp(): void {
   const stage = element<HTMLCanvasElement>('#stage');
@@ -24,7 +32,7 @@ export function startApp(): void {
   let size = sizeStage(stage, ctx);
   let screen: Screen = 'garage';
   let progress = newProgress();
-  const garage = createGarageScreen(stage, ctx, redraw);
+  const garage = createGarageScreen(stage, ctx, redraw, qaInventory());
   const results = createResultsScreen(() => show('garage'));
   const race = createRaceScreen(stage, ctx, (trackId, result) => {
     const applied = applyResult(progress, trackId, result);

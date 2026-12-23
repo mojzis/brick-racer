@@ -80,10 +80,16 @@ export function createRaceScreen(
     run.height_m = followHeight(run.height_m, seat.y_m);
     const camera = cameraAt(seat.x_m, run.height_m, width, height);
     drawRace(ctx, width, height, camera, run.course, view);
+    controls.showRocket(run.current.rocket);
     // Behind the results the frame is only a backdrop.
     if (!run.reported) {
       const at = toScreen(camera, seat.x_m, seat.y_m);
       stage.dataset.car = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+      stage.dataset.lost = JSON.stringify(
+        view.parts
+          .filter((p) => !p.attached)
+          .map((p) => ({ index: p.index, ...toScreen(camera, p.x_m, p.y_m) })),
+      );
     }
 
     const metres = String(Math.floor(run.current.distance_m));
@@ -102,7 +108,8 @@ export function createRaceScreen(
   function sync(): void {
     stopLoop();
     const running = run !== null && !run.reported && !paused();
-    controls.enable(running);
+    // Nothing is left to control once the run is over, also after a pause.
+    controls.enable(running && !run?.race.result);
     if (run) run.last_ms = null;
     if (running) frame = requestAnimationFrame(tick);
   }
@@ -112,9 +119,36 @@ export function createRaceScreen(
     run.reported = true;
     stopLoop();
     controls.enable(false);
-    delete stage.dataset.car;
+    clearCarData();
     run.race.quit();
     onEnd(MEADOW.id, run.race.result!);
+  }
+
+  function clearCarData(): void {
+    delete stage.dataset.car;
+    delete stage.dataset.lost;
+  }
+
+  /** Steps the sim by the time one frame took; after a crash it only plays on. */
+  function advance(current: Run, elapsed_s: number): void {
+    const { race } = current;
+    const crashed = race.result?.end === 'head';
+    // After a finish or a stop the picture stays still.
+    if (race.result && !crashed) return;
+    const next = frameSteps(current.carry_s, elapsed_s);
+    for (let i = 0; i < next.steps && (crashed || !race.result); i++) {
+      current.previous = current.current;
+      if (crashed) race.coast();
+      else race.step(controls.read());
+      current.current = race.view();
+    }
+    current.carry_s = next.carry_s;
+    current.share = next.share;
+    if (!crashed && race.result) {
+      // The last view as it is, and nothing held from here on.
+      current.previous = current.current;
+      controls.enable(false);
+    }
   }
 
   function tick(now_ms: number): void {
@@ -124,18 +158,8 @@ export function createRaceScreen(
     const elapsed_s = run.last_ms === null ? 0 : (now_ms - run.last_ms) / 1000;
     run.last_ms = now_ms;
 
-    if (run.race.result) {
-      run.ended_s += elapsed_s;
-    } else {
-      const next = frameSteps(run.carry_s, elapsed_s);
-      for (let i = 0; i < next.steps && !run.race.result; i++) {
-        run.previous = run.current;
-        run.race.step(controls.read());
-        run.current = run.race.view();
-      }
-      run.carry_s = next.carry_s;
-      run.share = run.race.result ? 1 : next.share;
-    }
+    if (run.race.result) run.ended_s += elapsed_s;
+    advance(run, elapsed_s);
     draw(stage.clientWidth, stage.clientHeight);
     if (run.ended_s >= LINGER_S - PHYSICS.step_s / 2) end();
     else frame = requestAnimationFrame(tick);
@@ -174,7 +198,7 @@ export function createRaceScreen(
       run = null;
       stopLoop();
       controls.enable(false);
-      delete stage.dataset.car;
+      clearCarData();
     },
     releaseControls: controls.release,
   };

@@ -2,7 +2,7 @@
 import { GRID } from '../data/grid';
 import type { Point } from '../sim/terrain';
 import { findPart } from '../sim/geometry';
-import type { RaceView } from '../sim/race';
+import type { PartView, RaceView } from '../sim/race';
 import { toScreen, toWorld, type Camera } from './camera';
 import { drawPart } from './draw-part';
 
@@ -164,4 +164,30 @@ function drawCar(ctx: CanvasRenderingContext2D, camera: Camera, view: RaceView):
     drawPart(ctx, part, (-part.w * cell) / 2, (-part.h * cell) / 2, cell);
     ctx.restore();
   }
+  // On top of every part, so that no neighbour hides a flame.
+  for (const rocket of view.parts) {
+    if (rocket.burning) drawFlame(ctx, camera, rocket);
+  }
+}
+
+/** Out of the back of a rocket, flickering with the sim time. */
+function drawFlame(ctx: CanvasRenderingContext2D, camera: Camera, rocket: PartView): void {
+  const cell = GRID.cell_m * camera.scale;
+  const { x, y } = toScreen(camera, rocket.x_m, rocket.y_m);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-rocket.angle_rad);
+  const length = Math.floor(rocket.x_m * 7) % 2 === 0 ? 1.4 : 1.1;
+  for (const [colour, size] of [
+    ['#f08a24', 1],
+    ['#ffe14d', 0.55],
+  ] as const) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(-cell * 0.45, -cell * 0.28 * size);
+    ctx.lineTo(-cell * (0.45 + length * size), 0);
+    ctx.lineTo(-cell * 0.45, cell * 0.28 * size);
+    ctx.fill();
+  }
+  ctx.restore();
 }

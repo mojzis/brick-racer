@@ -235,12 +235,17 @@ button {
   right: calc(env(safe-area-inset-right) + 12px);
 }
 
+/* The size of a race button. */
+[data-screen='race'] {
+  --control: clamp(56px, 20vh, 96px);
+}
+
 [data-control] {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(56px, 20vh, 96px);
-  height: clamp(56px, 20vh, 96px);
+  width: var(--control);
+  height: var(--control);
   border-radius: 50%;
   background: rgb(255 255 255 / 75%);
   touch-action: none;
@@ -265,6 +270,30 @@ button {
 
 [data-control='brake'] svg {
   fill: #b3001b;
+}
+
+/* Above the middle of the two tilt buttons. */
+[data-control='rocket'] {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 18px + var(--control) / 2);
+  bottom: calc(env(safe-area-inset-bottom) + 24px + var(--control));
+  overflow: hidden;
+}
+
+[data-control='rocket'] .fuel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgb(240 138 36 / 55%);
+}
+
+[data-control='rocket'] svg {
+  position: relative;
+}
+
+[data-control='rocket'][aria-disabled='true'] {
+  opacity: 0.4;
 }
 
 [data-screen='results'] {
