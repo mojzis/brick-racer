@@ -167,6 +167,19 @@ describe('spring on fast cars', () => {
   });
 });
 
+it('rocket knocked off while burning is out in every view', () => {
+  const car = add(STRANDED, ['rocket-t3', 9, 2]);
+  const run = start(car);
+  let gone = false;
+  for (let i = 0; i < 400; i++) {
+    run.step({ ...GAS, rocket: i % 40 < 25 });
+    const { parts } = run.view();
+    expect(parts.filter((p) => !p.attached && p.burning), `step ${i}`).toEqual([]);
+    gone ||= parts.some((p) => p.id === 'rocket-t3' && !p.attached);
+  }
+  expect(gone).toBe(true);
+});
+
 describe('attached', () => {
   // Up to where SHEDS sheds its front brick, then a 3 m drop.
   const cliff = track([[14, 0], [16, 0.86], [18, 0], [45, 0], [45.02, -6], [300, -6]]);

@@ -208,6 +208,35 @@ test('rocket burns while a finger holds it, beside gas and tilt', async ({ page,
   expect(problems).toEqual([]);
 });
 
+/** Pixels of the flame's own orange on the canvas; no part of this car has it. */
+const flame = (page: Page) =>
+  page.locator('#stage').evaluate((el) => {
+    const canvas = el as HTMLCanvasElement;
+    // A copy, so that reading doesn't make the browser warn about the stage.
+    const copy = document.createElement('canvas');
+    Object.assign(copy, { width: canvas.width, height: canvas.height });
+    const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(canvas, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === 0xf0 && data[i + 1] === 0x8a && data[i + 2] === 0x24) count++;
+    }
+    return count;
+  });
+
+test('rocket flame is gone behind the results after back', async ({ page, isMobile }, info) => {
+  const problems = await rocketRace(page, dragFor(isMobile));
+  await page.keyboard.down('ArrowUp');
+  await run(page, 500);
+  expect(await flame(page)).toBeGreaterThan(0);
+  await page.locator('#back').click();
+  await expect(results(page)).toHaveAttribute('data-end', 'quit');
+  expect(await flame(page)).toBe(0);
+  await page.screenshot({ path: info.outputPath('backdrop.png') });
+  expect(problems).toEqual([]);
+});
+
 test('rocket by the up key pushes the car further', async ({ page, isMobile }) => {
   const problems = await rocketRace(page, dragFor(isMobile));
   const drive = async (withRocket: boolean) => {

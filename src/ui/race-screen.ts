@@ -121,6 +121,8 @@ export function createRaceScreen(
     controls.enable(false);
     clearCarData();
     run.race.quit();
+    // The backdrop is drawn from this: after the end nothing burns.
+    run.current = run.race.view();
     onEnd(MEADOW.id, run.race.result!);
   }
 

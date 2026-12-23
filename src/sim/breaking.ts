@@ -63,5 +63,6 @@ function breakOff(world: World, car: Car, hit: ReadonlySet<CarPart>): void {
   for (const part of car.parts) part.attached = kept.has(part);
   // What fell off keeps its joints, but nothing drives it.
   for (const { wheel, joint } of car.axles) if (!wheel.attached) joint.enableMotor(false);
+  for (const rocket of car.rockets) if (!rocket.part.attached) rocket.burning = false;
   Object.assign(car, drivePower(car.parts));
 }
