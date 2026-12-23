@@ -1,0 +1,111 @@
+/** The saved game: one record under one localStorage key. Stored text is data, never trusted. */
+import { GRID } from '../data/grid';
+import { STARTER_INVENTORY, type PartId } from '../data/parts';
+import { findPart, overlaps, type Blueprint, type PlacedPart } from '../sim/geometry';
+import type { GarageState } from './garage';
+import { MOST_OWNED } from './own';
+
+export const SAVE_KEY = 'brick-racer:save';
+
+export interface SaveV1 {
+  version: 1;
+  coins: number;
+  owned: GarageState['owned'];
+  blueprint: Blueprint;
+  /** Best distance by track id. */
+  best_m: Readonly<Partial<Record<string, number>>>;
+}
+
+export const newSave = (): SaveV1 => ({
+  version: 1,
+  coins: 0,
+  owned: { ...STARTER_INVENTORY },
+  blueprint: { parts: [] },
+  best_m: {},
+});
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function readOwned(stored: unknown): Partial<Record<PartId, number>> {
+  const owned: Partial<Record<PartId, number>> = {};
+  for (const [id, count] of Object.entries(isObject(stored) ? stored : {})) {
+    const part = findPart(id);
+    if (part && Number.isInteger(count) && Number(count) >= 1 && Number(count) <= MOST_OWNED) {
+      owned[part.id] = Number(count);
+    }
+  }
+  // Never less than a new game has, so the game can always be played.
+  for (const id of Object.keys(STARTER_INVENTORY) as PartId[]) {
+    owned[id] = Math.max(owned[id] ?? 0, STARTER_INVENTORY[id]!);
+  }
+  return owned;
+}
+
+/**
+ * Parts on the grid, loose ones included: `placePart` would refuse those, so each is checked
+ * on its own for being known, on the grid, free and owned.
+ */
+function readBlueprint(stored: unknown, owned: GarageState['owned']): Blueprint {
+  const entries: unknown[] = isObject(stored) && Array.isArray(stored.parts) ? stored.parts : [];
+  const placed: PlacedPart[] = [];
+  for (const entry of entries) {
+    if (!isObject(entry)) continue;
+    const { id, x, y } = entry;
+    const part = typeof id === 'string' ? findPart(id) : undefined;
+    if (!part || typeof x !== 'number' || typeof y !== 'number') continue;
+    if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
+    if (x < 0 || y < 0 || x + part.w > GRID.width || y + part.h > GRID.height) continue;
+    const next: PlacedPart = { part, index: placed.length, x, y };
+    if (placed.some((other) => overlaps(next, other))) continue;
+    if (placed.filter((other) => other.part === part).length >= (owned[part.id] ?? 0)) continue;
+    placed.push(next);
+  }
+  return { parts: placed.map(({ part, x, y }) => ({ id: part.id, x, y })) };
+}
+
+function readRecords(stored: unknown): SaveV1['best_m'] {
+  return Object.fromEntries(
+    Object.entries(isObject(stored) ? stored : {}).filter(
+      (entry): entry is [string, number] => Number.isFinite(entry[1]) && Number(entry[1]) >= 0,
+    ),
+  );
+}
+
+/** Never throws. What can't be read is dropped; unknown fields are ignored. */
+export function readSave(text: string | null): SaveV1 {
+  let stored: unknown;
+  try {
+    stored = JSON.parse(text ?? 'null');
+  } catch {
+    return newSave();
+  }
+  if (!isObject(stored) || stored.version !== 1) return newSave();
+  const { coins } = stored;
+  const owned = readOwned(stored.owned);
+  return {
+    version: 1,
+    coins: Number.isSafeInteger(coins) && Number(coins) >= 0 ? Number(coins) : 0,
+    owned,
+    blueprint: readBlueprint(stored.blueprint, owned),
+    best_m: readRecords(stored.best_m),
+  };
+}
+
+// Storage may be blocked, full or throw on access: the game then goes on in memory.
+
+export function loadSave(): SaveV1 {
+  try {
+    return readSave(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return newSave();
+  }
+}
+
+export function storeSave(save: SaveV1): void {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // Nothing to do: the state in memory stays right until the page closes.
+  }
+}
