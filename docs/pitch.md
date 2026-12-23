@@ -2,14 +2,15 @@
 title: "Pitch: Brick Racer v2, harder tracks and a bigger garage"
 tags: [domain, ui]
 code: []
-appetite: medium, about 6 phases
+appetite: medium, about 7 phases
 ---
 
 **Problem.** v1 plays well, but once a car gets through the three tracks there is nothing new
 to build for. Money comes fast, so the shop empties quickly. The garage is too small for big
-machines, the shop shows pictures a kid can't tell apart, and the tab has no icon.
+machines, the shop shows pictures a kid can't tell apart, the tab has no icon, and the art is still the
+flat first draft.
 
-**Appetite.** Medium: about 6 build phases. Done when a car that finishes tracks 1 to 3 has
+**Appetite.** Medium: about 7 build phases. Done when a car that finishes tracks 1 to 3 has
 to be rebuilt for at least one new track, and a kid can tell shop parts apart without help.
 Cut scope before stretching time. v1 requirements R1 to R11 and cases C1 to C8 are in
 [pitches/v1.md](pitches/v1.md) and still hold unless a requirement here changes them.
@@ -64,6 +65,13 @@ flowchart LR
 - **R17 Favicon.** An SVG favicon of a studded brick in the game's colours, plus a 180 px
   PNG touch icon, both under the `/brick-racer/` base path. Replaces the `data:,` link.
 
+- **R18 Looks.** The game follows [art-direction.md](art-direction.md): shaded bricks and
+  parts, parallax backdrops with a landmark per track (all six), one icon style, springy
+  buttons, and the juice listed there (dust, breaking chips, landing puff, finish confetti,
+  coins counting up, snap bounce). Within its frame and particle budget, and calm under
+  `prefers-reduced-motion`. New screens and tracks from R12 to R17 are drawn this way from the
+  start, not restyled later.
+
 ## Reference cases
 
 These become QA oracles (`proposed` in [QA.md](../QA.md)). "Variants" means a sweep of 20
@@ -81,6 +89,8 @@ seeds per track. "Ladder car" is the cheapest reference build that finishes junk
 | C16 | phone landscape, zoomed fully out | every cell of the grid on screen; zoomed fully in, cells at least today's size |
 | C17 | shop, first tap on a card | name, stat bars, owned-best bars and the line visible; nothing bought |
 | C18 | built site | favicon and touch icon return 200 under `/brick-racer/` |
+| C19 | QA build, Pixel 7 emulation, race with the most effects on screen | draw ≤ 4 ms per frame on average, ≤ 150 particles |
+| C20 | `prefers-reduced-motion: reduce` | no confetti, no camera dip or shake; the game still plays |
 
 C6 changes with R15: the bound becomes "one C1 run earns less than the cheapest tier-1
 motor". Update the C6 test and its QA row in the same change as the new rates.
@@ -94,9 +104,11 @@ motor". Update the C6 test and its QA row in the same change as the new rates.
 - Zoom with free scaling of everything: a few fixed zoom steps are enough; fingers need the
   closest one, the far ones are for looking and rough placing.
 - Computer cars on bigger grids: keep their v1-sized builds.
+- Art as a last phase: the art pass comes early, so later phases draw new things in the new
+  style. Effects stay out of `src/sim/`: they are drawn, never simulated, so C4 and C13 hold.
 
 ## No-gos
 
 Still the v1 no-gos. Also: no saved builds per track (one car in the garage, as in v1), no
 level editor, no new part kinds, no procedural tracks, no sound, no captions in the race HUD
-or the tray.
+or the tray, no bitmap art or new art dependencies.
