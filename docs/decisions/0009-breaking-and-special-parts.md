@@ -23,6 +23,9 @@ part does and how to test parts before the shop exists. Builds on [0006](0006-si
 - **Spring:** only the wheel hanging on it takes its frequency (5, 4.3, 3.7 Hz). planck derives
   stiffness from the two joined bodies, so all tiers weigh 2 kg and are tuned by sag. That wheel's damping ratio is 1.2 (others 0.7),
   so fast cars stay on their wheels.
+- **Mount order:** a wheel hangs on a part above it, else beside it, else below; on one side a
+  spring first, then the lower x. So a spring beside or below a wheel does nothing while
+  another part is above the wheel.
 - **Wing:** damps the seat's rotation, flips included; capped so a small wreck can't be
   thrown the other way.
 - **Rocket:** hold to burn; pushes along the seat's heading, shared by mass. Own fuel; a lost

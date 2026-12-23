@@ -143,6 +143,28 @@ describe('spring', () => {
     expect(hz).toContainEqual(['spring-t3', 3.7]);
     expect(hz.filter(([, f]) => f === PHYSICS.suspension.frequency_hz)).toHaveLength(2);
   });
+
+  const hzOf = (...parts: [PartId, number, number][]) => {
+    const car = add({ parts: [] }, ['wheel-small', 2, 0], ...parts);
+    return assembleCar(new World(), car).axles[0]!.joint.getSpringFrequencyHz();
+  };
+
+  it('spring: beside a wheel it works on the left and on the right', () => {
+    const rest: [PartId, number, number][] = [
+      ['brick-2x1', 0, 1], ['brick-2x1', 3, 1], ['seat', 0, 2], ['motor-small', 1, 2],
+      ['brick-2x1', 2, 2], ['battery-small', 2, 3],
+    ];
+    expect(hzOf(['spring-t3', 1, 0], ['brick-2x1', 3, 0], ...rest)).toBe(3.7);
+    expect(hzOf(['spring-t3', 3, 0], ['brick-2x1', 0, 0], ...rest)).toBe(3.7);
+  });
+
+  it('spring: beside a wheel it does nothing under a part above the wheel', () => {
+    const hz = hzOf(
+      ['spring-t3', 1, 0], ['brick-2x1', 1, 1], ['seat', 3, 1], ['motor-small', 1, 2],
+      ['battery-small', 2, 2],
+    );
+    expect(hz).toBe(PHYSICS.suspension.frequency_hz);
+  });
 });
 
 it('wing: more damping keeps the top-heavy car up on more tracks', { timeout: 30_000 }, () => {

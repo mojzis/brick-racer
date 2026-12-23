@@ -140,12 +140,13 @@ function lowestPoint_m({ part, y }: PlacedPart): number {
   return part.kind === 'wheel' ? (y + part.h / 2) * GRID.cell_m - part.radius_m : y * GRID.cell_m;
 }
 
-/** The part a wheel hangs on: above, then beside, then below; then the lower x. */
+/** The part a wheel hangs on: above, then beside, then below; then a spring, then the lower x. */
 function mountFor(wheel: CarPart, chassis: readonly CarPart[]): CarPart {
   const side = (p: CarPart) => (p.y >= wheel.y + wheel.part.h ? 0 : p.y + p.part.h > wheel.y ? 1 : 2);
+  const sprung = (p: CarPart) => (p.part.kind === 'spring' ? 0 : 1);
   return chassis
     .filter((p) => touches(wheel, p))
-    .sort((a, b) => side(a) - side(b) || a.x - b.x)[0]!;
+    .sort((a, b) => side(a) - side(b) || sprung(a) - sprung(b) || a.x - b.x)[0]!;
 }
 
 function createBody(world: World, placed: PlacedPart, offset: { x: number; y: number }): Body {
