@@ -59,12 +59,21 @@ export function startApp(): void {
     commit({ blueprint }),
   );
   const results = createResultsScreen(() => show('garage'));
-  const race = createRaceScreen(stage, ctx, (trackId, result) => {
-    const applied = applyResult(game, trackId, result);
-    commit(applied.progress);
-    results.show(applied, game.coins, game.best_m[trackId] ?? 0);
-    show('results');
-  });
+  // What the results screen will show of the run that is saved already.
+  let finished: Parameters<typeof results.show>;
+  const race = createRaceScreen(
+    stage,
+    ctx,
+    (trackId, result) => {
+      const applied = applyResult(game, trackId, result);
+      commit(applied.progress);
+      finished = [applied, game.coins, game.best_m[trackId] ?? 0];
+    },
+    () => {
+      results.show(...finished);
+      show('results');
+    },
+  );
   const shop = createShopScreen(
     (id) => {
       const wallet = purchase({ coins: game.coins, owned: game.owned }, id);

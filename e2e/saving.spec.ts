@@ -10,8 +10,10 @@ import {
   dragFor,
   freeze,
   open,
+  openSaved,
   press,
   purchase,
+  REF,
   result,
   results,
   run,
@@ -171,3 +173,61 @@ test('own parts skip saving: the QA address leaves the save alone', async ({ pag
   await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '70');
   expect(problems).toEqual([]);
 });
+
+/** The starter car with the gas held: the battery is empty, the results are not up yet. */
+async function emptyBattery(page: Page, isMobile: boolean): Promise<string[]> {
+  const problems = await openSaved(page, saveText(5, {}, REF));
+  await press(page, '#race', isMobile);
+  await page.keyboard.down('ArrowRight');
+  await run(page, 33_100);
+  await expect(results(page)).toBeHidden();
+  await expect(page.locator('[data-hud="battery"]')).toHaveAttribute('data-value', '0');
+  return problems;
+}
+
+/** 5 coins from before and 130 for the run. */
+async function expectCredited(page: Page): Promise<void> {
+  const save = JSON.parse((await stored(page))!);
+  expect(save.coins).toBe(135);
+  expect(Math.floor(save.best_m.meadow)).toBe(130);
+}
+
+for (const [name, leave] of [
+  ['a reload', async () => {}],
+  [
+    'a hidden tab and a reload',
+    (page: Page) =>
+      page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }),
+  ],
+] as const) {
+  test(`a finished run is kept through ${name} before the results`, async ({ page, isMobile }) => {
+    const problems = await emptyBattery(page, isMobile);
+    await leave(page);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expectCredited(page);
+    await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '135');
+    expect(problems).toEqual([]);
+  });
+}
+
+for (const [name, finish] of [
+  ['the wait is skipped', (page: Page, isMobile: boolean) => press(page, '#back', isMobile)],
+  ['the wait elapses', (page: Page) => run(page, 1200)],
+] as const) {
+  test(`a finished run is kept once when ${name}`, async ({ page, isMobile }) => {
+    const problems = await emptyBattery(page, isMobile);
+    await finish(page, isMobile);
+    await expect(results(page)).toBeVisible();
+    expect(await result(page, 'coins')).toBe(130);
+    expect(await result(page, 'total')).toBe(135);
+    expect(await result(page, 'best')).toBe(130);
+    await expect(page.locator('#new-best')).toBeVisible();
+    await expectCredited(page);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expectCredited(page);
+    expect(problems).toEqual([]);
+  });
+}

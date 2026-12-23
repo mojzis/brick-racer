@@ -36,6 +36,9 @@ interface Run {
   height_m: number;
   /** Time since the run ended by itself. */
   ended_s: number;
+  /** The result has been handed on. */
+  settled: boolean;
+  /** The results screen has taken over. */
   reported: boolean;
 }
 
@@ -60,7 +63,10 @@ function interpolate(previous: RaceView, current: RaceView, share: number): Race
 export function createRaceScreen(
   stage: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
-  onEnd: (trackId: string, result: SimResult) => void,
+  /** Once per run, in the frame the result appears. */
+  onResult: (trackId: string, result: SimResult) => void,
+  /** The run is over on screen. */
+  onEnd: () => void,
 ): RaceScreen {
   const distance = element('[data-hud="distance"]');
   const battery = element('[data-hud="battery"]');
@@ -114,6 +120,12 @@ export function createRaceScreen(
     if (running) frame = requestAnimationFrame(tick);
   }
 
+  function settle(current: Run): void {
+    if (current.settled || !current.race.result) return;
+    current.settled = true;
+    onResult(MEADOW.id, current.race.result);
+  }
+
   function end(): void {
     if (!run || run.reported) return;
     run.reported = true;
@@ -123,7 +135,8 @@ export function createRaceScreen(
     run.race.quit();
     // The backdrop is drawn from this: after the end nothing burns.
     run.current = run.race.view();
-    onEnd(MEADOW.id, run.race.result!);
+    settle(run);
+    onEnd();
   }
 
   function clearCarData(): void {
@@ -162,6 +175,7 @@ export function createRaceScreen(
 
     if (run.race.result) run.ended_s += elapsed_s;
     advance(run, elapsed_s);
+    settle(run);
     draw(stage.clientWidth, stage.clientHeight);
     if (run.ended_s >= LINGER_S - PHYSICS.step_s / 2) end();
     else frame = requestAnimationFrame(tick);
@@ -190,6 +204,7 @@ export function createRaceScreen(
         last_ms: null,
         height_m: seat.y_m,
         ended_s: 0,
+        settled: false,
         reported: false,
       };
       sync();

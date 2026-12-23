@@ -46,7 +46,7 @@ stateDiagram-v2
   garage --> race: Race
   race --> paused: tab hidden or turn hint
   paused --> race: back again (controls released)
-  race --> results: 1 s after the run ends, or #back (quit, or skip the second)
+  race --> results: 1 s after the run ends (saved already), or #back (quit, or skip the second)
   results --> garage: #to-garage (ignores the first 500 ms)
   garage --> shop: #to-shop
   shop --> garage: #shop-back
@@ -63,7 +63,7 @@ the loop keeps calling `coast()` for that second, else the picture stands still.
 ```mermaid
 flowchart LR
   L[(localStorage)] -- "readSave, once at start" --> A[app state]
-  A -- "storeSave after a drop that changed the build, a run, a purchase, a start over" --> L
+  A -- "storeSave after a drop that changed the build, a run ending (before the results), a purchase, a start over" --> L
 ```
 
 **Garage drag** ([0007](decisions/0007-garage-rules.md))
@@ -140,7 +140,7 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Coins come only from runs; a purchase never takes them below 0. At most 99 of a part.
 - A run pays at most 3 flips.
 - A tray slot of another page stays in the DOM, hidden.
-- A run is credited exactly once, and the race never writes the garage's blueprint.
+- A run is credited and saved exactly once, in the frame its result appears, and the race never writes the garage's blueprint.
 - Tilt torque is `airTiltTorque_nm` while no part is on the ground, else `tiltTorque_nm`.
   A car without motor, battery or wheel ignores tilt; an empty battery alone keeps it.
 - No sim time passes while paused; one frame runs at most `PHYSICS.maxStepsPerFrame` steps.
