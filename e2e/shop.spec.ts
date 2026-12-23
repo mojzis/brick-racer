@@ -14,14 +14,17 @@ import {
   dragFor,
   finger,
   freeze,
+  open,
   openSaved,
   press,
   purchase,
   REF,
   result,
+  resize,
   results,
   run,
   saveText,
+  seed,
   slot,
   stored,
   touch,
@@ -277,6 +280,35 @@ test('other finger shop: buying and paging while the gas is still held', async (
   await tap('#tray-next');
   await expect(page.locator('#tray')).toHaveAttribute('data-page', '1');
   await touch(page, 'End', held);
+  expect(problems).toEqual([]);
+});
+
+test('shop cards: the picture of a selected card stays in place and clear of buy', async ({
+  page,
+  isMobile,
+}) => {
+  const problems = await open(page);
+  await seed(page, saveText(600));
+  await press(page, '#to-shop', isMobile);
+  const picture = page.locator(`${card('wheel-t2')} canvas`);
+  await resize(page, 1280, 720);
+  const before = (await picture.boundingBox())!;
+  await press(page, card('wheel-t2'), isMobile);
+  await expect(page.locator(buy('wheel-t2'))).toBeVisible();
+  expect((await picture.boundingBox())!.y).toBe(before.y);
+  for (const [width, height] of [
+    [1280, 720],
+    [1280, 520],
+    [863, 360],
+    [667, 375],
+    [568, 320],
+    [390, 844],
+  ] as const) {
+    await resize(page, width, height);
+    const shown = (await picture.boundingBox())!;
+    const button = (await page.locator(buy('wheel-t2')).boundingBox())!;
+    expect(shown.y + shown.height, `${width}x${height}`).toBeLessThanOrEqual(button.y);
+  }
   expect(problems).toEqual([]);
 });
 

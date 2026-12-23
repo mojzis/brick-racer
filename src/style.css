@@ -542,7 +542,6 @@ button {
 }
 
 .card[data-selected] .pick {
-  justify-content: flex-start;
   border-color: #0b6b2b;
   border-width: 3px;
 }
@@ -550,6 +549,13 @@ button {
 /* The buy button shows the price now. */
 .card[data-selected] .pick .price {
   visibility: hidden;
+}
+
+/* Low cards: the picture moves up, clear of the buy button. */
+@media (max-height: 500px), (max-width: 500px) {
+  .card[data-selected] .pick {
+    justify-content: flex-start;
+  }
 }
 
 /* Smaller, so that it stays in sight above the buy button. */
