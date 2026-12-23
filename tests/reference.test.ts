@@ -1,4 +1,4 @@
-/** Reference cases C1 to C4 and C6 (docs/pitch.md) on track 1 with the bot driver. */
+/** Reference cases C1 to C4 and C6 (docs/pitches/v1.md) on track 1 with the bot driver. */
 import { describe, expect, it } from 'vitest';
 import { PRICES } from '../src/data/economy';
 import { MEADOW, type Track } from '../src/data/tracks';

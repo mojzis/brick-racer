@@ -6,7 +6,7 @@ status: accepted
 date: 2026-12-23
 ---
 
-**Context:** R8 and R11 of the [pitch](../pitch.md) leave open how a track is chosen, when it
+**Context:** R8 and R11 of the [pitch](../pitches/v1.md) leave open how a track is chosen, when it
 opens, how a place is decided and what it pays.
 
 **Decision:**

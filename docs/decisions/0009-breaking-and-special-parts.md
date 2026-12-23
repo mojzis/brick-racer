@@ -6,7 +6,7 @@ status: accepted
 date: 2026-12-23
 ---
 
-**Context:** R3, R5 and R7 of the [pitch](../pitch.md) leave open what breaks, what each shop
+**Context:** R3, R5 and R7 of the [pitch](../pitches/v1.md) leave open what breaks, what each shop
 part does and how to test parts before the shop exists. Builds on [0006](0006-sim-rules.md).
 
 **Decision:**

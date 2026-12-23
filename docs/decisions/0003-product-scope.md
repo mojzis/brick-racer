@@ -16,7 +16,7 @@ date: 2026-12-23
 - Generic bricks of our own design; no toy brand.
 
 **Consequences:** UI is designed for touch first; text kept minimal so it stays readable
-on a phone. → [pitch](../pitch.md).
+on a phone. → [pitch](../pitches/v1.md).
 
 **Alternatives:**
 | option | why not |

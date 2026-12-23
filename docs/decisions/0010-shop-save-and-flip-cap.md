@@ -6,7 +6,7 @@ status: accepted
 date: 2026-12-23
 ---
 
-**Context:** R6, R7, R9 and R10 of the [pitch](../pitch.md) leave open what the shop sells and
+**Context:** R6, R7, R9 and R10 of the [pitch](../pitches/v1.md) leave open what the shop sells and
 how, what is kept between visits, and how a kid starts over. Holding tilt farms flips.
 
 **Decision:**

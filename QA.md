@@ -39,10 +39,21 @@ tiers:
 | C6 economy pacing | bounds | `npx vitest run -t C6` | proposed |
 | C7 bots beat starter | reference | `npx vitest run -t C7` | proposed |
 | C8 save survives reload | invariant | `npx playwright test -g C8` | proposed |
+| C9 ladder car fails new tracks | bounds | `npx vitest run -t C9` | proposed |
+| C10 new reference builds finish | reference | `npx vitest run -t C10` | proposed |
+| C11 no car wins all new tracks | bounds | `npx vitest run -t C11` | proposed |
+| C12 starter fails every meadow variant | bounds | `npx vitest run -t C12` | proposed |
+| C13 determinism, every track | invariant | `npx vitest run -t C13` | proposed |
+| C14 slower ladder pace | bounds | `npx vitest run -t C14` | proposed |
+| C15 v1 save on the big grid | invariant | `npx vitest run -t C15` | proposed |
+| C16 zoom fits a phone | reference | `npx playwright test -g C16` | proposed |
+| C17 shop captions | reference | `npx playwright test -g C17` | proposed |
+| C18 favicon served | reference | `npx playwright test -g C18` | proposed |
 
-Cases are defined in [docs/pitch.md](docs/pitch.md#reference-cases).
+Cases C1-C8 are defined in [docs/pitches/v1.md](docs/pitches/v1.md#reference-cases), C9 on in
+[docs/pitch.md](docs/pitch.md#reference-cases).
 
-**Diff vs main:** run C1, C2, C6, C7 on both refs and compare distances and coins.
+**Diff vs main:** run C1, C2, C6, C7 (and C14 once it exists) on both refs and compare distances and coins.
 
 **Project-specific non-evidence:** a screenshot of the garage alone; a race that "runs"
 without a `RunResult` check; balance tests whose thresholds were loosened in the same diff.
