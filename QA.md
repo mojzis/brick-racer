@@ -49,6 +49,8 @@ tiers:
 | C16 zoom fits a phone | reference | `npx playwright test -g C16` | proposed |
 | C17 shop captions | reference | `npx playwright test -g C17` | proposed |
 | C18 favicon served | reference | `npx playwright test -g C18` | proposed |
+| C19 race frame budget | bounds | `npx playwright test -g C19` | proposed |
+| C20 reduced motion | reference | `npx playwright test -g C20` | proposed |
 
 Cases C1-C8 are defined in [docs/pitches/v1.md](docs/pitches/v1.md#reference-cases), C9 on in
 [docs/pitch.md](docs/pitch.md#reference-cases).
