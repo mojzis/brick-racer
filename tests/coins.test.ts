@@ -29,6 +29,18 @@ describe('coins', () => {
     expect(split).toEqual({ distance: 200, air: 20, flips: 100, finish: 100, total: 420 });
   });
 
+  it.each([
+    [0, 0],
+    [1, 50],
+    [3, 150],
+    [4, 150],
+    [15, 150],
+  ])('flip cap: %i flips pay %i coins', (flips, paid) => {
+    const result = run({ flips });
+    expect(coinsFor(result)).toMatchObject({ flips: paid, total: paid });
+    expect(result.flips).toBe(flips);
+  });
+
   it('coins for air need a full second', () => {
     expect(coinsFor(run({ airtime_s: 0.99 })).air).toBe(0);
     // Sixty steps of 1/60 s, which add up to a hair under 1.

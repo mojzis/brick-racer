@@ -4,8 +4,13 @@ export const COIN_RATES = {
   distance: { distance_m: 10, coins: 10 },
   perAirSecond: 10,
   perFlip: 50,
+  /** Flips beyond these pay nothing: holding tilt farms them. */
+  paidFlips: 3,
   finish: 100,
 } as const;
+
+/** Coins per plain brick. */
+export const BRICK_PRICE = 20;
 
 export type PricedKind = 'wheel' | 'motor' | 'battery' | 'spring' | 'wing' | 'bumper' | 'rocket';
 

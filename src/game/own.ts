@@ -3,8 +3,8 @@ import { findPart } from '../sim/geometry';
 import type { PartId } from '../data/parts';
 import type { GarageState } from './garage';
 
-/** More than the grid holds. */
-const MOST = 99;
+/** The most of one part that can be owned; more than the grid holds. */
+export const MOST_OWNED = 99;
 
 /** Unknown ids and bad counts are ignored; undefined if nothing is left. */
 export function parseOwn(query: string): GarageState['owned'] | undefined {
@@ -13,7 +13,7 @@ export function parseOwn(query: string): GarageState['owned'] | undefined {
     const [id = '', count = '', ...rest] = entry.split(':');
     const part = findPart(id);
     const n = /^\d+$/.test(count) ? Number(count) : 0;
-    if (part && rest.length === 0 && n >= 1 && n <= MOST) owned[part.id] = n;
+    if (part && rest.length === 0 && n >= 1 && n <= MOST_OWNED) owned[part.id] = n;
   }
   return Object.keys(owned).length > 0 ? owned : undefined;
 }

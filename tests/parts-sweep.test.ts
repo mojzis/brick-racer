@@ -76,7 +76,8 @@ const cannotDrive = (view: RaceView) =>
   );
 
 /** With tilt held either way, a car that lost its drive still ends soon. */
-function heldTiltEnds(car: Blueprint, note: string): void {
+function heldTiltEnds(car: Blueprint, note: string): number {
+  let most = 0;
   for (const tilt of [1, -1] as const) {
     const race = createRace({ blueprint: car, track: MEADOW });
     let without = 0;
@@ -85,7 +86,11 @@ function heldTiltEnds(car: Blueprint, note: string): void {
       if (cannotDrive(race.view())) without++;
     }
     expect(without * PHYSICS.step_s, `tilt ${tilt} ${note}`).toBeLessThanOrEqual(60);
+    const coins = coinsFor(race.result);
+    expect(coins.flips, `tilt ${tilt} ${note}`).toBeLessThanOrEqual(150);
+    most = Math.max(most, coins.total);
   }
+  return most;
 }
 
 it('special parts sweep: every random car ends normally', { timeout: 120_000 }, () => {
@@ -94,12 +99,13 @@ it('special parts sweep: every random car ends normally', { timeout: 120_000 }, 
   let losing = 0;
   let broken = 0;
   let burning = 0;
+  let most = 0;
   for (let tries = 0; raced < CARS && tries < 3000; tries++) {
     const car = randomCar(random);
     if (!checkCar(car).ok) continue;
     raced++;
     const note = JSON.stringify(car);
-    heldTiltEnds(car, note);
+    most = Math.max(most, heldTiltEnds(car, note));
     const race = createRace({ blueprint: car, track: MEADOW });
     const controls = randomDriver(random);
     const order = race.view().parts.map((p) => p.index);
@@ -131,7 +137,12 @@ it('special parts sweep: every random car ends normally', { timeout: 120_000 }, 
     if (attached < order.length) losing++;
     if (race.result.end === 'broken') broken++;
     if (burnt) burning++;
+    const coins = coinsFor(race.result);
+    expect(coins.flips, note).toBeLessThanOrEqual(150);
+    most = Math.max(most, coins.total);
   }
+  // Reported, not asserted: two t3 rockets can pass 500 with the cap.
+  console.log(`special parts sweep: largest total of a run ${most} coins`);
   expect(raced).toBeGreaterThanOrEqual(60);
   const reached = `${losing} losing, ${broken} broken, ${burning} burning`;
   expect(losing, reached).toBeGreaterThanOrEqual(20);
@@ -157,4 +168,33 @@ it('rocket payout: quitting a t3 rocket car never pays more than driving on', { 
     expect(coinsFor(run.result!).total, `step ${at}`).toBeLessThanOrEqual(best);
   }
   expect(samples).toBeGreaterThanOrEqual(40);
+});
+
+/** Cars that farmed flips with gas, tilt and rocket held, as `id x y`. */
+const FARMERS: readonly (readonly [1 | -1, string])[] = [
+  [
+    1,
+    'wheel-t3 3 0, brick-2x1 3 1, brick-2x1 5 1, brick-2x1 7 1, motor-small 2 1, battery-t2 7 2, ' +
+      'seat 7 3, rocket-t3 6 2, brick-2x1 0 1, motor-t1 5 2',
+  ],
+  [
+    -1,
+    'wheel-t3 2 0, brick-2x1 2 1, brick-2x1 4 1, brick-2x1 6 1, motor-t2 7 2, battery-t3 7 0, ' +
+      'seat 1 1, rocket-t3 0 2, rocket-t3 0 1, rocket-t2 1 3',
+  ],
+];
+
+it('flip cap: a car that farms flips is paid for three', () => {
+  for (const [tilt, layout] of FARMERS) {
+    const car: Blueprint = {
+      parts: layout.split(', ').map((part) => {
+        const [id, x, y] = part.split(' ');
+        return { id: id as PartId, x: Number(x), y: Number(y) };
+      }),
+    };
+    const race = createRace({ blueprint: car, track: MEADOW });
+    while (!race.result) race.step({ gas: true, brake: false, tilt, rocket: true });
+    expect(race.result.flips, layout).toBeGreaterThan(3);
+    expect(coinsFor(race.result).flips, layout).toBe(150);
+  }
 });

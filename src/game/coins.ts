@@ -18,7 +18,7 @@ export function coinsFor(result: SimResult): Coins {
   const sources = {
     distance: Math.floor(result.distance_m / distance_m) * coins,
     air: Math.floor(result.airtime_s + EPSILON) * COIN_RATES.perAirSecond,
-    flips: result.flips * COIN_RATES.perFlip,
+    flips: Math.min(result.flips, COIN_RATES.paidFlips) * COIN_RATES.perFlip,
     finish: result.finished ? COIN_RATES.finish : 0,
   };
   return { ...sources, total: sources.distance + sources.air + sources.flips + sources.finish };
