@@ -3,7 +3,6 @@ import { PARTS, type PartId } from '../data/parts';
 import {
   canPlace,
   movePart,
-  newGarage,
   placePart,
   remaining,
   removePart,
@@ -25,37 +24,9 @@ import type { Blueprint } from '../sim/geometry';
 import { looseParts } from '../sim/loose-parts';
 import { element } from './dom';
 import { dragging, startDrag } from './drag';
+import { createTray } from './tray';
 import { FLAG_ICON, LOOSE_ICON } from './icons';
 import { partPicture } from './part-picture';
-
-const NAMES: Record<PartId, string> = {
-  'brick-2x1': 'Brick',
-  seat: 'Seat with driver',
-  'wheel-small': 'Small wheel',
-  'wheel-t1': 'Wheel',
-  'motor-small': 'Small motor',
-  'motor-t1': 'Motor',
-  'battery-small': 'Small battery',
-  'wheel-t2': 'Big wheel',
-  'wheel-t3': 'Huge wheel',
-  'motor-t2': 'Strong motor',
-  'motor-t3': 'Super motor',
-  'battery-t1': 'Battery 1',
-  'battery-t2': 'Battery 2',
-  'battery-t3': 'Battery 3',
-  'spring-t1': 'Spring 1',
-  'spring-t2': 'Spring 2',
-  'spring-t3': 'Spring 3',
-  'wing-t1': 'Wing 1',
-  'wing-t2': 'Wing 2',
-  'wing-t3': 'Wing 3',
-  'bumper-t1': 'Bumper 1',
-  'bumper-t2': 'Bumper 2',
-  'bumper-t3': 'Bumper 3',
-  'rocket-t1': 'Rocket 1',
-  'rocket-t2': 'Rocket 2',
-  'rocket-t3': 'Rocket 3',
-};
 
 /** The part that stands for a missing kind on the Race button. */
 const PICTURE_OF: Record<MissingKind, PartId> = {
@@ -75,6 +46,8 @@ interface Held {
 
 export interface GarageScreen {
   blueprint(): Blueprint;
+  /** Takes another state, from a purchase or a start over; `show` turns the tray to a part. */
+  load(state: GarageState, show?: PartId): void;
   /** Brings the tray, the button and the data attributes up to date, and redraws. */
   update(): void;
   draw(width: number, height: number): void;
@@ -84,14 +57,15 @@ export function createGarageScreen(
   stage: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   redraw: () => void,
-  owned?: GarageState['owned'],
+  initial: GarageState,
+  /** Called after a drop that changed the build. */
+  onChange: (blueprint: Blueprint) => void,
 ): GarageScreen {
   const area = element('#grid-area');
-  const tray = element('#tray');
   const race = element<HTMLButtonElement>('#race');
   const ghost = element<HTMLCanvasElement>('#ghost');
 
-  let state = newGarage(owned);
+  let state = initial;
   let layout: GridLayout = { left: 0, top: 0, cell: 1 };
   let target: GarageView['target'] = null;
   let held: Held | null = null;
@@ -148,6 +122,7 @@ export function createGarageScreen(
         redraw();
       },
       drop(px, py) {
+        const before = JSON.stringify(state.blueprint);
         const cell = cellAt(part, px, py);
         if (part.index === null) {
           if (cell) state = placePart(state, part.id, cell.x, cell.y);
@@ -157,37 +132,20 @@ export function createGarageScreen(
             : removePart(state, part.index);
         }
         endDrag();
+        if (JSON.stringify(state.blueprint) !== before) onChange(state.blueprint);
       },
       cancel: endDrag,
     });
   }
 
-  const slots = (Object.keys(PARTS) as PartId[])
-    .filter((id) => (state.owned[id] ?? 0) > 0)
-    .map((id) => {
-      const slot = document.createElement('button');
-      slot.type = 'button';
-      slot.className = 'tray-slot';
-      slot.dataset.tray = id;
-      const count = document.createElement('span');
-      count.className = 'count';
-      // The picture lets presses through, so the slot itself is what gets captured.
-      slot.append(partPicture(id, 48, 40), count);
-      slot.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        if (remaining(state, id) <= 0) return;
-        const { w, h } = PARTS[id];
-        drag(e, { id, index: null, grab: { x: w / 2, y: h / 2 } });
-      });
-      tray.append(slot);
-      return { id, slot, count };
-    });
+  const tray = createTray((event, id) => {
+    if (remaining(state, id) <= 0) return;
+    const { w, h } = PARTS[id];
+    drag(event, { id, index: null, grab: { x: w / 2, y: h / 2 } });
+  });
 
   // Without this Chrome reads a quick drag as a fling and swallows the next tap.
-  for (const source of [stage, tray]) {
-    source.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-  }
+  stage.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || element('[data-screen="garage"]').hidden) return;
@@ -233,13 +191,7 @@ export function createGarageScreen(
   /** Brings the tray, the button and the data attributes up to date. */
   function update(): void {
     const loose = looseParts(state.blueprint);
-    for (const { id, slot, count } of slots) {
-      const left = remaining(state, id);
-      slot.dataset.count = String(left);
-      slot.setAttribute('aria-label', `${NAMES[id]}, ${left} left`);
-      slot.setAttribute('aria-disabled', String(left === 0));
-      count.textContent = String(left);
-    }
+    tray.update(state);
     updateRaceButton(loose);
     stage.dataset.blueprint = JSON.stringify(state.blueprint.parts);
     stage.dataset.loose = JSON.stringify(loose);
@@ -248,6 +200,11 @@ export function createGarageScreen(
 
   return {
     blueprint: () => state.blueprint,
+    load(next, show) {
+      state = next;
+      update();
+      if (show) tray.show(show);
+    },
     draw(width, height) {
       const { left, top, width: w, height: h } = area.getBoundingClientRect();
       layout = fitGrid({ left, top, width: w, height: h });

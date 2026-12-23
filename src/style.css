@@ -45,7 +45,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 8px;
+  gap: clamp(5px, 1.2vh, 8px);
   box-sizing: border-box;
   width: clamp(156px, 20vw, 240px);
   padding: 4px 8px 4px 4px;
@@ -55,7 +55,7 @@ body {
 #tray {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: clamp(5px, 1vh, 6px);
 }
 
 button {
@@ -79,7 +79,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 64px;
+  height: clamp(48px, 14vh, 64px);
   cursor: grab;
 }
 
@@ -237,7 +237,8 @@ button {
 
 /* The size of a race button. */
 [data-screen='race'] {
-  --control: clamp(56px, 20vh, 96px);
+  /* By width too, so that the two pads never meet in a narrow window. */
+  --control: clamp(56px, min(20vh, 20vw), 96px);
 }
 
 [data-control] {
@@ -343,7 +344,9 @@ button {
 }
 
 #split {
-  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
   min-height: 32px;
   font-size: 20px;
 }
@@ -360,4 +363,276 @@ button {
 
 #to-garage:disabled {
   opacity: 0.4;
+}
+
+.side-top,
+#tray-arrows {
+  display: flex;
+  gap: 6px;
+}
+
+#to-shop,
+#to-settings,
+#tray-arrows button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  cursor: pointer;
+}
+
+#to-shop,
+#tray-arrows button {
+  flex: 1;
+  min-width: 0;
+}
+
+#to-shop {
+  gap: 4px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#to-settings {
+  flex: none;
+  width: 48px;
+}
+
+#to-shop svg,
+#to-settings svg,
+#tray-arrows svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+#tray-arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Everything a finger can press on the new screens keeps its gesture. */
+.side button,
+[data-screen='shop'],
+[data-screen='shop'] *,
+[data-screen='settings'],
+[data-screen='settings'] * {
+  touch-action: none;
+}
+
+[data-screen='shop'] {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-screen='shop'] header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px 0;
+}
+
+#shop-back,
+#settings-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 48px;
+  cursor: pointer;
+}
+
+#shop-back svg,
+#settings-back svg {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+#shop-coins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 2px solid #1d2733;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+#shop-coins svg {
+  width: 28px;
+  height: 28px;
+}
+
+#shop-cards {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1300px;
+  max-height: 660px;
+  min-height: 0;
+  padding: 0 4px 4px;
+  pointer-events: auto;
+}
+
+.card {
+  position: relative;
+  grid-column: var(--col);
+  grid-row: var(--row);
+  min-height: 0;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.pick canvas {
+  display: block;
+  pointer-events: none;
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.price svg {
+  width: 16px;
+  height: 16px;
+}
+
+.owned {
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.card[aria-disabled='true'] .pick {
+  background: #d5dbe1;
+  cursor: default;
+}
+
+/* Only the picture is dimmed: the price stays readable. */
+.card[aria-disabled='true'] .picture {
+  opacity: 0.35;
+}
+
+.card[data-selected] .pick {
+  justify-content: flex-start;
+  border-color: #0b6b2b;
+  border-width: 3px;
+}
+
+/* Smaller, so that it stays in sight above the buy button. */
+.card[data-selected] canvas {
+  transform: scale(0.8);
+  transform-origin: top;
+}
+
+[data-buy] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border-color: #0b6b2b;
+  background: #ffd23f;
+  cursor: pointer;
+}
+
+[data-buy] .price {
+  font-size: 17px;
+}
+
+[data-screen='settings'] {
+  align-items: center;
+  justify-content: center;
+}
+
+#settings-back {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: calc(env(safe-area-inset-left) + 8px);
+}
+
+#confirm {
+  display: flex;
+  gap: 32px;
+}
+
+#start-over,
+#start-over-hold,
+#start-over-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140px;
+  height: 96px;
+  cursor: pointer;
+}
+
+#start-over-hold {
+  position: relative;
+  overflow: hidden;
+  background: #e8553d;
+}
+
+#start-over-hold .fill {
+  position: absolute;
+  inset: 0;
+  background: #8c0014;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+#start-over svg,
+#start-over-hold svg,
+#start-over-cancel svg {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+#start-over-hold svg {
+  fill: #fff;
+}
+
+/* A window taller than wide: four columns of cards. */
+@media (max-width: 500px) {
+  #shop-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+  }
+
+  .card {
+    grid-column: var(--narrow-col);
+    grid-row: var(--narrow-row);
+  }
 }

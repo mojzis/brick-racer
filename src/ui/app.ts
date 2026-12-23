@@ -1,16 +1,21 @@
-/** Wires the screens to the stage and switches between garage, race and results. */
+/** Wires the screens to the stage, owns the game state and saves every change of it. */
 import { parseOwn } from '../game/own';
-import { applyResult, newProgress } from '../game/progress';
+import { applyResult } from '../game/progress';
+import { loadSave, newSave, storeSave, type SaveV1 } from '../game/save';
+import { purchase } from '../game/shop';
 import { element } from './dom';
 import { cancelDrag, listenForDrags } from './drag';
 import { createGarageScreen } from './garage-screen';
-import { BACK_ICON } from './icons';
+import { BACK_ICON, CART_ICON, GEAR_ICON } from './icons';
 import { onPress } from './press';
 import { createRaceScreen } from './race-screen';
 import { createResultsScreen } from './results-screen';
+import { createSettingsScreen } from './settings-screen';
+import { createShopScreen } from './shop-screen';
 import { sizeStage } from './stage';
 
-type Screen = 'garage' | 'race' | 'results';
+const SCREENS = ['garage', 'race', 'results', 'shop', 'settings'] as const;
+type Screen = (typeof SCREENS)[number];
 
 /** The QA build takes the owned parts from the address; the real one has none of this. */
 function qaInventory() {
@@ -23,33 +28,74 @@ export function startApp(): void {
   const stage = element<HTMLCanvasElement>('#stage');
   const ctx = stage.getContext('2d');
   if (!ctx) throw new Error('canvas #stage is not available');
-  const screens = (['garage', 'race', 'results'] as const).map(
-    (name) => [name, element(`[data-screen="${name}"]`)] as const,
-  );
+  const screens = SCREENS.map((name) => [name, element(`[data-screen="${name}"]`)] as const);
   const back = element<HTMLButtonElement>('#back');
   back.innerHTML = BACK_ICON;
+  const toShop = element<HTMLButtonElement>('#to-shop');
+  toShop.innerHTML = `${CART_ICON}<span class="value"></span>`;
+  const toSettings = element<HTMLButtonElement>('#to-settings');
+  toSettings.innerHTML = GEAR_ICON;
 
   let size = sizeStage(stage, ctx);
   let screen: Screen = 'garage';
-  let progress = newProgress();
-  const garage = createGarageScreen(stage, ctx, redraw, qaInventory());
+  // With parts from the address, storage is neither read nor written.
+  const own = qaInventory();
+  let game: SaveV1 = own ? { ...newSave(), owned: own } : loadSave();
+
+  function showCoins(): void {
+    toShop.dataset.value = String(game.coins);
+    toShop.setAttribute('aria-label', `Shop. Coins: ${game.coins}`);
+    element('#to-shop .value').textContent = String(game.coins);
+  }
+
+  function commit(changes: Partial<SaveV1>): void {
+    game = { ...game, ...changes };
+    if (!own) storeSave(game);
+    showCoins();
+  }
+
+  const garageState = () => ({ owned: game.owned, blueprint: game.blueprint });
+  const garage = createGarageScreen(stage, ctx, redraw, garageState(), (blueprint) =>
+    commit({ blueprint }),
+  );
   const results = createResultsScreen(() => show('garage'));
   const race = createRaceScreen(stage, ctx, (trackId, result) => {
-    const applied = applyResult(progress, trackId, result);
-    progress = applied.progress;
-    results.show(applied, progress.coins, progress.best_m[trackId] ?? 0);
+    const applied = applyResult(game, trackId, result);
+    commit(applied.progress);
+    results.show(applied, game.coins, game.best_m[trackId] ?? 0);
     show('results');
   });
+  const shop = createShopScreen(
+    (id) => {
+      const wallet = purchase({ coins: game.coins, owned: game.owned }, id);
+      commit(wallet);
+      garage.load(garageState(), id);
+      shop.show(wallet);
+    },
+    () => show('garage'),
+  );
+  const settings = createSettingsScreen(
+    () => show('garage'),
+    () => {
+      commit(newSave());
+      show('garage');
+      garage.load(garageState());
+    },
+  );
 
   function redraw(): void {
     if (size.width === 0 || size.height === 0) return;
-    // Behind the results stays the last frame of the race.
     if (screen === 'garage') garage.draw(size.width, size.height);
-    else race.draw(size.width, size.height);
+    // Behind the results stays the last frame of the race.
+    else if (screen === 'race' || screen === 'results') race.draw(size.width, size.height);
+    // Shop and settings have the plain sky of the page behind them.
+    else ctx!.clearRect(0, 0, size.width, size.height);
   }
 
   function show(next: Screen): void {
     cancelDrag();
+    if (screen === 'shop' && next !== 'shop') shop.close();
+    if (screen === 'settings' && next !== 'settings') settings.close();
     screen = next;
     for (const [name, el] of screens) el.hidden = name !== next;
     if (next === 'garage') race.close();
@@ -62,6 +108,11 @@ export function startApp(): void {
     redraw();
   });
   onPress(back, () => race.end());
+  onPress(toShop, () => {
+    shop.show({ coins: game.coins, owned: game.owned });
+    show('shop');
+  });
+  onPress(toSettings, () => show('settings'));
   window.addEventListener('resize', () => {
     cancelDrag();
     race.releaseControls();
@@ -74,5 +125,6 @@ export function startApp(): void {
     document.addEventListener(type, (e) => e.preventDefault());
   }
   listenForDrags();
+  showCoins();
   garage.update();
 }

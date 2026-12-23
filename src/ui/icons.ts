@@ -79,3 +79,25 @@ export const QUIT_ICON = svg(
 );
 
 export const GARAGE_ICON = svg('<path d="M2 10 12 3l10 7v11h-3v-9H5v9H2zM7 14h10v2H7zM7 18h10v2H7z" />');
+
+export const CART_ICON = svg(
+  '<path d="M1 3h4l1 3h17l-3 10H8L4 5H1z" /><circle cx="9" cy="20" r="2.200" /><circle cx="18" cy="20" r="2.200" />',
+);
+
+/** A cog: a ring with eight teeth. */
+export const GEAR_ICON = svg(
+  '<circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="4" />' +
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="3.500 3.570" />',
+);
+
+export const PREV_ICON = svg('<path d="M17 2 5 12l12 10z" />');
+export const NEXT_ICON = svg('<path d="m7 2 12 10L7 22z" />');
+
+export const CANCEL_ICON = svg(
+  '<path d="m6 2 6 6 6-6 4 4-6 6 6 6-4 4-6-6-6 6-4-4 6-6-6-6z" />',
+);
+
+/** An arrow going round: everything from the beginning. */
+export const RESTART_ICON = svg(
+  '<path d="M12 4a8 8 0 1 1-8 8h3a5 5 0 1 0 5-5v3L6 5.500 12 1z" />',
+);
