@@ -1,6 +1,7 @@
 /** Draws the build grid with the parts on it. */
 import { GRID } from '../data/grid';
 import { findPart, type Blueprint } from '../sim/geometry';
+import { drawOrder } from './draw-order';
 import { drawPart } from './draw-part';
 import { drawFaded } from './faded';
 import { footprintRect, type Footprint, type GridLayout, type Rect } from './grid-geometry';
@@ -44,9 +45,7 @@ export function drawGarage(
     if (view.loose.includes(index)) markLoose(ctx, r, layout.cell);
   };
   const { moving } = view;
-  view.blueprint.parts.forEach((_, index) => {
-    if (index !== moving?.index) draw(index);
-  });
+  for (const index of drawOrder(view.blueprint)) if (index !== moving?.index) draw(index);
   // Over its neighbours, while it is larger or beside its place.
   if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
 

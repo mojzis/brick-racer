@@ -113,8 +113,8 @@ function wheel(ctx: Ctx, part: Part & { kind: 'wheel' }, cx: number, cy: number,
   disc(ctx, cx, cy, r * 0.55, metal.base);
   lit(r * 0.52, r * 0.06, topLeft, metal.light);
   lit(r * 0.52, r * 0.06, bottomRight, metal.shade);
-  // A square nut: it shows the spin on a wheel without dots.
-  const nut = r * 0.28;
+  // A square nut shows the spin of a wheel without dots; beside dots it would look like one more.
+  const nut = part.tier === 0 ? r * 0.28 : 0;
   box(ctx, cx - nut / 2, cy - nut / 2, nut, nut, metal.line);
   // One dot per tier, spread around the light hub; sized by the wheel, as a tray
   // picture shrinks the cell for a big one.

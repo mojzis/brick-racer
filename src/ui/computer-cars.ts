@@ -5,9 +5,11 @@
 import { COMPUTER_CARS } from '../data/computer-cars';
 import type { Track } from '../data/tracks';
 import { decided, type Outcome } from '../game/place';
+import { drawOrder } from '../render/draw-order';
+import type { DrawnCar } from '../render/draw-race';
 import { interpolate } from '../render/race-view';
 import { botControls } from '../sim/bot';
-import { createRace, type Race, type RaceView } from '../sim/race';
+import { createRace, type Race } from '../sim/race';
 
 /** Steps the unseen cars take per frame, all together, in turns. */
 const AHEAD_PER_FRAME = 16;
@@ -19,7 +21,7 @@ export interface ComputerCars {
   think(): void;
   /** What to rank the player's ended run against; runs each car only as far as that takes. */
   outcomes(player: Outcome): Outcome[];
-  views(share: number): RaceView[];
+  cars(share: number): DrawnCar[];
 }
 
 const drive = (race: Race) => race.step(botControls(race.view()));
@@ -67,9 +69,9 @@ function forecastOf(track: Track): Forecast {
 }
 
 export function createComputerCars(track: Track): ComputerCars {
-  const shown = raceAll(track).map((race) => {
+  const shown = raceAll(track).map((race, i) => {
     const view = race.view();
-    return { race, previous: view, current: view };
+    return { race, previous: view, current: view, order: drawOrder(COMPUTER_CARS[track.id]![i]!) };
   });
   const forecast = forecastOf(track);
 
@@ -85,6 +87,10 @@ export function createComputerCars(track: Track): ComputerCars {
     },
     think: () => forecast.advance(AHEAD_PER_FRAME),
     outcomes: (player) => forecast.outcomes(player),
-    views: (share) => shown.map((car) => interpolate(car.previous, car.current, share)),
+    cars: (share) =>
+      shown.map(({ previous, current, order }) => ({
+        view: interpolate(previous, current, share),
+        order,
+      })),
   };
 }

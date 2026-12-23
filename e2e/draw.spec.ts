@@ -46,7 +46,7 @@ const raceAlphas = (page: Page, ratio: number) =>
         id, index, x_m: x / scale, y_m: -y / scale, angle_rad: angle, attached: true, burning: false,
       }));
       const car = (parts: unknown[]) =>
-        ({ parts, angle_rad: 0, distance_m: 0, speed_m_s: 0, battery: 1, rocket: null, time_s: 0 }) as never;
+        ({ view: { parts }, order: parts.map((_, i) => i) }) as never;
       const none = 'transparent';
       const course = {
         // Far below, and the finish far to the right.
@@ -116,5 +116,47 @@ test('R18 faded: the place a part is dragged from is evenly pale', async ({ page
     );
     expect(shares.length, id).toBeGreaterThan(w * h * 1000);
     expect(shares.filter((share) => Math.abs(share - 0.25) > 0.02), id).toEqual([]);
+  }
+});
+
+/** Marks on the hub: separate spots that are much darker than its metal. */
+const hubMarks = (page: Page, id: PartId, side: number) =>
+  page.evaluate(
+    ([part, side]) => {
+      const { drawPart } = (window as unknown as Window_).drawing;
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: 3 * side, height: 3 * side });
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      drawPart(ctx, part, side, side, side);
+      const { data, width } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const hub = (part as unknown as { radius_m: number }).radius_m * 2 * side * 0.5;
+      const dark = new Set<number>();
+      for (let i = 0; i < data.length / 4; i++) {
+        const [x, y] = [(i % width) + 0.5 - 1.5 * side, Math.floor(i / width) + 0.5 - 1.5 * side];
+        if (Math.hypot(x, y) < hub && data[4 * i]! < 130) dark.add(i);
+      }
+      let marks = 0;
+      for (const first of dark) {
+        marks++;
+        const spot = [first];
+        dark.delete(first);
+        // The list grows while it is walked.
+        for (const i of spot) {
+          for (const next of [i - 1, i + 1, i - width, i + width]) if (dark.delete(next)) spot.push(next);
+        }
+      }
+      return marks;
+    },
+    [PARTS[id], side] as const,
+  );
+
+test('R18 hub: a wheel has as many marks as its tier, and the first one a nut', async ({ page }) => {
+  // The shop's pictures at DPR 1, and larger.
+  for (const side of [22, 64]) {
+    const marks: number[] = [];
+    for (const id of ['wheel-small', 'wheel-t1', 'wheel-t2', 'wheel-t3'] as const) {
+      marks.push(await hubMarks(page, id, side));
+    }
+    expect(marks, `at ${side}`).toEqual([1, 1, 2, 3]);
   }
 });

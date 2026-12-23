@@ -4,6 +4,7 @@ import type { Track } from '../data/tracks';
 import { frameSteps } from '../game/fixed-step';
 import { placeOf } from '../game/place';
 import { cameraAt, followHeight, toScreen } from '../render/camera';
+import { drawOrder } from '../render/draw-order';
 import { drawRace, type Course } from '../render/draw-race';
 import { interpolate, seatOf } from '../render/race-view';
 import { lookOf } from '../render/track-look';
@@ -33,6 +34,8 @@ interface Run {
   /** Null in a race without computer cars. */
   rivals: ComputerCars | null;
   course: Course;
+  /** In which its parts are drawn. */
+  order: readonly number[];
   previous: RaceView;
   current: RaceView;
   /** How far the frame is between the two views. */
@@ -74,8 +77,8 @@ export function createRaceScreen(
     const seat = seatOf(view);
     run.height_m = followHeight(run.height_m, seat.y_m);
     const camera = cameraAt(seat.x_m, run.height_m, width, height);
-    const rivals = run.rivals?.views(run.share) ?? [];
-    drawRace(ctx, width, height, camera, run.course, view, rivals);
+    const rivals = run.rivals?.cars(run.share) ?? [];
+    drawRace(ctx, width, height, camera, run.course, { view, order: run.order }, rivals);
     controls.showRocket(run.current.rocket);
     // Behind the results the frame is only a backdrop.
     if (!run.reported) {
@@ -88,7 +91,7 @@ export function createRaceScreen(
       );
       if (run.rivals) {
         stage.dataset.rivals = JSON.stringify(
-          rivals.map(seatOf).map((p) => toScreen(camera, p.x_m, p.y_m)),
+          rivals.map((car) => seatOf(car.view)).map((p) => toScreen(camera, p.x_m, p.y_m)),
         );
       }
     }
@@ -208,6 +211,7 @@ export function createRaceScreen(
           length_m: track.length_m,
           look: lookOf(track.id),
         },
+        order: drawOrder(blueprint),
         previous: view,
         current: view,
         share: 1,

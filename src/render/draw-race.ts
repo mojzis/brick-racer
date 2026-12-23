@@ -19,6 +19,12 @@ export interface Course {
   look: TrackLook;
 }
 
+export interface DrawnCar {
+  view: RaceView;
+  /** `drawOrder` of its blueprint. */
+  order: readonly number[];
+}
+
 /** How solid a computer car is drawn: the player's own stands out. */
 const RIVAL_ALPHA = 0.4;
 /** No part or flame is drawn farther than this from the part's middle, in cells. */
@@ -33,8 +39,8 @@ export function drawRace(
   height: number,
   camera: Camera,
   course: Course,
-  view: RaceView,
-  rivals: readonly RaceView[] = [],
+  car: DrawnCar,
+  rivals: readonly DrawnCar[] = [],
 ): void {
   ctx.fillStyle = course.look.sky;
   ctx.fillRect(0, 0, width, height);
@@ -47,7 +53,7 @@ export function drawRace(
       for (const rival of rivals) drawCar(layer, camera, rival);
     });
   }
-  drawCar(ctx, camera, view);
+  drawCar(ctx, camera, car);
 }
 
 /** Height of the ground under `x_m`. */
@@ -183,9 +189,9 @@ function drawFinish(
 }
 
 /** An area with every part and flame of these cars in it. */
-function boundsOf(camera: Camera, views: readonly RaceView[]): Rect {
+function boundsOf(camera: Camera, cars: readonly DrawnCar[]): Rect {
   const around = REACH * GRID.cell_m * camera.scale;
-  const at = views.flatMap(({ parts }) => parts.map((p) => toScreen(camera, p.x_m, p.y_m)));
+  const at = cars.flatMap(({ view }) => view.parts.map((p) => toScreen(camera, p.x_m, p.y_m)));
   const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
   const [left, top] = [Math.min(...xs) - around, Math.min(...ys) - around];
   return {
@@ -196,10 +202,13 @@ function boundsOf(camera: Camera, views: readonly RaceView[]): Rect {
   };
 }
 
-/** Each part rotated about its centre, in blueprint order as in the garage. */
-function drawCar(ctx: CanvasRenderingContext2D, camera: Camera, view: RaceView): void {
+/** Each part rotated about its centre, one over the other as in the garage. */
+function drawCar(ctx: CanvasRenderingContext2D, camera: Camera, { view, order }: DrawnCar): void {
   const cell = GRID.cell_m * camera.scale;
-  for (const placed of [...view.parts].sort((a, b) => a.index - b.index)) {
+  const byIndex: PartView[] = [];
+  for (const part of view.parts) byIndex[part.index] = part;
+  for (const index of order) {
+    const placed = byIndex[index]!;
     const part = findPart(placed.id)!;
     const { x, y } = toScreen(camera, placed.x_m, placed.y_m);
     ctx.save();
