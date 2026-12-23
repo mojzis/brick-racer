@@ -7,6 +7,8 @@ export const QA_URL = 'http://127.0.0.1:4180/brick-racer/';
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
+  // Some tests take over half of the default 30 s here, and CI is slower.
+  timeout: 60_000,
   retries: 0,
   use: { baseURL: URL, trace: 'retain-on-failure' },
   projects: [
