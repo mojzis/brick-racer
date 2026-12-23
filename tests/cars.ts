@@ -58,3 +58,17 @@ export const LOW: Blueprint = {
     { id: 'seat', x: 2, y: 2 },
   ],
 };
+
+/** The seat hangs low at the back, so its head is level with the start wall. */
+export const LOW_SEAT: Blueprint = {
+  parts: [
+    { id: 'seat', x: 1, y: 1 },
+    { id: 'brick-2x1', x: 2, y: 1 },
+    { id: 'brick-2x1', x: 4, y: 1 },
+    { id: 'brick-2x1', x: 6, y: 1 },
+    { id: 'wheel-small', x: 2, y: 0 },
+    { id: 'wheel-small', x: 7, y: 0 },
+    { id: 'motor-small', x: 3, y: 2 },
+    { id: 'battery-small', x: 7, y: 2 },
+  ],
+};

@@ -4,7 +4,7 @@ import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
 import { runEnd } from '../src/sim/run-end';
-import { REF, TALL } from './cars';
+import { LOW_SEAT, REF, TALL } from './cars';
 
 /** A test track without bumps, with a wall 3 m behind the spawn point. */
 function track(points: [number, number][], length_m = 250): Track {
@@ -88,7 +88,7 @@ describe('run end', () => {
   it('run end: the start wall is not the ground for the head', () => {
     // Up the hill, then back down into the wall, upright.
     for (const seconds of [1.5, 2, 3, 4]) {
-      const run = race(REF, hill);
+      const run = race(LOW_SEAT, hill);
       drive(run, GAS, seconds);
       finish(run, IDLE);
       expect(run.result).toMatchObject({ end: 'battery' });
