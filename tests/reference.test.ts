@@ -1,6 +1,8 @@
-/** Reference cases C1 to C4 (docs/pitch.md) on track 1 with the bot driver. */
+/** Reference cases C1 to C4 and C6 (docs/pitch.md) on track 1 with the bot driver. */
 import { describe, expect, it } from 'vitest';
+import { PRICES } from '../src/data/economy';
 import { MEADOW, type Track } from '../src/data/tracks';
+import { coinsFor } from '../src/game/coins';
 import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Race } from '../src/sim/race';
@@ -49,6 +51,20 @@ describe('C3 top-heavy tips', () => {
   it('C3 the same parts with the motor low get past 25 %', () => {
     expect(runBot(LOW, MEADOW).distance_m).toBeGreaterThanOrEqual(QUARTER_M);
   });
+});
+
+const cheapest = (tier: 0 | 1 | 2) => Math.min(...Object.values(PRICES).map((p) => p[tier]));
+
+function expectC6(track: Track) {
+  const coins = coinsFor(runBot(REF, track)).total;
+  expect(coins).toBeGreaterThanOrEqual(cheapest(0));
+  expect(coins).toBeLessThan(cheapest(2));
+  // Three such runs buy the tier-1 motor and both tier-1 wheels.
+  expect(3 * coins).toBeGreaterThanOrEqual(PRICES.motor[0] + 2 * PRICES.wheel[0]);
+}
+
+it('C6 one starter run buys something, but nothing of tier 3', () => {
+  expectC6(MEADOW);
 });
 
 describe('C4 determinism', () => {
@@ -101,6 +117,10 @@ describe('bump seeds', () => {
       expectC1(track);
       expectC2(track);
     }
+  });
+
+  it('bump seeds: C6 holds on 5 of 5', () => {
+    for (const track of tracks) expectC6(track);
   });
 
   it('bump seeds: C3 holds on at least 4 of 5', () => {

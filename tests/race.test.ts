@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Track } from '../src/data/tracks';
 import { PHYSICS } from '../src/data/physics';
 import { MEADOW } from '../src/data/tracks';
+import { coinsFor } from '../src/game/coins';
 import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
 import { isStalled, runEnd, startStall, stepStall } from '../src/sim/run-end';
-import { LOW_SEAT, REF, ROCKERS, TALL } from './cars';
+import { LOW_SEAT, REF, ROCKERS, TALL, UPGRADED } from './cars';
 
 /** A test track without bumps, with a wall 3 m behind the spawn point. */
 function track(points: [number, number][], length_m = 250): Track {
@@ -349,4 +350,20 @@ describe('quit', () => {
     run.quit();
     expect(run.result).toMatchObject({ distance_m: 0, airtime_s: 0, end: 'quit' });
   });
+});
+
+it('quit never pays more than driving on to the end', () => {
+  const full = createRace({ blueprint: UPGRADED, track: MEADOW });
+  while (!full.result) full.step(botControls(full.view()));
+  const best = coinsFor(full.result).total;
+
+  // Quit at every 2 s of the same run.
+  let samples = 0;
+  for (let at = 0; at < full.view().time_s * 60; at += 120, samples++) {
+    const run = createRace({ blueprint: UPGRADED, track: MEADOW });
+    for (let i = 0; i < at; i++) run.step(botControls(run.view()));
+    run.quit();
+    expect(coinsFor(run.result!).total, `step ${at}`).toBeLessThanOrEqual(best);
+  }
+  expect(samples).toBeGreaterThanOrEqual(8);
 });
