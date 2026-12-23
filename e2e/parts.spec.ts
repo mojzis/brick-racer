@@ -346,7 +346,7 @@ test('the QA inventory is in the QA build only', () => {
 
 /**
  * Separate spots in a tray picture: of the dots on a wheel's light hub (dark, near the
- * middle), or of the white dots on a bumper.
+ * middle), or of the white dots on any other part.
  */
 const trayDots = (page: Page, id: string) =>
   page.locator(`[data-tray="${id}"] canvas`).evaluate((el, wheel) => {
@@ -383,10 +383,15 @@ const trayDots = (page: Page, id: string) =>
 for (const [kind, ids] of [
   ['wheel', ['wheel-small', 'wheel-t1', 'wheel-t2', 'wheel-t3']],
   ['bumper', ['bumper-t1', 'bumper-t2', 'bumper-t3']],
+  ['motor', ['motor-small', 'motor-t1', 'motor-t2', 'motor-t3']],
+  ['battery', ['battery-small', 'battery-t1', 'battery-t2', 'battery-t3']],
+  ['spring', ['spring-t1', 'spring-t2', 'spring-t3']],
+  ['wing', ['wing-t1', 'wing-t2', 'wing-t3']],
+  ['rocket', ['rocket-t1', 'rocket-t2', 'rocket-t3']],
 ] as const) {
   test(`tier dots can be counted on every ${kind} in the tray`, async ({ page }, info) => {
     await page.goto(`${QA_URL}?own=${ids.map((id) => `${id}:2`).join(',')}`);
-    const tiers = kind === 'wheel' ? [0, 1, 2, 3] : [1, 2, 3];
+    const tiers = ids.length === 4 ? [0, 1, 2, 3] : [1, 2, 3];
     const seen: number[] = [];
     for (const id of ids) seen.push(await trayDots(page, id));
     await page.locator('#tray').screenshot({ path: info.outputPath('tray.png') });

@@ -5,6 +5,7 @@ import { findPart } from '../sim/geometry';
 import type { PartView, RaceView } from '../sim/race';
 import { toScreen, toWorld, type Camera } from './camera';
 import { drawPart } from './draw-part';
+import { PALETTE } from './palette';
 import type { TrackLook } from './track-look';
 
 export interface Course {
@@ -103,11 +104,11 @@ function drawMarks(
     const x_m = start_x_m + at;
     const foot = toScreen(camera, x_m, groundAt(ground, x_m));
     if (foot.x > width + size * 2) return;
-    ctx.fillStyle = '#7a5230';
+    ctx.fillStyle = PALETTE.post;
     ctx.fillRect(foot.x - 2, foot.y - camera.scale * 2, 4, camera.scale * 2);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = PALETTE.paper;
     ctx.fillRect(foot.x - size, foot.y - camera.scale * 2.6, size * 2, size);
-    ctx.fillStyle = '#1d2733';
+    ctx.fillStyle = PALETTE.ink;
     ctx.fillText(String(at), foot.x, foot.y - camera.scale * 2.6 + size / 2);
   }
 }
@@ -148,9 +149,9 @@ function drawGround(
   // The wall behind the start, and everything behind it.
   if (first.x > 0) {
     const top = first.y - wall_height_m * camera.scale;
-    ctx.fillStyle = '#c4553d';
+    ctx.fillStyle = PALETTE.wall;
     ctx.fillRect(0, top, first.x, height - top);
-    ctx.fillStyle = '#8f3a28';
+    ctx.fillStyle = PALETTE.wallLine;
     const row = camera.scale * 0.5;
     for (let i = 0; top + i * row < height; i++) ctx.fillRect(0, top + i * row, first.x, 2);
   }
@@ -166,11 +167,11 @@ function drawFinish(
   const foot = toScreen(camera, x_m, groundAt(ground, x_m));
   const cell = camera.scale * 0.4;
   const top = foot.y - camera.scale * 4;
-  ctx.fillStyle = '#1d2733';
+  ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(foot.x - 3, top, 6, foot.y - top);
   for (let x = 0; x < 5; x++) {
     for (let y = 0; y < 3; y++) {
-      ctx.fillStyle = (x + y) % 2 === 0 ? '#1d2733' : '#fff';
+      ctx.fillStyle = (x + y) % 2 === 0 ? PALETTE.ink : PALETTE.paper;
       ctx.fillRect(foot.x + x * cell, top + y * cell, cell, cell);
     }
   }
@@ -185,7 +186,7 @@ function drawCar(ctx: CanvasRenderingContext2D, camera: Camera, view: RaceView):
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-placed.angle_rad);
-    drawPart(ctx, part, (-part.w * cell) / 2, (-part.h * cell) / 2, cell);
+    drawPart(ctx, part, (-part.w * cell) / 2, (-part.h * cell) / 2, cell, -placed.angle_rad);
     ctx.restore();
   }
   // On top of every part, so that no neighbour hides a flame.
@@ -203,8 +204,8 @@ function drawFlame(ctx: CanvasRenderingContext2D, camera: Camera, rocket: PartVi
   ctx.rotate(-rocket.angle_rad);
   const length = Math.floor(rocket.x_m * 7) % 2 === 0 ? 1.4 : 1.1;
   for (const [colour, size] of [
-    ['#f08a24', 1],
-    ['#ffe14d', 0.55],
+    [PALETTE.flame, 1],
+    [PALETTE.bolt, 0.55],
   ] as const) {
     ctx.fillStyle = colour;
     ctx.beginPath();

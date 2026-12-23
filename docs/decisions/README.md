@@ -20,3 +20,4 @@ one: supersede it and link both ways.
 - [0009](0009-breaking-and-special-parts.md) what breaks, shop parts in the sim, rocket, QA build
 - [0010](0010-shop-save-and-flip-cap.md) shop, saved game, start over, tray pages, at most 3 flips paid
 - [0011](0011-tracks-and-computer-cars.md) track picker and unlock, computer cars, place and bonus
+- [0012](0012-palette.md) every colour in one palette module, mirrored in CSS

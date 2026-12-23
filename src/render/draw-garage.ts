@@ -3,6 +3,7 @@ import { GRID } from '../data/grid';
 import { findPart, type Blueprint } from '../sim/geometry';
 import { drawPart } from './draw-part';
 import { footprintRect, type Footprint, type GridLayout, type Rect } from './grid-geometry';
+import { PALETTE } from './palette';
 
 export interface GarageView {
   blueprint: Blueprint;
@@ -14,8 +15,6 @@ export interface GarageView {
   target: (Footprint & { allowed: boolean }) | null;
 }
 
-const SKY = '#9fd8f0';
-
 export function drawGarage(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -23,7 +22,7 @@ export function drawGarage(
   layout: GridLayout,
   view: GarageView,
 ): void {
-  ctx.fillStyle = SKY;
+  ctx.fillStyle = PALETTE.sky;
   ctx.fillRect(0, 0, width, height);
   drawGrid(ctx, layout);
 
@@ -43,9 +42,9 @@ export function drawGarage(
 function drawGrid(ctx: CanvasRenderingContext2D, { left, top, cell }: GridLayout): void {
   const width = GRID.width * cell;
   const height = GRID.height * cell;
-  ctx.fillStyle = '#e8f4fa';
+  ctx.fillStyle = PALETTE.grid;
   ctx.fillRect(left, top, width, height);
-  ctx.fillStyle = '#9bbccd';
+  ctx.fillStyle = PALETTE.gridLine;
   for (let x = 0; x <= GRID.width; x++) ctx.fillRect(left + x * cell, top, 1, height);
   for (let y = 0; y <= GRID.height; y++) ctx.fillRect(left, top + y * cell, width + 1, 1);
 }
@@ -77,7 +76,7 @@ function badge(
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = PALETTE.paper;
   ctx.font = `bold ${r * 1.5}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -85,10 +84,10 @@ function badge(
 }
 
 function markLoose(ctx: CanvasRenderingContext2D, r: Rect, cell: number): void {
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fillStyle = PALETTE.veil;
   ctx.fillRect(r.left, r.top, r.width, r.height);
-  stroke(ctx, r, '#b3001b', 3, [cell * 0.2, cell * 0.12]);
-  badge(ctx, r.left + r.width / 2, r.top + r.height / 2, cell * 0.24, '#b3001b', '!');
+  stroke(ctx, r, PALETTE.stop.base, 3, [cell * 0.2, cell * 0.12]);
+  badge(ctx, r.left + r.width / 2, r.top + r.height / 2, cell * 0.24, PALETTE.stop.base, '!');
 }
 
 /** Allowed: solid outline and a tick. Refused: dashed outline and a cross. */
@@ -98,7 +97,7 @@ function markTarget(
   cell: number,
   allowed: boolean,
 ): void {
-  const colour = allowed ? '#0b6b2b' : '#b3001b';
+  const colour = allowed ? PALETTE.go.base : PALETTE.stop.base;
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
   badge(ctx, r.left + r.width, r.top, cell * 0.3, colour, allowed ? '✓' : '✗');
 }

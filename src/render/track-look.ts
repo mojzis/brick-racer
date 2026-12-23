@@ -1,4 +1,5 @@
 /** How each track looks: colours and the shape of what stands far behind it. */
+import { PALETTE } from './palette';
 
 export interface TrackLook {
   sky: string;
@@ -11,33 +12,20 @@ export interface TrackLook {
   pebble: string;
 }
 
-const MEADOW: TrackLook = {
-  sky: '#9fd8f0',
-  far: 'round',
-  farColour: '#b9e3c6',
-  soil: '#a9713f',
-  turf: '#4ea64e',
-  pebble: '#7a5230',
-};
+type LookColours = Record<'sky' | 'far' | 'soil' | 'turf' | 'pebble', string>;
+
+const look = (far: TrackLook['far'], { far: farColour, ...colours }: LookColours): TrackLook => ({
+  far,
+  farColour,
+  ...colours,
+});
+
+const MEADOW = look('round', PALETTE.meadow);
 
 const LOOKS: Readonly<Record<string, TrackLook>> = {
   meadow: MEADOW,
-  hills: {
-    sky: '#f6d6a8',
-    far: 'peak',
-    farColour: '#b49ac9',
-    soil: '#8d6a55',
-    turf: '#c9a227',
-    pebble: '#5f4638',
-  },
-  junkyard: {
-    sky: '#c3c9cf',
-    far: 'junk',
-    farColour: '#98928a',
-    soil: '#55565c',
-    turf: '#b4602c',
-    pebble: '#c9ced8',
-  },
+  hills: look('peak', PALETTE.hills),
+  junkyard: look('junk', PALETTE.junkyard),
 };
 
 export const lookOf = (trackId: string): TrackLook =>

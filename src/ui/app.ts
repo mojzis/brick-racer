@@ -8,6 +8,7 @@ import { cancelDrag, listenForDrags } from './drag';
 import { createGarageScreen } from './garage-screen';
 import { BACK_ICON, CART_ICON, GEAR_ICON } from './icons';
 import { onPress } from './press';
+import { listenForPresses } from './pressed';
 import { createRaceScreen } from './race-screen';
 import { createResultsScreen } from './results-screen';
 import { createSettingsScreen } from './settings-screen';
@@ -149,6 +150,7 @@ export function startApp(): void {
     document.addEventListener(type, (e) => e.preventDefault());
   }
   listenForDrags();
+  listenForPresses();
   showCoins();
   garage.update();
 }

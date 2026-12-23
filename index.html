@@ -94,10 +94,13 @@
     </main>
     <canvas id="ghost" aria-hidden="true" hidden></canvas>
     <div id="rotate" role="img" aria-label="Turn your phone">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <rect x="3" y="7" width="9" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
-        <path d="M11 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="1.5" />
-        <path d="M17 11h6l-3 4z" fill="currentColor" />
+      <svg
+        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"
+      >
+        <rect x="3" y="8" width="9" height="14" rx="2" style="fill: var(--seat-base)" />
+        <path d="M12 3a8 8 0 0 1 8 8" />
+        <path d="M17 11h6l-3 4z" style="fill: var(--gold-base)" />
       </svg>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -1,6 +1,7 @@
 /** The track picker: a big card for every track, with its records; closed ones have a lock. */
 import { TRACKS, type Track } from '../data/tracks';
 import { isOpen, recordOf, type Progress } from '../game/progress';
+import { PALETTE } from '../render/palette';
 import { lookOf } from '../render/track-look';
 import { buildGround } from '../sim/terrain';
 import { element } from './dom';
@@ -52,11 +53,11 @@ function picture(track: Track): HTMLCanvasElement {
   // The finish flag.
   const at = x(track.length_m);
   const foot = y(ground.find((p) => p.x >= track.length_m)!.y);
-  ctx.fillStyle = '#1d2733';
+  ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(at - 4, foot - 90, 8, 90);
   for (let col = 0; col < 3; col++) {
     for (let row = 0; row < 2; row++) {
-      ctx.fillStyle = (col + row) % 2 === 0 ? '#1d2733' : '#fff';
+      ctx.fillStyle = (col + row) % 2 === 0 ? PALETTE.ink : PALETTE.paper;
       ctx.fillRect(at - 4 - (col + 1) * 18, foot - 90 + row * 18, 18, 18);
     }
   }
