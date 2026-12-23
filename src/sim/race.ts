@@ -4,7 +4,7 @@ import { PHYSICS } from '../data/physics';
 import type { Track } from '../data/tracks';
 import { assembleCar, HEAD, type Car } from './assembly';
 import type { Blueprint } from './geometry';
-import { runEnd, type RunEnd } from './run-end';
+import { isStalled, runEnd, startStall, stepStall, type RunEnd } from './run-end';
 import { land, NO_STUNTS, stepStunts } from './stunts';
 import { buildGround } from './terrain';
 
@@ -67,6 +67,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   let charge_j = car.capacity_j;
   let steps = 0;
   let rest_s = 0;
+  let stall = startStall(start_x);
   let distance_m = 0;
   let stunts = NO_STUNTS;
   let result: SimResult | null = null;
@@ -83,16 +84,18 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     world.step(dt, PHYSICS.velocityIterations, PHYSICS.positionIterations);
     steps++;
 
-    const progress = car.seat.body.getPosition().x - start_x;
+    const { x } = car.seat.body.getPosition();
+    const progress = x - start_x;
     distance_m = Math.max(distance_m, Math.min(progress, track.length_m));
     const stopped = charge_j <= 0 && speed() < PHYSICS.rest.speed_m_s;
     rest_s = stopped ? rest_s + dt : 0;
+    stall = stepStall(stall, { x_m: x, empty: charge_j <= 0, dt_s: dt });
 
     const headOnGround = car.parts.some((p) => isTouching(p.body, HEAD));
     const end = runEnd({
       headOnGround,
       atFinish: progress >= track.length_m,
-      stopped: rest_s >= PHYSICS.rest.duration_s,
+      stopped: rest_s >= PHYSICS.rest.duration_s || isStalled(stall),
       atRunCap: steps * dt >= PHYSICS.runCap_s,
     });
     stunts = stepStunts(stunts, {

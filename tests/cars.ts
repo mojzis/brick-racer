@@ -72,3 +72,42 @@ export const LOW_SEAT: Blueprint = {
     { id: 'battery-small', x: 7, y: 2 },
   ],
 };
+
+/** Cars that rocked forever on an empty battery; found by a sweep of random legal cars. */
+export const ROCKERS: readonly Blueprint[] = [
+  {
+    parts: [
+      { id: 'seat', x: 4, y: 2 },
+      { id: 'brick-2x1', x: 5, y: 2 },
+      { id: 'motor-small', x: 6, y: 1 },
+      { id: 'battery-small', x: 3, y: 3 },
+      { id: 'brick-2x1', x: 4, y: 4 },
+      { id: 'brick-2x1', x: 5, y: 0 },
+      { id: 'brick-2x1', x: 7, y: 1 },
+      { id: 'wheel-small', x: 4, y: 1 },
+    ],
+  },
+  {
+    parts: [
+      { id: 'seat', x: 0, y: 5 },
+      { id: 'motor-small', x: 1, y: 5 },
+      { id: 'battery-small', x: 1, y: 6 },
+      { id: 'wheel-small', x: 0, y: 7 },
+      { id: 'brick-2x1', x: 1, y: 7 },
+      { id: 'brick-2x1', x: 0, y: 4 },
+      { id: 'brick-2x1', x: 0, y: 3 },
+    ],
+  },
+  {
+    parts: [
+      { id: 'seat', x: 4, y: 6 },
+      { id: 'motor-t1', x: 3, y: 7 },
+      { id: 'battery-small', x: 3, y: 6 },
+      { id: 'wheel-t1', x: 3, y: 5 },
+      { id: 'battery-small', x: 2, y: 6 },
+      { id: 'brick-2x1', x: 5, y: 7 },
+      { id: 'motor-t1', x: 2, y: 5 },
+      { id: 'brick-2x1', x: 2, y: 4 },
+    ],
+  },
+];

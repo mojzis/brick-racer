@@ -2,7 +2,7 @@
 export const PHYSICS = {
   gravity_m_s2: 10,
   step_s: 1 / 60,
-  velocityIterations: 8,
+  velocityIterations: 20,
   positionIterations: 3,
   friction: { ground: 0.9, wheel: 1.2, body: 0.5 },
   suspension: { frequency_hz: 6, dampingRatio: 0.7 },
@@ -17,6 +17,8 @@ export const PHYSICS = {
   idleDrain_w: 10,
   /** An empty car slower than this for this long has stopped. */
   rest: { speed_m_s: 0.15, duration_s: 1 },
+  /** An empty car that stays this close to one spot for this long has stopped, rocking or not. */
+  stall: { distance_m: 0.5, duration_s: 5 },
   /** Guards against endless runs. */
   runCap_s: 400,
   /** Shorter airborne stretches don't count. */

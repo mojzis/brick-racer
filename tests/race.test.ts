@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '../src/data/tracks';
+import { MEADOW } from '../src/data/tracks';
 import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
-import { runEnd } from '../src/sim/run-end';
-import { LOW_SEAT, REF, TALL } from './cars';
+import { isStalled, runEnd, startStall, stepStall } from '../src/sim/run-end';
+import { LOW_SEAT, REF, ROCKERS, TALL } from './cars';
 
 /** A test track without bumps, with a wall 3 m behind the spawn point. */
 function track(points: [number, number][], length_m = 250): Track {
@@ -101,6 +102,49 @@ describe('run end', () => {
     expect(run.result).toMatchObject({ end: 'battery', finished: false, time_s: null });
     expect(view.battery).toBe(0);
     expect(view.speed_m_s).toBeLessThan(0.2);
+  });
+
+  it('run end: battery, for cars that rock on an empty battery', () => {
+    for (const car of ROCKERS) expect(runBot(car, MEADOW)).toMatchObject({ end: 'battery' });
+    const idle = race(ROCKERS[0], track([[300, 0]]));
+    finish(idle, IDLE);
+    expect(idle.result).toMatchObject({ end: 'battery' });
+  });
+
+  it('run end: no progress, for an empty car that stays near one spot', () => {
+    // Rocks 0.2 m either side at 1 m/s and more: never slow enough to count as at rest.
+    const rock = (empty: boolean) => {
+      let stall = startStall(0);
+      let seconds = 0;
+      while (!isStalled(stall) && seconds < 20) {
+        seconds += 0.1;
+        stall = stepStall(stall, { x_m: 0.2 * Math.sin(seconds * 8), empty, dt_s: 0.1 });
+      }
+      return seconds;
+    };
+    expect(rock(true)).toBeCloseTo(5, 0);
+    expect(rock(false)).toBeCloseTo(20, 0);
+  });
+
+  it('run end: no progress resets once the car gets further than 0.5 m', () => {
+    let stall = startStall(0);
+    // 0.6 m every 4 s is slow, but it is progress.
+    for (let i = 1; i <= 10; i++) {
+      stall = stepStall(stall, { x_m: 0.6 * i, empty: true, dt_s: 4 });
+      expect(isStalled(stall)).toBe(false);
+    }
+  });
+
+  it('run end: an empty car that is still rolling is not ended', () => {
+    // Downhill, steep enough to beat the drag.
+    const run = race(REF, track([[10, 0], [2010, -400]], 1900));
+    while (run.view().battery > 0) run.step(GAS);
+    const emptied = run.view();
+    // Well past the no-progress time, and still on the move.
+    const view = drive(run, GAS, 7);
+    expect(view.speed_m_s).toBeGreaterThan(0.5);
+    expect(view.distance_m).toBeGreaterThan(emptied.distance_m + 5);
+    expect(run.result).toBeNull();
   });
 
   it('run end: with no input at all, through the idle drain', () => {
