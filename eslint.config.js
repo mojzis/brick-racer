@@ -20,6 +20,17 @@ export default defineConfig(
     },
   },
   {
+    // The garage model is pure; saving will use localStorage here.
+    files: ['src/game/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: noUi.patterns[0].regex, message: 'game must not use ui/ or render/' }] },
+      ],
+      'no-restricted-globals': ['error', 'window', 'document'],
+    },
+  },
+  {
     // Runs must be reproducible: no clock, no unseeded randomness.
     files: ['src/sim/**'],
     rules: {
