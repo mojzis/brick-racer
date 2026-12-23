@@ -119,7 +119,7 @@ export function createRaceScreen(
     if (current.settled || !current.race.result) return;
     current.settled = true;
     const { result } = current.race;
-    const place = current.rivals ? placeOf(result, current.rivals.results()) : null;
+    const place = current.rivals ? placeOf(result, current.rivals.outcomes(result)) : null;
     onResult(current.trackId, result, place);
   }
 

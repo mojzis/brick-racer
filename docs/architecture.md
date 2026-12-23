@@ -61,8 +61,9 @@ the loop keeps calling `coast()` for that second, else the player's car stands s
 
 **Computer cars** ([0011](decisions/0011-tracks-and-computer-cars.md)): one `Race` each, driven by
 `botControls`, the same number of steps per frame as the player, paused with it, drawn pale behind
-it. A second unseen set per track (`src/ui/computer-cars.ts`) runs ahead a few steps at a time, in
-timer slices out of a race and per frame in one, so the place is there when the result appears.
+it. A second unseen set per track (`src/ui/computer-cars.ts`) runs ahead a few steps per frame of a
+race. At the player's end each runs on only until `decided` (`src/game/place.ts`), so the place is
+there when the result appears.
 
 **Saving** ([0010](decisions/0010-shop-save-and-flip-cap.md))
 

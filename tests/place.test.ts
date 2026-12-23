@@ -1,9 +1,13 @@
 /** R11: the place against the computer cars, and what it pays. */
 import { describe, expect, it } from 'vitest';
+import { COMPUTER_CARS } from '../src/data/computer-cars';
+import { TRACKS } from '../src/data/tracks';
 import { coinsFor } from '../src/game/coins';
-import { placeOf } from '../src/game/place';
+import { decided, placeOf } from '../src/game/place';
 import { applyResult, newProgress } from '../src/game/progress';
-import type { SimResult } from '../src/sim/race';
+import { botControls } from '../src/sim/bot';
+import { createRace, type SimResult } from '../src/sim/race';
+import { createComputerCars } from '../src/ui/computer-cars';
 
 const done = (time_s: number) => ({ finished: true, time_s, distance_m: 200 });
 const short = (distance_m: number) => ({ finished: false, time_s: null, distance_m });
@@ -45,6 +49,49 @@ describe('place rule', () => {
     // At the moment of the crash the rival may have been at 60 m; its run ends at 150 m.
     expect(placeOf(short(100), [short(150), short(20), short(30)])).toBe(2);
   });
+});
+
+/** A computer car's whole run: its end, and its distance after every step. */
+function fullRun(blueprint: Parameters<typeof createRace>[0]['blueprint'], trackAt: number) {
+  const race = createRace({ blueprint, track: TRACKS[trackAt]! });
+  const trail: number[] = [];
+  while (!race.result) {
+    race.step(botControls(race.view()));
+    trail.push(race.view().distance_m);
+  }
+  return { result: race.result, trail };
+}
+
+describe('place rule, decided early', () => {
+  it('place rule: an equal distance or an earlier time decides nothing yet', () => {
+    expect(decided(short(100), { distance_m: 100, time_s: 9 })).toBe(false);
+    expect(decided(short(100), { distance_m: 100.001, time_s: 9 })).toBe(true);
+    expect(decided(done(20), { distance_m: 199, time_s: 19.9 })).toBe(false);
+    expect(decided(done(20), { distance_m: 150, time_s: 20 })).toBe(true);
+  });
+
+  it.each(TRACKS.map((track, at) => [track.id, at] as const))(
+    'place rule: on %s the early place is the place against the full runs, ties included',
+    (id, at) => {
+      const full = COMPUTER_CARS[id]!.map((blueprint) => fullRun(blueprint, at));
+      const ends = full.map((run) => run.result);
+      const [slow] = full;
+      // In rising order of work: the cars are kept and only ever run on.
+      const players = [
+        short(0),
+        // A distance the slow car is at for a step, and then passes.
+        short(slow!.trail[Math.floor(slow!.trail.length / 3)]!),
+        short(TRACKS[at]!.length_m / 2),
+        ...ends.flatMap(({ time_s }) => [done(time_s! - 1), done(time_s!), done(time_s! + 1)]),
+        short(TRACKS[at]!.length_m - 0.01),
+      ];
+      const cars = createComputerCars(TRACKS[at]!);
+      for (const player of players) {
+        const early = placeOf(player, cars.outcomes(player));
+        expect(early, JSON.stringify(player)).toBe(placeOf(player, ends));
+      }
+    },
+  );
 });
 
 describe('place bonus', () => {

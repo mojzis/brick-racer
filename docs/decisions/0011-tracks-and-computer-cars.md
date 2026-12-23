@@ -21,13 +21,15 @@ opens, how a place is decided and what it pays.
   outline.
 - **Place** is known when the player's run ends: 1 + cars that beat it. Finished beats not
   finished, then shorter time, then longer distance; a tie goes to the player. Any end counts.
-- **Ends known early:** an unseen set of the same cars runs ahead (in the garage, the picker and
-  the race); what is left is run at once. Cached per track until the page closes.
+- **Ends known early:** an unseen set of the same cars runs ahead during the race, in turns. At
+  the player's end each runs only until its comparison is decided: its run is over, it is
+  farther than an unfinished player, or it has used a finished player's time. Kept per track
+  until the page closes. Nothing runs out of a race.
 - **Bonus:** 100, 60, 30 coins for 1st to 3rd.
 
 **Consequences:** no live place in the HUD, it would contradict the worked-out one. A run quit
-right after page load can still wait up to about 1 s on a slow device. New save fields `best_s`
-and `computerCars`, still `version: 1`. → [architecture](../architecture.md).
+early needs only a few steps at its end. New save fields `best_s` and `computerCars`, still
+`version: 1`. → [architecture](../architecture.md).
 
 **Alternatives:**
 | option | why not |
@@ -35,4 +37,5 @@ and `computerCars`, still `version: 1`. → [architecture](../architecture.md).
 | place by positions at the player's end | a car that crashes later, or is slower now but gets farther, ranks wrong |
 | run all cars to the end when the player ends | freezes over a second on a slow device |
 | precomputed ends in data | differ between engine builds: [node builds](../papercuts/node-builds-differ.md) |
+| work ahead in the garage and picker | long tasks there, and a quick quit still waited over 1 s |
 | Web Worker | more moving parts, and a fallback still needed |
