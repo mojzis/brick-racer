@@ -85,6 +85,16 @@ describe('run end', () => {
     expect(runBot(TALL, bumpy)).toMatchObject({ end: 'head', finished: false, time_s: null });
   });
 
+  it('run end: the start wall is not the ground for the head', () => {
+    // Up the hill, then back down into the wall, upright.
+    for (const seconds of [1.5, 2, 3, 4]) {
+      const run = race(REF, hill);
+      drive(run, GAS, seconds);
+      finish(run, IDLE);
+      expect(run.result).toMatchObject({ end: 'battery' });
+    }
+  });
+
   it('run end: battery, once empty and at rest', () => {
     const run = race();
     const view = finish(run, GAS);

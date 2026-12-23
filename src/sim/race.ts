@@ -8,6 +8,9 @@ import { runEnd, type RunEnd } from './run-end';
 import { land, NO_STUNTS, stepStunts } from './stunts';
 import { buildGround } from './terrain';
 
+/** Tags the wall behind the start: it stops a car, but is not the ground. */
+const WALL = 'wall';
+
 export interface Controls {
   gas: boolean;
   brake: boolean;
@@ -145,7 +148,8 @@ function addGround(world: World, track: Track): void {
   const friction = PHYSICS.friction.ground;
   ground.createFixture(new Chain(points, false), { friction });
   const foot = points[0]!;
-  ground.createFixture(new Edge(foot, new Vec2(foot.x, foot.y + track.wall_height_m)), { friction });
+  const top = new Vec2(foot.x, foot.y + track.wall_height_m);
+  ground.createFixture(new Edge(foot, top), { friction, userData: WALL });
 }
 
 /** Motor, brake or drag, shared evenly by the wheels. */
@@ -177,14 +181,15 @@ function applyTilt(car: Car, tilt: Controls['tilt']): void {
   }
 }
 
-/** Whether the body, or only its fixtures tagged `tag`, touches anything: only ground can. */
+/** Whether the body, or only its fixtures tagged `tag`, touches the ground. The wall doesn't count. */
 function isTouching(body: Body, tag?: string): boolean {
   for (let edge = body.getContactList(); edge; edge = edge.next) {
     const { contact } = edge;
     if (!contact.isTouching()) continue;
-    if (tag === undefined) return true;
-    if (contact.getFixtureA().getUserData() === tag) return true;
-    if (contact.getFixtureB().getUserData() === tag) return true;
+    // Parts of one car never touch, so one of the two is the track.
+    const tags = [contact.getFixtureA().getUserData(), contact.getFixtureB().getUserData()];
+    if (tags.includes(WALL)) continue;
+    if (tag === undefined || tags.includes(tag)) return true;
   }
   return false;
 }
