@@ -15,3 +15,4 @@ one: supersede it and link both ways.
 - [0004](0004-testing.md) Vitest + Playwright
 - [0005](0005-typescript-6-pin.md) TypeScript held at 6.0
 - [0006](0006-sim-rules.md) car assembly and run rules
+- [0007](0007-garage-rules.md) garage placement, loose parts, commit on drop
