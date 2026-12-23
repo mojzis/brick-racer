@@ -59,6 +59,12 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   await press(page, '#to-shop', isMobile);
   await purchase(page, 'brick-2x1', isMobile);
   await press(page, '#shop-back', isMobile);
+  // At once: a later change would save the purchase along with it.
+  const bought = await snapshot(page);
+  expect(bought.counts['brick-2x1']).toBe(4);
+  await page.reload({ waitUntil: 'networkidle' });
+  await freeze(page);
+  expect(await snapshot(page)).toEqual(bought);
   // The middle brick back to the tray: what hung on it stays on the grid, loose.
   await drag(page, await cell(page, 4, 1), await slot(page, 'brick-2x1'));
   const before = await snapshot(page);
