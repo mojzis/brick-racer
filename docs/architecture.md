@@ -10,7 +10,7 @@ code: [src/, vite.config.ts, .github/workflows/]
 
 **State:** scaffold plus part data: `src/main.ts` sizes a full-viewport canvas to device
 pixels (on load and resize), `src/render/` draws a placeholder picture and `src/data/` holds
-the part table and the build grid. The diagram, the other components, data shapes and
+the part table and the build grid; `src/sim/` checks a blueprint (`checkCar`). The diagram, the other components, data shapes and
 invariants are the target from the [decisions](decisions/).
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
