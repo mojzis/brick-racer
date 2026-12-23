@@ -17,3 +17,4 @@ one: supersede it and link both ways.
 - [0006](0006-sim-rules.md) car assembly and run rules
 - [0007](0007-garage-rules.md) garage placement, loose parts, commit on drop
 - [0008](0008-race-and-coins.md) race loop, quit counts, coin rates and prices, air tilt
+- [0009](0009-breaking-and-special-parts.md) what breaks, shop parts in the sim, rocket, QA build

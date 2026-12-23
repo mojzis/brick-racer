@@ -8,11 +8,13 @@ code: [src/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** garage, race on track 1, results and coins. Coins and records are in memory only.
-Shop and saving don't exist; the diagram shows the target from the [decisions](decisions/).
+**State:** garage, race on track 1 with breaking parts, results and coins. All 26 parts work in
+the sim. Coins and records are in memory only. Shop and saving don't exist, so only the starter
+parts are reachable in the real build; the diagram shows the target from the [decisions](decisions/).
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
-publishes `dist/` to GitHub Pages from `main`.
+publishes `dist/` to GitHub Pages from `main`. A QA build (`--mode qa`, `dist-qa/`, never
+deployed) takes owned parts from `?own=` for e2e ([0009](decisions/0009-breaking-and-special-parts.md)).
 
 ```mermaid
 flowchart LR
@@ -29,10 +31,10 @@ flowchart LR
 | component | code | owns | talks to |
 |---|---|---|---|
 | data | `src/data/` | part stats, build grid, tracks, sim tunables, coin rates and prices | read by all |
-| sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, run end, stunts, bot | planck; no DOM, no canvas |
+| sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid, race scene | reads blueprint and view; no state |
-| ui | `src/ui/` | screens: garage (tray, dragging, Race button), race (loop, HUD, keys and touch buttons), results, `onPress` for the screen-changing buttons; later shop, settings | game, render, sim |
-| game | `src/game/` | garage state and placement rules, coins of a run, progress, fixed-step accumulator (all in memory); later save/load | sim types and geometry; no DOM |
+| ui | `src/ui/` | screens: garage (tray, dragging, Race button), race (loop, HUD, keys and touch buttons, rocket fuel), results, `onPress` for the screen-changing buttons; later shop, settings | game, render, sim |
+| game | `src/game/` | garage state and placement rules, QA `own` parsing, coins of a run, progress, fixed-step accumulator (all in memory); later save/load | sim types and geometry; no DOM |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up.
 
@@ -43,12 +45,13 @@ stateDiagram-v2
   garage --> race: Race
   race --> paused: tab hidden or turn hint
   paused --> race: back again (controls released)
-  race --> results: 1 s after the run ends, or #back (quit)
+  race --> results: 1 s after the run ends, or #back (quit, or skip the second)
   results --> garage: #to-garage (ignores the first 500 ms)
 ```
 
 The race loop (`requestAnimationFrame`) runs only in `race`, one at a time. It steps the sim at
-`PHYSICS.step_s` and draws between the last two views.
+`PHYSICS.step_s` and draws between the last two views. When the run ends the controls drop; after a `head` end
+the loop keeps calling `coast()` for that second, else the picture stands still.
 
 **Garage drag** ([0007](decisions/0007-garage-rules.md))
 
@@ -68,6 +71,7 @@ flowchart LR
   K[Controls, per step of 1/60 s] --> R
   R -- "view(): RaceView" --> K
   Q[quit] --> R
+  Co["coast(), after a head end"] --> R
   R -- "result: SimResult or null" --> O[caller]
 ```
 
@@ -79,13 +83,15 @@ type Blueprint = { parts: { id: PartId; x: number; y: number }[] } // bottom-lef
 type CarCheck  = { ok: true }
   | { ok: false; missing: ('seat'|'wheel'|'motor'|'battery')[];
       problems: ('disconnected'|'overlap'|'out-of-bounds'|'unknown-part')[] }
-type Controls  = { gas: boolean; brake: boolean; tilt: -1 | 0 | 1 }  // 1 = nose up
-type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number; angle_rad: number }[];
+type Controls  = { gas: boolean; brake: boolean; tilt: -1 | 0 | 1; rocket?: boolean }  // 1 = nose up
+type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number; angle_rad: number;
+                            attached: boolean; burning: boolean }[];  // same parts and order all run
                    angle_rad: number; distance_m: number; speed_m_s: number;
-                   battery: number /* 0..1 */; time_s: number }
+                   battery: number /* 0..1 of the charge at the start */;
+                   rocket: { fuel: number /* 0..1 */; burning: boolean } | null; time_s: number }
 type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
                    finished: boolean; airtime_s: number; flips: number;
-                   end: 'head' | 'finish' | 'battery' | 'timeout' | 'quit' }
+                   end: 'head' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit' }
 type RunResult = SimResult & { place: number | null /* null: no computer cars yet */; coins: number }
 type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>> }
 ```
@@ -101,8 +107,13 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
 - `src/sim/` uses no `Math.random`, `Date` or `performance` (lint).
 - Same blueprint + same track + same input sequence → same result, in one JS engine. Part
   order in the blueprint doesn't matter.
-- Every run ends: finish, head (on the ground, not the start wall), battery (empty, and at
-  rest or making no progress), the run cap, or quit.
+- Every run ends: finish, head (on the ground, not the start wall), battery (empty) or broken
+  (no motor, battery or wheel left), both once at rest or making no progress with no rocket
+  burning, the run cap, or quit.
+- The attached parts are those reaching the seat through welds, plus their wheels. They only
+  shrink, and only they ground, drive, tilt, damp, burn or store charge.
+- The seat is never lost: camera, distance, speed and stall follow it.
+- The production bundle has no QA inventory code.
 - `#race`, `#back` and `#to-garage` work while other fingers are down (`src/ui/press.ts`).
 - A run is credited exactly once, and the race never writes the garage's blueprint.
 - Tilt torque is `airTiltTorque_nm` while no part is on the ground, else `tiltTorque_nm`.
