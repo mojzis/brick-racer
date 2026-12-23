@@ -342,3 +342,53 @@ test('the QA inventory is in the QA build only', () => {
   expect(scripts('dist-qa')).toContain('qa-inventory');
   expect(scripts('dist')).not.toContain('qa-inventory');
 });
+
+/**
+ * Separate spots in a tray picture: of the dots on a wheel's light hub (dark, near the
+ * middle), or of the white dots on a bumper.
+ */
+const trayDots = (page: Page, id: string) =>
+  page.locator(`[data-tray="${id}"] canvas`).evaluate((el, wheel) => {
+    const canvas = el as HTMLCanvasElement;
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, width, height);
+    // The hub of a wheel is 11 of the picture's 40 px in radius.
+    const hub = (height * 10.5) / 40;
+    const open = new Set<number>();
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const rgb = [data[4 * i]!, data[4 * i + 1]!, data[4 * i + 2]!];
+        if (data[4 * i + 3]! < 200) continue;
+        const near = Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2) < hub;
+        if (wheel ? near && rgb.every((c) => c < 60) : rgb.every((c) => c > 230)) open.add(i);
+      }
+    }
+    let spots = 0;
+    for (const first of open) {
+      spots++;
+      const spot = [first];
+      open.delete(first);
+      // The list grows while it is walked.
+      for (const i of spot) {
+        for (const next of [i - 1, i + 1, i - width, i + width]) {
+          if (open.delete(next)) spot.push(next);
+        }
+      }
+    }
+    return spots;
+  }, id.startsWith('wheel'));
+
+for (const [kind, ids] of [
+  ['wheel', ['wheel-small', 'wheel-t1', 'wheel-t2', 'wheel-t3']],
+  ['bumper', ['bumper-t1', 'bumper-t2', 'bumper-t3']],
+] as const) {
+  test(`tier dots can be counted on every ${kind} in the tray`, async ({ page }, info) => {
+    await page.goto(`${QA_URL}?own=${ids.map((id) => `${id}:2`).join(',')}`);
+    const tiers = kind === 'wheel' ? [0, 1, 2, 3] : [1, 2, 3];
+    const seen: number[] = [];
+    for (const id of ids) seen.push(await trayDots(page, id));
+    await page.locator('#tray').screenshot({ path: info.outputPath('tray.png') });
+    expect(seen).toEqual(tiers);
+  });
+}

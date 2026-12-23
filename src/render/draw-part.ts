@@ -95,8 +95,12 @@ export function drawPart(
     disc(ctx, cx, cy, r, colour);
     disc(ctx, cx, cy, r * 0.55, '#c9ced8');
     disc(ctx, cx, cy, r * 0.18, '#555b66');
-    // Sized by the wheel: a tray picture shrinks the cell for a big one.
-    pips(ctx, part.tier, cx, cy, r);
+    // One dot per tier, spread around the light hub; sized by the wheel, as a tray
+    // picture shrinks the cell for a big one.
+    for (let i = 0; i < part.tier; i++) {
+      const at = (i / part.tier - 0.25) * Math.PI * 2;
+      disc(ctx, cx + Math.cos(at) * r * 0.375, cy + Math.sin(at) * r * 0.375, r * 0.13, colour);
+    }
     return;
   }
 
@@ -126,12 +130,15 @@ export function drawPart(
   }
 
   if (part.kind === 'bumper') {
-    // Rubber with warning stripes; taller with every tier.
+    // Rubber, a cell taller with every tier: warning stripes at the ends of each cell and
+    // one big dot in its middle, so the dots stay countable in a small tray picture.
     box(ctx, left + 1, top + 1, width - 2, height - 2, colour);
-    for (let y = 0.15; y < part.h; y += 0.4) {
-      box(ctx, left + 1, top + y * cell, width - 2, cell * 0.18, '#ffd23f');
+    for (let i = 0; i <= part.h; i++) {
+      const from = Math.max(0, i - 0.09);
+      const to = Math.min(part.h, i + 0.09);
+      box(ctx, left + 1, top + from * cell, width - 2, (to - from) * cell, '#ffd23f');
     }
-    pips(ctx, part.tier, cx, top + height - cell * 0.2, cell);
+    for (let i = 0; i < part.tier; i++) disc(ctx, cx, top + (i + 0.5) * cell, cell * 0.24, '#fff');
     return;
   }
 
