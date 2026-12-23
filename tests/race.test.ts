@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import type { Track } from '../src/data/tracks';
+import { botControls, runBot } from '../src/sim/bot';
+import type { Blueprint } from '../src/sim/geometry';
+import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
+import { runEnd } from '../src/sim/run-end';
+import { REF, TALL } from './cars';
+
+/** A test track without bumps, with a wall 3 m behind the spawn point. */
+function track(points: [number, number][], length_m = 250): Track {
+  const bumps = { seed: 1, height_m: 0, spacing_m: 5, from_m: 0, to_m: 0 };
+  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps };
+}
+
+const flat = track([[300, 0]]);
+const step03 = track([[10, 0], [10.02, 0.3], [100, 0.3]], 20);
+const ditch = track([[10, 0], [11, -0.7], [14, -0.7], [16, 0], [100, 0]], 30);
+const hill = track([[8, 0], [30, 8], [31, 8]]);
+
+const GAS: Controls = { gas: true, brake: false, tilt: 0 };
+const IDLE: Controls = { gas: false, brake: false, tilt: 0 };
+
+function drive(race: Race, controls: Controls, seconds: number): RaceView {
+  for (let i = 0; i < Math.round(seconds * 60); i++) race.step(controls);
+  return race.view();
+}
+
+/** Holds the controls to the end of the run. */
+function finish(race: Race, controls: Controls): RaceView {
+  while (!race.result) race.step(controls);
+  return race.view();
+}
+
+const race = (blueprint: Blueprint = REF, on: Track = flat) =>
+  createRace({ blueprint, track: on });
+
+const swap = (from: string, to: 'motor-t1' | 'wheel-t1'): Blueprint => ({
+  parts: REF.parts.map((p) => (p.id === from ? { ...p, id: to } : p)),
+});
+const ballast: Blueprint = {
+  parts: [
+    ...REF.parts,
+    ...[2, 6].flatMap((x) => [3, 4, 5, 6].map((y) => ({ id: 'brick-2x1' as const, x, y }))),
+  ],
+};
+const strong = swap('motor-small', 'motor-t1');
+
+describe('parts matter', () => {
+  it('parts matter: a heavier car is slower', () => {
+    const light = drive(race(), GAS, 5).distance_m;
+    expect(drive(race(ballast), GAS, 5).distance_m).toBeLessThan(light - 1);
+  });
+
+  it('parts matter: a stronger motor is faster', () => {
+    const weak = drive(race(), GAS, 5).distance_m;
+    expect(drive(race(strong), GAS, 5).distance_m).toBeGreaterThan(weak + 1);
+  });
+
+  it('parts matter: a stronger motor empties the battery sooner', () => {
+    const weak = race();
+    const hungry = race(strong);
+    expect(drive(hungry, GAS, 10).battery).toBeLessThan(drive(weak, GAS, 10).battery);
+  });
+
+  it('parts matter: a bigger wheel climbs a step the small one cannot', () => {
+    expect(runBot(REF, step03)).toMatchObject({ finished: false, end: 'battery' });
+    expect(runBot(swap('wheel-small', 'wheel-t1'), step03)).toMatchObject({ finished: true });
+  });
+});
+
+describe('run end', () => {
+  it('run end: finish, with a time', () => {
+    const result = runBot(REF, track([[100, 0]], 20));
+    expect(result).toMatchObject({ end: 'finish', finished: true, distance_m: 20 });
+    expect(result.time_s).toBeGreaterThan(1);
+    expect(result.time_s).toBeLessThan(15);
+  });
+
+  it('run end: drives through a ditch with a floor', () => {
+    expect(runBot(REF, ditch)).toMatchObject({ end: 'finish' });
+  });
+
+  it('run end: head on the ground', () => {
+    const bumpy = track([[14, 0], [16, 0.86], [18, 0], [100, 0]]);
+    expect(runBot(TALL, bumpy)).toMatchObject({ end: 'head', finished: false, time_s: null });
+  });
+
+  it('run end: battery, once empty and at rest', () => {
+    const run = race();
+    const view = finish(run, GAS);
+    expect(run.result).toMatchObject({ end: 'battery', finished: false, time_s: null });
+    expect(view.battery).toBe(0);
+    expect(view.speed_m_s).toBeLessThan(0.2);
+  });
+
+  it('run end: with no input at all, through the idle drain', () => {
+    const run = race();
+    finish(run, IDLE);
+    // 2600 J at 10 W, plus the second at rest.
+    expect(run.result).toMatchObject({ end: 'battery', distance_m: expect.closeTo(0, 1) });
+    expect(run.view().time_s).toBeGreaterThan(260);
+    expect(run.view().time_s).toBeLessThan(263);
+  });
+
+  it('run end: timeout guards a run that would outlast the cap', () => {
+    // Two batteries idle for 520 s.
+    const run = race({ parts: [...REF.parts, { id: 'battery-small', x: 8, y: 1 }] });
+    finish(run, IDLE);
+    expect(run.result).toMatchObject({ end: 'timeout' });
+    expect(run.view().time_s).toBeCloseTo(400, 1);
+  });
+
+  it('run end: tie rules', () => {
+    const all = { headOnGround: true, atFinish: true, stopped: true, atRunCap: true };
+    expect(runEnd(all)).toBe('head');
+    expect(runEnd({ ...all, headOnGround: false })).toBe('finish');
+    expect(runEnd({ ...all, headOnGround: false, atFinish: false })).toBe('battery');
+    const capped = { headOnGround: false, atFinish: false, stopped: false, atRunCap: true };
+    expect(runEnd(capped)).toBe('timeout');
+    expect(runEnd({ ...capped, atRunCap: false })).toBeNull();
+  });
+
+  it('run end: a step after the end changes nothing', () => {
+    const run = race(REF, track([[100, 0]], 10));
+    const view = finish(run, GAS);
+    const result = run.result;
+    expect(drive(run, { gas: true, brake: false, tilt: 1 }, 2)).toEqual(view);
+    expect(run.result).toEqual(result);
+  });
+});
+
+describe('controls', () => {
+  it('has no result while running', () => {
+    const run = race();
+    drive(run, GAS, 1);
+    expect(run.result).toBeNull();
+  });
+
+  it('lets brake win over gas, without reversing', () => {
+    const view = drive(race(), { gas: true, brake: true, tilt: 0 }, 3);
+    expect(Math.abs(view.distance_m)).toBeLessThan(0.1);
+    expect(view.speed_m_s).toBeLessThan(0.1);
+    // Only the idle drain.
+    expect(view.battery).toBeCloseTo(1 - 30 / 2600, 3);
+  });
+
+  it('stops a moving car with the brake', () => {
+    const run = race();
+    drive(run, GAS, 4);
+    expect(drive(run, { gas: false, brake: true, tilt: 0 }, 4).speed_m_s).toBeLessThan(0.1);
+  });
+
+  // The ground is 5 m below the spawn point, so the car is in the air for a second.
+  const drop = { ...flat, points: [[-3, -5], [300, -5]] as const };
+
+  it('tilts the nose up with 1 and down with -1', () => {
+    const lean = (tilt: -1 | 0 | 1) => drive(race(REF, drop), { ...IDLE, tilt }, 0.8).angle_rad;
+    expect(lean(0)).toBeCloseTo(0, 3);
+    expect(lean(1)).toBeGreaterThan(0.05);
+    expect(lean(-1)).toBeLessThan(-0.05);
+  });
+
+  it('gives no drive on an empty battery', () => {
+    const run = race();
+    while (run.view().battery > 0) run.step(GAS);
+    const speed = run.view().speed_m_s;
+    expect(speed).toBeGreaterThan(3);
+    expect(drive(run, GAS, 2).speed_m_s).toBeLessThan(speed - 1);
+  });
+
+  it('still tilts on an empty battery', () => {
+    // A long runway, then a 5 m drop that the empty car rolls over.
+    const emptyAt = (() => {
+      const run = race();
+      while (run.view().battery > 0) run.step(GAS);
+      return Math.max(...run.view().parts.map((p) => p.x_m));
+    })();
+    const edge = emptyAt + 3;
+    const cliff = track([[edge, 0], [edge + 0.02, -5], [300, -5]]);
+    const lean = (tilt: 0 | 1) => {
+      const run = race(REF, cliff);
+      while (run.view().battery > 0) run.step(GAS);
+      return drive(run, { ...GAS, tilt }, 1.5).angle_rad;
+    };
+    expect(lean(1)).toBeGreaterThan(lean(0) + 0.05);
+  });
+
+  it('keeps the distance when the car rolls back, and the wall stops it', () => {
+    const run = race(REF, hill);
+    let best = 0;
+    let leftmost = Infinity;
+    for (let i = 0; i < 1500; i++) {
+      run.step(i < 180 ? GAS : IDLE);
+      const view = run.view();
+      expect(view.distance_m).toBeGreaterThanOrEqual(best);
+      best = view.distance_m;
+      leftmost = Math.min(leftmost, ...view.parts.map((p) => p.x_m));
+    }
+    expect(best).toBeGreaterThan(5);
+    // It rolled back past the spawn point, and no further than the wall.
+    expect(leftmost).toBeLessThan(0);
+    expect(leftmost).toBeGreaterThan(-3);
+  });
+
+  it('shows every part with its place in the blueprint', () => {
+    const view = race().view();
+    expect(view.parts.map((p) => p.index).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    for (const part of view.parts) expect(part.id).toBe(REF.parts[part.index]!.id);
+    expect(view).toMatchObject({ distance_m: 0, speed_m_s: 0, battery: 1, time_s: 0 });
+  });
+
+  it('refuses an invalid car', () => {
+    expect(() => race({ parts: [] })).toThrow('missing seat, wheel, motor, battery');
+  });
+
+  it('has a bot that gives full gas and tilts towards level', () => {
+    const view = race().view();
+    const at = (angle_rad: number) => botControls({ ...view, angle_rad });
+    expect(at(0.05)).toEqual({ gas: true, brake: false, tilt: 0 });
+    expect(at(0.5).tilt).toBe(-1);
+    expect(at(-0.5).tilt).toBe(1);
+    // A full turn on, the car is level again.
+    expect(at(2 * Math.PI).tilt).toBe(0);
+  });
+});
