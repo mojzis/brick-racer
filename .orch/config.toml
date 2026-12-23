@@ -1,0 +1,28 @@
+# orch repo config. Layers and roles: `orch guide tune`.
+
+# The gate: one command that must pass after every code change (tests + typecheck).
+gate_cmd = "npm run check"
+# Run once in each fresh review/QA worktree, e.g. "uv sync".
+setup_cmd = "npm ci"
+max_fix_rounds = 2
+remote = "origin"
+push = true
+# Open a PR for the run branch when the run is done (needs gh); orch never merges.
+open_pr = true
+
+# Per-role overrides, e.g.:
+# [role.dev]
+# model = "sonnet"
+# effort = "high"
+
+[role.brief]
+extra = "QA.md is protected: orch's gate rejects any session edit to it, despite AGENTS.md. Never ask dev to edit it; have dev put new collected_min values in its report for the user."
+
+[role.plan_review]
+extra = "QA.md is protected: orch's gate rejects any session edit to it, despite AGENTS.md. A brief that asks for a QA.md edit is a blocking finding."
+
+[role.dev]
+extra = "QA.md is protected: orch's gate rejects any session edit to it, despite AGENTS.md. Put new collected_min values in your report instead."
+
+[role.fix]
+extra = "QA.md is protected: orch's gate rejects any session edit to it, despite AGENTS.md. Put new collected_min values in your report instead."
