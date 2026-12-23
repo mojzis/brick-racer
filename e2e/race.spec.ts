@@ -24,6 +24,7 @@ import {
   startRace,
   trackCard,
   waitForCards,
+  resizeFrozen,
 } from './helpers';
 
 /** Top-heavy: with the gas held it hits its head after about 4.4 s, at 16.7 m. */
@@ -365,8 +366,7 @@ test('results ignore an early press on the garage button', async ({ page, isMobi
 test('race controls fit and are big enough', async ({ page, isMobile }) => {
   const problems = await race(page, dragFor(isMobile));
   for (const { width, height, min } of RACE_SIZES) {
-    await page.setViewportSize({ width, height });
-    await run(page, 100);
+    await resizeFrozen(page, width, height);
     const all = await boxes(page, [
       ...CONTROLS.map(control),
       '#back',
@@ -382,8 +382,7 @@ test('race controls fit and are big enough', async ({ page, isMobile }) => {
   // The results fit at the same sizes.
   await page.locator('#back').click();
   for (const { width, height } of RACE_SIZES) {
-    await page.setViewportSize({ width, height });
-    await run(page, 100);
+    await resizeFrozen(page, width, height);
     expectApart(await boxes(page, ['#card']), width, height);
   }
   expect(problems).toEqual([]);

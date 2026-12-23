@@ -24,6 +24,7 @@ import {
   type Drag,
   type Point,
   startRace,
+  resizeFrozen,
 } from './helpers';
 
 /** Sheds its front brick after about 4 s. */
@@ -308,8 +309,7 @@ test('rocket button fits, is big enough and keeps the gesture', async ({ page, i
   const problems = await rocketRace(page, dragFor(isMobile));
   await expect(rocket(page)).toHaveCSS('touch-action', 'none');
   for (const { width, height, min } of RACE_SIZES) {
-    await page.setViewportSize({ width, height });
-    await run(page, 100);
+    await resizeFrozen(page, width, height);
     const all = await boxes(page, [
       control('rocket'),
       ...['tilt-up', 'tilt-down', 'brake', 'gas'].map(control),

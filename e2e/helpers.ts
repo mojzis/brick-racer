@@ -144,6 +144,27 @@ export async function resize(page: Page, width: number, height: number): Promise
   );
 }
 
+/**
+ * `resize` for a stopped clock, which gives no frames by itself. The page hears of a new size on a
+ * real frame, so wait until its own `resize` listeners, added before this one, have run.
+ */
+export async function resizeFrozen(page: Page, width: number, height: number): Promise<void> {
+  const now = page.viewportSize();
+  if (now?.width !== width || now.height !== height) {
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.resized;
+      window.addEventListener(
+        'resize',
+        () => (document.documentElement.dataset.resized = `${window.innerWidth}`),
+        { once: true },
+      );
+    });
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('html')).toHaveAttribute('data-resized', `${width}`);
+  }
+  await run(page, 100);
+}
+
 export const control = (name: string) => `[data-control="${name}"]`;
 export const gas = (page: Page) => page.locator(control('gas'));
 export const results = (page: Page) => page.locator('[data-screen="results"]');

@@ -16,6 +16,7 @@ import {
   open,
   openSaved,
   resize,
+  resizeFrozen,
   run,
   saveText,
   slot,
@@ -221,17 +222,11 @@ for (const [pages, kinds] of [
     const owned = Object.fromEntries(IDS.slice(0, kinds).map((id) => [id, 99]));
     const problems = await openSaved(page, saveText(99999, owned, [['brick-2x1', 0, 0]]));
     for (const size of SIZES) {
-      await resize_(page, size.width, size.height);
+      await resizeFrozen(page, size.width, size.height);
       await expectGarage(page, size.width, size.height, size.cell);
     }
     expect(problems).toEqual([]);
   });
-}
-
-/** `resize` waits for frames, which a stopped clock does not give by itself. */
-async function resize_(page: Page, width: number, height: number): Promise<void> {
-  await page.setViewportSize({ width, height });
-  await run(page, 100);
 }
 
 async function expectShop(page: Page, width: number, height: number): Promise<void> {
@@ -257,7 +252,7 @@ test('new screens layout: the shop with a card selected', async ({ page }) => {
   await page.locator('#to-shop').click();
   await page.locator(`${card('motor-t3')} .pick`).click();
   for (const size of SIZES) {
-    await resize_(page, size.width, size.height);
+    await resizeFrozen(page, size.width, size.height);
     await expectShop(page, size.width, size.height);
   }
   expect(problems).toEqual([]);
