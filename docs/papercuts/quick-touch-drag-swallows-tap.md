@@ -1,7 +1,7 @@
 ---
 title: Chrome swallows the tap after a quick touch drag
 tags: [ui, qa]
-code: [src/ui/garage-screen.ts, src/ui/race-controls.ts, src/ui/press.ts, e2e/garage.spec.ts, e2e/helpers.ts]
+code: [src/ui/garage-screen.ts, src/ui/tray.ts, src/ui/race-controls.ts, src/ui/press.ts, e2e/garage.spec.ts, e2e/helpers.ts]
 status: fixed
 ---
 

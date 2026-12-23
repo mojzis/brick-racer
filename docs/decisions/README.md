@@ -18,3 +18,4 @@ one: supersede it and link both ways.
 - [0007](0007-garage-rules.md) garage placement, loose parts, commit on drop
 - [0008](0008-race-and-coins.md) race loop, quit counts, coin rates and prices, air tilt
 - [0009](0009-breaking-and-special-parts.md) what breaks, shop parts in the sim, rocket, QA build
+- [0010](0010-shop-save-and-flip-cap.md) shop, saved game, start over, tray pages, at most 3 flips paid

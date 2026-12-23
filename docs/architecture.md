@@ -8,13 +8,14 @@ code: [src/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** garage, race on track 1 with breaking parts, results and coins. All 26 parts work in
-the sim. Coins and records are in memory only. Shop and saving don't exist, so only the starter
-parts are reachable in the real build; the diagram shows the target from the [decisions](decisions/).
+**State:** garage, shop, race on track 1 with breaking parts, results and coins, settings. The
+game is saved in the browser. One track, no computer cars yet; the diagram shows the target from
+the [decisions](decisions/).
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
 publishes `dist/` to GitHub Pages from `main`. A QA build (`--mode qa`, `dist-qa/`, never
-deployed) takes owned parts from `?own=` for e2e ([0009](decisions/0009-breaking-and-special-parts.md)).
+deployed) takes owned parts from `?own=` for e2e ([0009](decisions/0009-breaking-and-special-parts.md))
+and then leaves storage alone.
 
 ```mermaid
 flowchart LR
@@ -33,8 +34,8 @@ flowchart LR
 | data | `src/data/` | part stats, build grid, tracks, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid, race scene | reads blueprint and view; no state |
-| ui | `src/ui/` | screens: garage (tray, dragging, Race button), race (loop, HUD, keys and touch buttons, rocket fuel), results, `onPress` for the screen-changing buttons; later shop, settings | game, render, sim |
-| game | `src/game/` | garage state and placement rules, QA `own` parsing, coins of a run, progress, fixed-step accumulator (all in memory); later save/load | sim types and geometry; no DOM |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, race (loop, HUD, keys and touch buttons, rocket fuel), results, shop, settings; `onPress` for tap buttons | game, render, sim |
+| game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, progress, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up.
 
@@ -47,11 +48,23 @@ stateDiagram-v2
   paused --> race: back again (controls released)
   race --> results: 1 s after the run ends, or #back (quit, or skip the second)
   results --> garage: #to-garage (ignores the first 500 ms)
+  garage --> shop: #to-shop
+  shop --> garage: #shop-back
+  garage --> settings: #to-settings
+  settings --> garage: #settings-back, or #start-over-hold held 2 s
 ```
 
 The race loop (`requestAnimationFrame`) runs only in `race`, one at a time. It steps the sim at
 `PHYSICS.step_s` and draws between the last two views. When the run ends the controls drop; after a `head` end
 the loop keeps calling `coast()` for that second, else the picture stands still.
+
+**Saving** ([0010](decisions/0010-shop-save-and-flip-cap.md))
+
+```mermaid
+flowchart LR
+  L[(localStorage)] -- "readSave, once at start" --> A[app state]
+  A -- "storeSave after a drop that changed the build, a run, a purchase, a start over" --> L
+```
 
 **Garage drag** ([0007](decisions/0007-garage-rules.md))
 
@@ -94,6 +107,9 @@ type SimResult = { distance_m: number; time_s: number | null /* null unless fini
                    end: 'head' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit' }
 type RunResult = SimResult & { place: number | null /* null: no computer cars yet */; coins: number }
 type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>> }
+type Wallet    = { coins: number; owned: GarageState['owned'] }
+type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['best_m'] }
+                 // localStorage key 'brick-racer:save'
 ```
 
 **Invariants**
@@ -117,7 +133,13 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
   shrink, and only they ground, drive, tilt, damp, burn or store charge.
 - The seat is never lost: camera, distance, speed and stall follow it.
 - The production bundle has no QA inventory code.
-- `#race`, `#back` and `#to-garage` work while other fingers are down (`src/ui/press.ts`).
+- Every tap button works while other fingers are down (`src/ui/press.ts`).
+- Stored text is data: whatever it holds, the game opens with whole coins ≥ 0, at least the
+  starter parts, no overlap and no more of a part on the grid than owned.
+- Only the game's own key is read or written; storage that throws never stops the game.
+- Coins come only from runs; a purchase never takes them below 0. At most 99 of a part.
+- A run pays at most 3 flips.
+- A tray slot of another page stays in the DOM, hidden.
 - A run is credited exactly once, and the race never writes the garage's blueprint.
 - Tilt torque is `airTiltTorque_nm` while no part is on the ground, else `tiltTorque_nm`.
   A car without motor, battery or wheel ignores tilt; an empty battery alone keeps it.
