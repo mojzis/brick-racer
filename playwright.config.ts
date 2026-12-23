@@ -1,0 +1,23 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Tests run against the production build, so the /brick-racer/ base path is covered.
+const URL = 'http://127.0.0.1:4179/brick-racer/';
+
+export default defineConfig({
+  testDir: 'e2e',
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  use: { baseURL: URL, trace: 'retain-on-failure' },
+  projects: [
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } },
+    },
+    { name: 'phone', use: { ...devices['Pixel 7 landscape'] } },
+  ],
+  webServer: {
+    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4179 --strictPort',
+    url: URL,
+    reuseExistingServer: false,
+  },
+});
