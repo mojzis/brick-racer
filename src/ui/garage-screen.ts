@@ -3,7 +3,15 @@ import { PARTS, type PartId } from '../data/parts';
 import { canPlace, movePart, newGarage, placePart, remaining, removePart } from '../game/garage';
 import { drawGarage, type GarageView } from '../render/draw-garage';
 import { drawPart, overhang } from '../render/draw-part';
-import { fitGrid, inGrid, partAt, snapCell, toCells, type GridLayout } from '../render/grid-geometry';
+import {
+  fitGrid,
+  inGrid,
+  partAt,
+  placedSlack,
+  snapCell,
+  toCells,
+  type GridLayout,
+} from '../render/grid-geometry';
 import { checkCar, type MissingKind } from '../sim/check-car';
 import type { Blueprint } from '../sim/geometry';
 import { looseParts } from '../sim/loose-parts';
@@ -62,7 +70,9 @@ export function createGarageScreen(
 
   /** The cell under the dragged part, if the pointer is over the grid. */
   function cellAt(part: Held, px: number, py: number) {
-    return inGrid(layout, px, py) ? snapCell(layout, px, py, part.grab, PARTS[part.id]) : null;
+    const slack = part.index === null ? 0 : placedSlack(layout.cell);
+    if (!inGrid(layout, px, py, slack)) return null;
+    return snapCell(layout, px, py, part.grab, PARTS[part.id]);
   }
 
   function showGhost(part: Held, px: number, py: number): void {

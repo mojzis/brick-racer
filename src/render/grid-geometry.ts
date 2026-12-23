@@ -33,6 +33,9 @@ export interface Rect {
 /** Smallest side of the area that grabs a part, CSS px. */
 export const MIN_TARGET = 48;
 
+/** How far a finger may wobble between pressing a placed part and letting go, CSS px. */
+const WOBBLE = 4;
+
 /** Room in cells around the grid, for studs on top and big wheels below. */
 const MARGIN = 0.25;
 
@@ -65,9 +68,19 @@ export function toCells(layout: GridLayout, px: number, py: number): { x: number
   return { x: (px - layout.left) / layout.cell, y: GRID.height - (py - layout.top) / layout.cell };
 }
 
-export function inGrid(layout: GridLayout, px: number, py: number): boolean {
+/** `slack` widens the grid on all four sides, CSS px. */
+export function inGrid(layout: GridLayout, px: number, py: number, slack = 0): boolean {
   const { x, y } = toCells(layout, px, py);
-  return x >= 0 && x <= GRID.width && y >= 0 && y <= GRID.height;
+  const s = slack / layout.cell;
+  return x >= -s && x <= GRID.width + s && y >= -s && y <= GRID.height + s;
+}
+
+/**
+ * The slack for dropping a placed part. It has to cover how far `partAt` reaches past the
+ * grid, or a press that doesn't move would take the part off.
+ */
+export function placedSlack(cell: number): number {
+  return Math.max(0, (MIN_TARGET - cell) / 2) + WOBBLE;
 }
 
 /**

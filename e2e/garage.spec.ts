@@ -303,6 +303,59 @@ test('Race shows the built car and back returns to the same garage', async ({ pa
   expect(problems).toEqual([]);
 });
 
+test('a tap just outside the grid keeps the part it grabs', async ({ page, isMobile }) => {
+  const problems = await open(page);
+  const drag = dragFor(isMobile);
+  await add(page, drag, 'wheel-small', 0, 0);
+  const before = await state(page);
+  const grid = () =>
+    page.locator('#stage').evaluate((el) => {
+      const d = (el as HTMLElement).dataset;
+      return { left: Number(d.gridLeft), top: Number(d.gridTop), side: Number(d.gridCell) };
+    });
+  /** Press and release without moving. */
+  const tap = async (at: Point) => {
+    if (isMobile) {
+      await touch(page, 'Start', at);
+      await touch(page, 'End');
+    } else {
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+  };
+
+  for (const [width, height, below] of [
+    [568, 320, [2, 4, 7]],
+    [863, 360, [2]],
+  ] as const) {
+    await resize(page, width, height);
+    const g = await grid();
+    const at = await cell(page, 0, 0, 'wheel-small');
+    for (const dy of below) {
+      await tap({ x: at.x, y: g.top + GRID_HEIGHT * g.side + dy });
+      expect(await state(page), `${width}: ${dy} px below`).toEqual(before);
+    }
+    await tap({ x: g.left - 2, y: at.y });
+    expect(await state(page), `${width}: 2 px left`).toEqual(before);
+  }
+
+  // A short drag along the strip below the grid moves the part.
+  await resize(page, 568, 320);
+  const g = await grid();
+  const from = { x: g.left + g.side / 2, y: g.top + GRID_HEIGHT * g.side + 4 };
+  await drag(page, from, { x: from.x + g.side, y: from.y });
+  expect(await blueprint(page)).toEqual([{ id: 'wheel-small', x: 1, y: 0 }]);
+
+  // Well outside the grid is still the way back to the tray.
+  for (const to of [await slot(page, 'seat'), { x: -40, y: -40 }]) {
+    await drag(page, await cell(page, 1, 0, 'wheel-small'), to);
+    expect(await state(page)).toEqual({ parts: [], counts: STARTER });
+    await add(page, drag, 'wheel-small', 1, 0);
+  }
+  expect(problems).toEqual([]);
+});
+
 test.describe('interrupted drags', () => {
   /** A brick on the grid; the state every interruption must leave alone. */
   async function start(page: Page) {

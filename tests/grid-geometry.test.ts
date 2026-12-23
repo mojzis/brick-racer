@@ -4,6 +4,7 @@ import {
   footprintRect,
   inGrid,
   partAt,
+  placedSlack,
   snapCell,
   toCells,
 } from '../src/render/grid-geometry';
@@ -43,6 +44,42 @@ describe('grid geometry', () => {
     expect(inGrid(L, 101, 21)).toBe(true);
     expect(inGrid(L, 99, 100)).toBe(false);
     expect(inGrid(L, 300, 341)).toBe(false);
+  });
+
+  it('widens the grid by the slack on all four sides', () => {
+    for (const [px, py] of [
+      [94, 100],
+      [586, 100],
+      [300, 14],
+      [300, 346],
+    ] as const) {
+      expect(inGrid(L, px, py)).toBe(false);
+      expect(inGrid(L, px, py, 6.5)).toBe(true);
+      expect(inGrid(L, px, py, 5.5)).toBe(false);
+    }
+  });
+
+  it.each([32, 41, 80])('covers every grab of an edge part at %i px cells', (cell) => {
+    const layout = { left: 100, top: 100, cell };
+    const slack = placedSlack(cell);
+    const right = 100 + 12 * cell;
+    const bottom = 100 + 8 * cell;
+    const parts = [
+      { x: 0, y: 0, w: 1, h: 1 },
+      { x: 11, y: 7, w: 1, h: 1 },
+    ];
+    for (let px = 50; px <= right + 50; px++) {
+      for (let py = 50; py <= bottom + 50; py++) {
+        if (partAt(layout, parts, px, py) !== null && !inGrid(layout, px, py, slack)) {
+          expect.fail(`${px},${py} grabs a part but drops outside`);
+        }
+      }
+    }
+    const mid = 100 + 4 * cell;
+    expect(inGrid(layout, 100 - slack - 0.5, mid, slack)).toBe(false);
+    expect(inGrid(layout, right + slack + 0.5, mid, slack)).toBe(false);
+    expect(inGrid(layout, mid, 100 - slack - 0.5, slack)).toBe(false);
+    expect(inGrid(layout, mid, bottom + slack + 0.5, slack)).toBe(false);
   });
 
   it('snaps a part held at its centre to the nearest cell', () => {
