@@ -8,11 +8,10 @@ code: [src/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** scaffold plus part data: `src/main.ts` sizes a full-viewport canvas to device
-pixels (on load and resize), `src/render/` draws a placeholder picture and `src/data/` holds
-the part table and the build grid; `src/sim/` checks a blueprint (`checkCar`), builds a track's ground, assembles a car in a
-planck world, steps a race and drives it with a bot. The diagram, the other components, data shapes and
-invariants are the target from the [decisions](decisions/).
+**State:** headless sim for track 1 (`src/data/`, `src/sim/`), tested in Vitest, not yet on
+screen: `src/main.ts` sizes a full-viewport canvas to device pixels (on load and resize) and
+`src/render/` draws a placeholder picture. `game/`, `ui/` and saving don't exist; they are
+the target from the [decisions](decisions/).
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
 publishes `dist/` to GitHub Pages from `main`.
@@ -31,21 +30,45 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, prices, tracks | read by all |
-| sim | `src/sim/` | blueprint → bodies/joints, stepping, bots | no DOM, no canvas |
+| data | `src/data/` | part stats, build grid, tracks, sim tunables; later prices | read by all |
+| sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, placeholder picture (now); world and garage grid | reads sim state |
 | ui | `src/ui/` | screens: garage, race HUD, results, shop, settings | game state |
 | game | `src/game/` | coins, inventory, records, save/load | localStorage |
 
+**Sim API** (`createRace`, `runBot`, `checkCar`)
+
+```mermaid
+flowchart LR
+  B[Blueprint] --> C[checkCar] --> A[assembleCar] --> R[Race]
+  T[Track] --> R
+  K[Controls, per step of 1/60 s] --> R
+  R -- "view(): RaceView" --> K
+  R -- "result: SimResult or null" --> O[caller]
+```
+
 **Key data shapes**
 
 ```ts
-type Blueprint = { parts: { id: PartId; x: number; y: number }[] } // grid cells, origin bottom-left
-type RunResult = { distance_m: number; time_s: number | null; finished: boolean;
-                   airtime_s: number; flips: number; place: number | null; coins: number }
+type Blueprint = { parts: { id: PartId; x: number; y: number }[] } // bottom-left cell, y up
+type CarCheck  = { ok: true }
+  | { ok: false; missing: ('seat'|'wheel'|'motor'|'battery')[];
+      problems: ('disconnected'|'overlap'|'out-of-bounds'|'unknown-part')[] }
+type Controls  = { gas: boolean; brake: boolean; tilt: -1 | 0 | 1 }  // 1 = nose up
+type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number; angle_rad: number }[];
+                   angle_rad: number; distance_m: number; speed_m_s: number;
+                   battery: number /* 0..1 */; time_s: number }
+type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
+                   finished: boolean; airtime_s: number; flips: number;
+                   end: 'head' | 'finish' | 'battery' | 'timeout' }
+type RunResult = SimResult & { place: number | null; coins: number } // not built yet
 ```
 
 **Invariants**
-- `src/sim/` imports nothing from `ui/`, `render/` or the DOM; it runs in Vitest.
-- Same blueprint + same track + same input sequence → same `RunResult`.
-- Prices and stats only in `src/data/`.
+- `src/sim/` and `src/data/` import nothing from `ui/`, `render/` or the DOM (lint).
+- `src/sim/` uses no `Math.random`, `Date` or `performance` (lint).
+- Same blueprint + same track + same input sequence → same result, in one JS engine. Part
+  order in the blueprint doesn't matter.
+- Every run ends: finish, head, battery, or the run cap.
+- Races share no state; each has its own planck world. planck's global settings stay as shipped.
+- Tunables, stats and prices only in `src/data/`.
