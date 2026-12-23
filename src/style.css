@@ -248,14 +248,6 @@ button {
   cursor: pointer;
 }
 
-[data-control='gas'] svg {
-  fill: #0b6b2b;
-}
-
-[data-control='brake'] svg {
-  fill: #b3001b;
-}
-
 [data-control][data-on] {
   background: #ffd23f;
   transform: scale(0.94);
@@ -265,6 +257,14 @@ button {
   width: 55%;
   height: 55%;
   fill: currentColor;
+}
+
+[data-control='gas'] svg {
+  fill: #0b6b2b;
+}
+
+[data-control='brake'] svg {
+  fill: #b3001b;
 }
 
 [data-screen='results'] {

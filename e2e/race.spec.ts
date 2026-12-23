@@ -452,6 +452,13 @@ test('race controls keep the gesture', async ({ page, isMobile }) => {
     .locator('[data-control]')
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).touchAction));
   expect(actions).toEqual(Array(4).fill('none'));
+  // Green goes, red stops.
+  for (const [name, colour] of [
+    ['gas', 'rgb(11, 107, 43)'],
+    ['brake', 'rgb(179, 0, 27)'],
+  ] as const) {
+    await expect(page.locator(`${control(name)} svg`)).toHaveCSS('fill', colour);
+  }
   expect(problems).toEqual([]);
 });
 
