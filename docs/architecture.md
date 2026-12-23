@@ -8,9 +8,10 @@ code: [src/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** scaffold only: `src/main.ts` sizes a full-viewport canvas to device pixels
-(on load and resize) and `src/render/` draws a placeholder picture. The diagram, the other
-components, data shapes and invariants are the target from the [decisions](decisions/).
+**State:** scaffold plus part data: `src/main.ts` sizes a full-viewport canvas to device
+pixels (on load and resize), `src/render/` draws a placeholder picture and `src/data/` holds
+the part table and the build grid. The diagram, the other components, data shapes and
+invariants are the target from the [decisions](decisions/).
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
 publishes `dist/` to GitHub Pages from `main`.
