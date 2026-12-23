@@ -32,6 +32,9 @@ export function drawRace(
   rivals: readonly DrawnCar[] = [],
   particles: readonly Particle[] = [],
 ): void {
+  // Everything is painted over anyway, but this lets the browser drop older frames that it has
+  // not painted yet; without it a slow device paints them all.
+  ctx.clearRect(0, 0, width, height);
   const progress = (followed(camera, width) - course.start_x_m) / course.length_m || 0;
   drawBackdrop(ctx, width, height, camera, course.look, progress);
   drawMarks(ctx, width, camera, course);

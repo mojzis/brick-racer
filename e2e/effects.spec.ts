@@ -318,8 +318,10 @@ test('C20 R18: reduced motion has no particles, dip, count or pop through a land
   baseURL,
 }) => {
   test.setTimeout(150_000);
-  const calm = await trip(browser, page, baseURL!, UPGRADED, true);
-  const lively = await trip(browser, page, baseURL!, UPGRADED, false);
+  const [calm, lively] = await Promise.all([
+    trip(browser, page, baseURL!, UPGRADED, true),
+    trip(browser, page, baseURL!, UPGRADED, false),
+  ]);
   for (const { end, problems, coins } of [calm, lively]) {
     expect(end).toBe('finish');
     expect(problems).toEqual([]);
@@ -345,8 +347,10 @@ test('C20 R18: reduced motion has no particles, dip, count or pop through a land
 
 test('C20 R18: reduced motion has no chips when parts break off', async ({ browser, page, baseURL }) => {
   test.setTimeout(150_000);
-  const calm = await trip(browser, page, baseURL!, TUMBLES, true);
-  const lively = await trip(browser, page, baseURL!, TUMBLES, false);
+  const [calm, lively] = await Promise.all([
+    trip(browser, page, baseURL!, TUMBLES, true),
+    trip(browser, page, baseURL!, TUMBLES, false),
+  ]);
   expect(calm.most).toBe(0);
   expect(lively.most).toBeGreaterThanOrEqual(15);
   expect(calm.heights).toEqual(lively.heights);
