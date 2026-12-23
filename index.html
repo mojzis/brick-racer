@@ -8,6 +8,24 @@
   </head>
   <body>
     <canvas id="stage"></canvas>
+    <main class="screen" data-screen="garage">
+      <div id="grid-area"></div>
+      <div class="side">
+        <div id="tray"></div>
+        <button id="race" type="button" aria-label="Race" disabled></button>
+      </div>
+    </main>
+    <main class="screen" data-screen="race" hidden>
+      <button id="back" type="button" aria-label="Back to the garage"></button>
+    </main>
+    <canvas id="ghost" aria-hidden="true" hidden></canvas>
+    <div id="rotate" role="img" aria-label="Turn your phone">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="3" y="7" width="9" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M11 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M17 11h6l-3 4z" fill="currentColor" />
+      </svg>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

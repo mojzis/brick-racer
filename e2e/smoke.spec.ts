@@ -17,7 +17,7 @@ async function open(page: Page): Promise<string[]> {
 
 /** Number of different pixel colours on the canvas, counting up to 2. */
 function colourCount(page: Page): Promise<number> {
-  return page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+  return page.locator('#stage').evaluate((canvas: HTMLCanvasElement) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return 0;
     const pixels = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
@@ -31,7 +31,7 @@ function colourCount(page: Page): Promise<number> {
 }
 
 function measure(page: Page) {
-  return page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+  return page.locator('#stage').evaluate((canvas: HTMLCanvasElement) => {
     const box = canvas.getBoundingClientRect();
     const root = document.documentElement;
     return {
@@ -54,7 +54,7 @@ async function expectSharpFullViewport(page: Page): Promise<void> {
   for (const diff of m.blur) expect(diff).toBeLessThanOrEqual(1);
 }
 
-test('landing canvas loads, is drawn, fills the viewport and is sharp', async ({ page }) => {
+test('canvas loads, is drawn, fills the viewport and is sharp', async ({ page }) => {
   const problems = await open(page);
 
   await expect(page).toHaveTitle('Brick Racer');
