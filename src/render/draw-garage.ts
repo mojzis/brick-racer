@@ -2,9 +2,13 @@
 import { GRID } from '../data/grid';
 import { findPart, type Blueprint } from '../sim/geometry';
 import { drawPart } from './draw-part';
+import { drawFaded } from './faded';
 import { footprintRect, type Footprint, type GridLayout, type Rect } from './grid-geometry';
 import type { Pose } from './motion';
 import { PALETTE } from './palette';
+
+/** How solid a dragged part is at the place it comes from. */
+const ORIGIN_ALPHA = 0.25;
 
 export interface GarageView {
   blueprint: Blueprint;
@@ -34,9 +38,9 @@ export function drawGarage(
     const part = findPart(placed.id);
     if (!part) return;
     const r = footprintRect(layout, { ...placed, w: part.w, h: part.h });
-    ctx.globalAlpha = index === view.dragging ? 0.25 : 1;
-    drawPart(ctx, part, r.left, r.top, layout.cell);
-    ctx.globalAlpha = 1;
+    const paint = (on: CanvasRenderingContext2D) => drawPart(on, part, r.left, r.top, layout.cell);
+    if (index === view.dragging) drawFaded(ctx, ORIGIN_ALPHA, grown(r, layout.cell), paint);
+    else paint(ctx);
     if (view.loose.includes(index)) markLoose(ctx, r, layout.cell);
   };
   const { moving } = view;
@@ -48,6 +52,14 @@ export function drawGarage(
 
   if (view.target) markTarget(ctx, footprintRect(layout, view.target), layout.cell, view.target.allowed);
 }
+
+/** With room for studs and big wheels around the footprint. */
+const grown = ({ left, top, width, height }: Rect, by: number): Rect => ({
+  left: left - by,
+  top: top - by,
+  width: width + 2 * by,
+  height: height + 2 * by,
+});
 
 function drawMoving(
   ctx: CanvasRenderingContext2D,

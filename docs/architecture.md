@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|---|
 | data | `src/data/` | part stats, build grid, tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid and its motion curves, race scene, the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look | reads blueprint and view; no state |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, garage grid and its motion curves, race scene, the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas |
 | ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel), results, shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 

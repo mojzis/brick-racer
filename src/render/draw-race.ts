@@ -5,6 +5,8 @@ import { findPart } from '../sim/geometry';
 import type { PartView, RaceView } from '../sim/race';
 import { toScreen, toWorld, type Camera } from './camera';
 import { drawPart } from './draw-part';
+import { drawFaded } from './faded';
+import type { Rect } from './grid-geometry';
 import { PALETTE } from './palette';
 import type { TrackLook } from './track-look';
 
@@ -19,6 +21,8 @@ export interface Course {
 
 /** How solid a computer car is drawn: the player's own stands out. */
 const RIVAL_ALPHA = 0.4;
+/** No part or flame is drawn farther than this from the part's middle, in cells. */
+const REACH = 2;
 const MARK_EVERY_M = 10;
 /** Hills far away move at this share of the car's pace. */
 const FAR = 0.3;
@@ -38,10 +42,11 @@ export function drawRace(
   drawMarks(ctx, width, camera, course);
   drawGround(ctx, width, height, camera, course);
   drawFinish(ctx, camera, course);
-  ctx.save();
-  ctx.globalAlpha = RIVAL_ALPHA;
-  for (const rival of rivals) drawCar(ctx, camera, rival);
-  ctx.restore();
+  if (rivals.length > 0) {
+    drawFaded(ctx, RIVAL_ALPHA, boundsOf(camera, rivals), (layer) => {
+      for (const rival of rivals) drawCar(layer, camera, rival);
+    });
+  }
   drawCar(ctx, camera, view);
 }
 
@@ -175,6 +180,20 @@ function drawFinish(
       ctx.fillRect(foot.x + x * cell, top + y * cell, cell, cell);
     }
   }
+}
+
+/** An area with every part and flame of these cars in it. */
+function boundsOf(camera: Camera, views: readonly RaceView[]): Rect {
+  const around = REACH * GRID.cell_m * camera.scale;
+  const at = views.flatMap(({ parts }) => parts.map((p) => toScreen(camera, p.x_m, p.y_m)));
+  const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
+  const [left, top] = [Math.min(...xs) - around, Math.min(...ys) - around];
+  return {
+    left,
+    top,
+    width: Math.max(...xs) + around - left,
+    height: Math.max(...ys) + around - top,
+  };
 }
 
 /** Each part rotated about its centre, in blueprint order as in the garage. */
