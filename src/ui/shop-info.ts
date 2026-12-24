@@ -38,9 +38,29 @@ function box(className: string, ...children: (Node | string)[]): HTMLElement {
   return made;
 }
 
-function bar(className: string, share: number): HTMLElement {
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** How a bar gets to its length; one without it is there at once. */
+interface Growth {
+  from: number;
+  duration: number;
+  delay?: number;
+}
+
+function bar(className: string, share: number, growth?: Growth): HTMLElement {
   const fill = box(`fill ${className}`);
-  fill.style.width = `${share * 100}%`;
+  const width = `${share * 100}%`;
+  fill.style.width = width;
+  // The style sheet's rule for reduced motion doesn't reach this animation.
+  if (growth && !calm.matches) {
+    const { from, duration, delay = 0 } = growth;
+    fill.animate([{ width: `${from * 100}%` }, { width }], {
+      duration,
+      delay,
+      easing: 'ease-out',
+      fill: 'backwards',
+    });
+  }
   return box('track', fill);
 }
 
@@ -59,6 +79,7 @@ function fillKey(key: HTMLElement, id: PartId, best: PartId | null): void {
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 
+/** What the panel shows: only a change of it moves the bars. */
 let shown: { id: PartId; best: PartId | null } | null = null;
 
 roomy.addEventListener('change', () => {
@@ -68,6 +89,7 @@ roomy.addEventListener('change', () => {
 /** Fills `#shop-info`, or empties it without a part. */
 export function showPartInfo(id: PartId | null, owned: Wallet['owned']): void {
   const panel = element('#shop-info');
+  const before = shown;
   panel.replaceChildren();
   shown = null;
   delete panel.dataset.for;
@@ -82,9 +104,17 @@ export function showPartInfo(id: PartId | null, owned: Wallet['owned']): void {
   shown = { id, best };
   const key = box('key');
   fillKey(key, id, best);
+  const selected = before?.id !== id;
+  const sharesBefore = before?.best && statsOf(before.best);
+  const bestGrowth = (i: number): Growth | undefined => {
+    if (selected) return { from: 0, duration: 220, delay: 60 };
+    // A purchase: from the old best owned one to the new.
+    if (before.best !== best) return { from: sharesBefore?.[i]?.share ?? 0, duration: 250 };
+    return undefined;
+  };
   const stats = statsOf(id).map(({ stat, share }, i) => {
     const { icon, label, cost } = STATS[stat];
-    const bars = box('bars', bar(cost ? 'cost' : 'good', share));
+    const bars = box('bars', bar(cost ? 'cost' : 'good', share, selected ? { from: 0, duration: 220 } : undefined));
     const shown = box('stat');
     shown.innerHTML = icon;
     shown.append(bars);
@@ -95,7 +125,7 @@ export function showPartInfo(id: PartId | null, owned: Wallet['owned']): void {
     // Parts of one kind have the same stats in the same order.
     const other = bestShares?.[i]?.share;
     if (other !== undefined) {
-      bars.append(bar('best', other));
+      bars.append(bar('best', other, bestGrowth(i)));
       shown.dataset.best = String(other);
       text += `, your best: ${percent(other)}`;
     }

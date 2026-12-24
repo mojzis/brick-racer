@@ -68,7 +68,8 @@ the loop keeps calling `coast()` for that second, else the player's car stands s
 
 **Shop** ([0010](decisions/0010-shop-save-and-flip-cap.md), [0018](decisions/0018-shop-captions.md)): the first tap on any
 card selects it and fills the panel; only a card that can be bought gets a buy button, and only that buys.
-The panel is rebuilt from the wallet on every update, and empty without a selection.
+The panel is rebuilt from the wallet on every update, and empty without a selection. Its bars grow (`element.animate`)
+only when the selected or the best owned part changes; `data-share`, `data-best` and labels are final at once.
 
 **Effects** ([0013](decisions/0013-race-effects.md)): each frame ages the particles and the dip by its
 time, then `effects.step(view, gas)` follows every sim step and finds what starts: dust, chips,

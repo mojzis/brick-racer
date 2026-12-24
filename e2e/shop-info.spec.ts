@@ -247,6 +247,7 @@ test('R16 shop captions: bars are as long as their shares and stand out from the
   const colours: Record<string, string> = {};
   for (const id of ['motor-t1', 'bumper-t3', 'wheel-t1', 'spring-t2']) {
     await pick(page, id);
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
     const bars = await page.locator('#shop-info [data-stat]').evaluateAll((stats) =>
       stats.flatMap((el) => {
         const { share, best } = (el as HTMLElement).dataset;
@@ -279,6 +280,106 @@ test('R16 shop captions: bars are as long as their shares and stand out from the
   expect(new Set(Object.values(colours)).size).toBe(3);
   expect(problems).toEqual([]);
 });
+
+/**
+ * Presses a button and reads each bar's length, as a share of its track, at some times after that, ms.
+ * The page's stopped clock doesn't stop these animations, so they are set to the times.
+ */
+const growth = (page: Page, button: string, times: number[]) =>
+  page.evaluate(
+    ([button, times]) => {
+      document.querySelector<HTMLElement>(button)!.click();
+      const fills = [...document.querySelectorAll('#shop-info .fill')];
+      const animations = fills.flatMap((fill) => fill.getAnimations());
+      for (const animation of animations) animation.pause();
+      const lengths = times.map((time) => {
+        for (const animation of animations) animation.currentTime = time;
+        return fills.map((fill) => {
+          const track = fill.parentElement!;
+          return Number((fill.getBoundingClientRect().width / track.clientWidth).toFixed(2));
+        });
+      });
+      for (const animation of animations) animation.finish();
+      return {
+        moving: fills.map((fill, i) => (animations.some((a) => (a.effect as KeyframeEffect).target === fill) ? i : -1))
+          .filter((i) => i >= 0),
+        lengths,
+      };
+    },
+    [button, times] as const,
+  );
+/** The two bars of each stat, the part's own and the best owned, for a motor of the shop beside another. */
+const MOTORS = { t1: [0.71, 0.49, 0.65], t2: [0.86, 0.71, 0.8] };
+const pairs = (own: number[], best: number[]) => own.flatMap((share, i) => [share, best[i]!]);
+const near = (lengths: number[], wanted: number[]) => {
+  expect(lengths).toHaveLength(wanted.length);
+  lengths.forEach((length, i) => expect(Math.abs(length - wanted[i]!), `bar ${i}`).toBeLessThanOrEqual(0.015));
+};
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`R16 shop captions motion, ${reducedMotion}: bars grow on a selection, and only the best owned after a purchase`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    const problems = await openSaved(page, saveText(1150, { 'motor-t1': 1 }));
+    await page.locator('#to-shop').click();
+    const calm = reducedMotion === 'reduce';
+    const times = [0, 50, 130, 400];
+
+    const first = pairs(MOTORS.t2, MOTORS.t1);
+    const select = await growth(page, `${card('motor-t2')} .pick`, times);
+    expect(select.moving).toEqual(calm ? [] : [0, 1, 2, 3, 4, 5]);
+    near(select.lengths[3]!, first);
+    if (calm) for (const lengths of select.lengths) near(lengths, first);
+    else {
+      near(select.lengths[0]!, [0, 0, 0, 0, 0, 0]);
+      // The best owned ones start later.
+      near(select.lengths[1]!.filter((_, i) => i % 2 === 1), [0, 0, 0]);
+      for (const i of [0, 2, 4]) expect(select.lengths[1]![i]).toBeGreaterThan(0.05);
+      select.lengths[2]!.forEach((length, i) => {
+        expect(length).toBeGreaterThan(0.05);
+        expect(length).toBeLessThan(first[i]! - 0.02);
+      });
+    }
+
+    await run(page, 450);
+    const bought = pairs(MOTORS.t2, MOTORS.t2);
+    const purchase = await growth(page, buy('motor-t2'), times);
+    await expect(page.locator(card('motor-t2'))).toHaveAttribute('data-owned', '1');
+    expect(purchase.moving).toEqual(calm ? [] : [1, 3, 5]);
+    near(purchase.lengths[0]!, calm ? bought : first);
+    near(purchase.lengths[3]!, bought);
+
+    // A second one doesn't change the best, and neither does a new size of the window.
+    await run(page, 450);
+    const again = await growth(page, buy('motor-t2'), times);
+    await expect(page.locator(card('motor-t2'))).toHaveAttribute('data-owned', '2');
+    expect(again.moving).toEqual([]);
+    await resizeFrozen(page, 863, 360);
+    await expect(page.locator('.key canvas').first()).toHaveCSS('height', '16px');
+    const running = () =>
+      page.locator('#shop-info').evaluate((el) => el.getAnimations({ subtree: true }).length);
+    expect(await running()).toBe(0);
+
+    // Another card in the middle of a growth: only that card's own bars, from the start.
+    const other = await page.evaluate(
+      ([one, two]) => {
+        for (const id of [one, two]) document.querySelector<HTMLElement>(`${id} .pick`)!.click();
+        const animations = document.getAnimations().filter((a) => {
+          const target = (a.effect as KeyframeEffect).target;
+          return target instanceof Element && target.matches('.fill');
+        });
+        return {
+          bars: document.querySelectorAll('#shop-info .fill').length,
+          from: animations.map((a) => (a.effect as KeyframeEffect).getKeyframes()[0]!.width),
+        };
+      },
+      [card('motor-t1'), card('spring-t1')] as const,
+    );
+    expect(other).toEqual({ bars: 1, from: calm ? [] : ['0%'] });
+    expect(problems).toEqual([]);
+  });
+}
 
 /** WCAG contrast of two `rgb()` colours. */
 function contrast(a: string, b: string): number {
