@@ -118,7 +118,7 @@ it('special parts sweep: every random car ends normally', { timeout: 120_000 }, 
     expect(coins.flips, note).toBeLessThanOrEqual(75);
     most = Math.max(most, coins.total);
   }
-  // Reported, not asserted: two t3 rockets can pass 500 with the cap.
+  // Reported, not asserted: at the current rates the largest of this sweep is 220.
   console.log(`special parts sweep: largest total of a run ${most} coins`);
   expect(raced).toBeGreaterThanOrEqual(60);
   const reached = `${losing} losing, ${broken} broken, ${burning} burning`;
