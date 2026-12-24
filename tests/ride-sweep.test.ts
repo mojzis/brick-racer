@@ -1,6 +1,5 @@
 /** R13: whoever finishes a track finishes every ride on it, and nobody else (bot driver). */
 import { describe, expect, it } from 'vitest';
-import { COMPUTER_CARS } from '../src/data/computer-cars';
 import { PRICES } from '../src/data/economy';
 import type { PartId } from '../src/data/parts';
 import { MEADOW, TRACKS, type Track } from '../src/data/tracks';
@@ -10,14 +9,10 @@ import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Race, type SimResult } from '../src/sim/race';
 import { rideTrack } from '../src/sim/ride';
 import { REF, UPGRADED } from './cars';
-import { swap } from './drive';
+import { ridesOn, swap } from './drive';
 
 const [, HILLS, JUNKYARD] = TRACKS as [Track, Track, Track];
 const TIMEOUT = { timeout: 60_000 };
-
-/** 20 rides on a track. */
-const ridesOn = (track: Track) =>
-  Array.from({ length: 20 }, (_, i) => rideTrack(track, i + 1));
 
 /** `UPGRADED` with other wheels, motor and battery. */
 function car(wheel: PartId, motor: PartId, battery: PartId): Blueprint {
@@ -100,21 +95,4 @@ describe('C13 R13 determinism on every track', () => {
       expect(new Set(ends).size).toBe(3);
     }
   });
-});
-
-describe('R11 R13 computer cars', () => {
-  it.each(TRACKS)(
-    'R11 R13 slow, middle and fast finish 20 of 20 rides of the $id track, 3 s apart',
-    TIMEOUT,
-    (track) => {
-      for (const ride of ridesOn(track)) {
-        const runs = COMPUTER_CARS[track.id]!.map((blueprint) => runBot(blueprint, ride));
-        const seed = `seed ${ride.bumps.seed}`;
-        expect(runs.map((run) => run.finished), seed).toEqual([true, true, true]);
-        const [slow, middle, fast] = runs.map((run) => run.time_s!);
-        expect(slow! - middle!, seed).toBeGreaterThanOrEqual(3);
-        expect(middle! - fast!, seed).toBeGreaterThanOrEqual(3);
-      }
-    },
-  );
 });

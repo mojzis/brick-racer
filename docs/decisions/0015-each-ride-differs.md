@@ -37,8 +37,8 @@ computer cars on the same ride, and the ladder holds on every ride (C12, C13).
 | hills and rollers: up and down only | 3 m sideways took a tier-2 car from 93 to 82 finishes in 100 |
 
 **Consequences:** reference builds and computer cars finish every ride tested; a faster car driven
-with the gas always held may crash on some. A new track must pass `tests/ride.test.ts` and
-`tests/ride-sweep.test.ts`. → [architecture](../architecture.md).
+with the gas always held may crash on some. A new track must pass `tests/ride.test.ts`
+and the two `tests/ride-*sweep.test.ts`. → [architecture](../architecture.md).
 
 **Alternatives:**
 | option | why not |

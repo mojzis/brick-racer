@@ -4,6 +4,7 @@ import { PARTS, type PartId, type PartKind } from '../src/data/parts';
 import { MEADOW, type Track } from '../src/data/tracks';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
+import { rideTrack } from '../src/sim/ride';
 
 export const GAS: Controls = { gas: true, brake: false, tilt: 0 };
 export const IDLE: Controls = { gas: false, brake: false, tilt: 0 };
@@ -18,6 +19,9 @@ export const seeds = [1, 2, 3, 4, 5, 6].map((seed) => ({
   ...MEADOW,
   bumps: { ...MEADOW.bumps, seed },
 }));
+
+/** 20 rides on a track, seeds 1 to 20. */
+export const ridesOn = (on: Track) => Array.from({ length: 20 }, (_, i) => rideTrack(on, i + 1));
 
 export function drive(race: Race, controls: Controls, seconds: number): RaceView {
   for (let i = 0; i < Math.round(seconds / PHYSICS.step_s); i++) race.step(controls);
