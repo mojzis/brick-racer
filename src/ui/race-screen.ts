@@ -1,9 +1,9 @@
 /** The race: the fixed-step loop, the camera, the HUD and the controls. */
 import { PHYSICS } from '../data/physics';
-import type { Track } from '../data/tracks';
+import { gravityOf, type Track } from '../data/tracks';
 import { frameSteps } from '../game/fixed-step';
 import { placeOf } from '../game/place';
-import { cameraAt, followHeight, metresAcross, toScreen, type Reach } from '../render/camera';
+import { cameraAt, followHeight, metresAcross, stayAtGround, toScreen, type Reach } from '../render/camera';
 import { drawOrder } from '../render/draw-order';
 import { FLAG_M, type Course } from '../render/draw-ground';
 import { drawRace } from '../render/draw-race';
@@ -14,6 +14,7 @@ import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
 import { createRace, type Race, type RaceView, type SimResult } from '../sim/race';
 import { rideTrack } from '../sim/ride';
+import { playsOn } from '../sim/run-end';
 import { buildGround } from '../sim/terrain';
 import { createComputerCars, type ComputerCars } from './computer-cars';
 import { element } from './dom';
@@ -21,7 +22,7 @@ import { createRaceControls } from './race-controls';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** The crash or the finish stays on screen this long. */
+/** The crash, the fall or the finish stays on screen this long. */
 const LINGER_S = 1;
 
 export interface RaceScreen {
@@ -85,7 +86,8 @@ export function createRaceScreen(
     if (!run) return;
     const view = interpolate(run.previous, run.current, run.share);
     const seat = seatOf(view);
-    run.height_m = followHeight(run.height_m, seat.y_m);
+    const under_m = groundAt(run.course.ground, seat.x_m);
+    run.height_m = stayAtGround(followHeight(run.height_m, seat.y_m), under_m);
     // The dip is only added here: `followHeight` must not hold on to it.
     const { particles, dip_m } = run.effects;
     const across_m = metresAcross(run.reach, width, height);
@@ -175,34 +177,34 @@ export function createRaceScreen(
   }
 
   /**
-   * Steps the sim by the time one frame took; after a crash it only plays on. The computer
+   * Steps the sim by the time one frame took; after a crash or a fall it only plays on. The computer
    * cars go on when the player's run is over.
    */
   function advance(current: Run, elapsed_s: number): void {
     const { race, rivals, effects } = current;
-    const crashed = race.result?.end === 'head';
+    const over = playsOn(race.result?.end);
     // After a finish or a stop the player's picture stays still.
-    const still = race.result !== null && !crashed;
+    const still = race.result !== null && !over;
     if (still && !rivals) return;
     const next = frameSteps(current.carry_s, elapsed_s);
     for (let i = 0; i < next.steps; i++) {
-      const moves = crashed || !race.result;
+      const moves = over || !race.result;
       if (!moves && !rivals) break;
       if (moves) {
         current.previous = current.current;
         const held = controls.read();
-        if (crashed) race.coast();
+        if (over) race.coast();
         else race.step(held);
         current.current = race.view();
         // The brake beats the gas.
-        effects.step(current.current, !crashed && held.gas && !held.brake);
+        effects.step(current.current, !over && held.gas && !held.brake);
         if (race.result?.end === 'finish') celebrate(current);
       }
       rivals?.step();
     }
     current.carry_s = next.carry_s;
     current.share = next.share;
-    if (!crashed && race.result) {
+    if (!over && race.result) {
       // The last view as it is, and nothing held from here on.
       current.previous = current.current;
       controls.enable(false);
@@ -251,7 +253,7 @@ export function createRaceScreen(
           look,
         },
         order: drawOrder(blueprint),
-        effects: createEffects(view, ground, look.dust, () => calm.matches),
+        effects: createEffects(view, ground, look.dust, () => calm.matches, gravityOf(track)),
         reach: reachOf(view),
         previous: view,
         current: view,

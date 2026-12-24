@@ -8,7 +8,7 @@ import type { PartView, RaceView } from '../sim/race';
 import { seededRandom } from '../sim/random';
 import type { Point } from '../sim/terrain';
 import { toScreen, type Camera } from './camera';
-import { groundAt, nearestGround } from './ground-line';
+import { firstFrom, groundAt, nearestGround, overGap } from './ground-line';
 import { PALETTE, tonesOf } from './palette';
 import { seatOf } from './race-view';
 import type { Dust } from './track-look';
@@ -64,6 +64,8 @@ export function createEffects(
   dust: Dust,
   /** Asked whenever an effect would start. */
   calm: () => boolean = () => false,
+  /** Of the track; only chips fall with it. */
+  gravity_m_s2: number = PHYSICS.gravity_m_s2,
 ): Effects {
   const random = seededRandom(1);
   const spread = (from: number, to: number) => from + (to - from) * random();
@@ -85,9 +87,12 @@ export function createEffects(
   }
 
   function puff(kind: 'dust' | 'puff', at: Point, vx: number, vy: number, size_m: number): void {
+    const x_m = at.x + spread(-0.08, 0.08);
+    // There is nothing to whirl up.
+    if (overGap(ground, x_m)) return;
     add({
       kind,
-      x_m: at.x + spread(-0.08, 0.08),
+      x_m,
       y_m: at.y + size_m * 0.4,
       vx,
       vy,
@@ -125,11 +130,15 @@ export function createEffects(
     const colours = [base, light, shade];
     const [vx, vy] = [(part.x_m - before.x_m) / dt, (part.y_m - before.y_m) / dt];
     const count = 3 + Math.floor(random() * 4);
+    const inGap = overGap(ground, part.x_m);
     for (let i = 0; i < count; i++) {
+      const [x_m, y_m] = [part.x_m + spread(-0.2, 0.2), part.y_m + spread(-0.1, 0.2)];
+      // Off a part at the side of a gap: not inside the rock.
+      if (inGap && !overGap(ground, x_m) && y_m < groundAt(ground, x_m)) continue;
       add({
         kind: 'chip',
-        x_m: part.x_m + spread(-0.2, 0.2),
-        y_m: part.y_m + spread(-0.1, 0.2),
+        x_m,
+        y_m,
         vx: vx * 0.5 + spread(-3, 3),
         vy: Math.max(0, vy * 0.5) + spread(2, 5.5),
         size_m: spread(0.14, 0.22),
@@ -231,8 +240,7 @@ export function createEffects(
     age(elapsed_s) {
       const t = Math.min(Math.max(elapsed_s, 0), PHYSICS.maxStepsPerFrame * dt);
       if (dip && (dip.age_s += t) * 1000 >= DIP.ms) dip = null;
-      particles = particles.filter((p) => (p.age_s += t) < p.life_s);
-      for (const p of particles) move(p, t, ground);
+      particles = particles.filter((p) => (p.age_s += t) < p.life_s && move(p, t, ground, gravity_m_s2));
     },
 
     clear() {
@@ -252,8 +260,10 @@ export function createEffects(
   };
 }
 
-function move(p: Particle, t: number, ground: readonly Point[]): void {
-  if (p.kind === 'chip') p.vy -= PHYSICS.gravity_m_s2 * t;
+/** False once the particle is gone: into the side of a gap. */
+function move(p: Particle, t: number, ground: readonly Point[], gravity_m_s2: number): boolean {
+  const from = { x: p.x_m, y: p.y_m };
+  if (p.kind === 'chip') p.vy -= gravity_m_s2 * t;
   else {
     // The air slows it; paper then sinks.
     const kept = Math.exp(-DRAG[p.kind] * t);
@@ -264,18 +274,27 @@ function move(p: Particle, t: number, ground: readonly Point[]): void {
   p.x_m += p.vx * t;
   p.y_m += p.vy * t;
   p.angle += p.spin * t;
-  if (p.kind === 'dust' || p.kind === 'puff') return;
+  if (p.kind === 'dust' || p.kind === 'puff') return true;
+  if (overGap(ground, p.x_m)) return true;
   const floor_m = groundAt(ground, p.x_m) + p.size_m / 2;
-  if (p.y_m >= floor_m) return;
+  if (p.y_m >= floor_m) return true;
+  if (overGap(ground, from.x)) {
+    // It came to this ledge from the gap: over the rim, or below it?
+    const next = firstFrom(ground, from.x);
+    const rim = ground[p.x_m > from.x ? next : next - 1]!;
+    const share = (rim.x - from.x) / (p.x_m - from.x);
+    if (from.y + (p.y_m - from.y) * share < rim.y) return false;
+  }
   p.y_m = floor_m;
   if (p.kind === 'confetti') {
     // Paper stays where it falls.
     p.vx = p.vy = p.spin = 0;
-    return;
+    return true;
   }
   p.vx *= 0.6;
   p.vy = Math.abs(p.vy) * 0.4;
   p.spin *= 0.6;
+  return true;
 }
 
 /** Only chips fly in front of the car: it stays the first thing to see. */

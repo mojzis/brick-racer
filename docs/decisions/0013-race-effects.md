@@ -24,7 +24,8 @@ and with the same run results as before (C4).
   with nothing beside it. Alone: `npx playwright test -g C19 --no-deps`.
 - `e2e/effects.spec.ts` and `e2e/results.spec.ts` run in the `desktop` project only: what they check
   doesn't depend on the screen, or they set a size of their own. On both, the suite passes its 300 s.
-  `e2e/race-look.spec.ts` runs on both.
+  `e2e/race-look.spec.ts` runs on both. The canyon's tests too are desktop only ([0016](0016-canyon-gaps-and-falls.md)),
+  which also says what effects do at a gap.
 
 **Consequences:** a new effect needs something visible in a view. When any other e2e test fails, C19
 doesn't run. `-g C19` without `--no-deps` runs the whole suite first.

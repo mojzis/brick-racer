@@ -1,3 +1,5 @@
+import { PHYSICS } from './physics';
+
 /** Points that move together: by one random amount up or down, and one left or right. */
 export interface TrackFeature {
   /** The x of each point as declared in `points`. */
@@ -15,6 +17,10 @@ export interface Track {
    * first point; the car spawns at x = 0, so the first point is behind it.
    */
   points: readonly (readonly [x: number, y: number])[];
+  /** The x in `points` of each left rim: no ground from there to the next point. Absent = none. */
+  gaps?: readonly number[];
+  /** Absent = `PHYSICS.gravity_m_s2`. */
+  gravity_m_s2?: number;
   wall_height_m: number;
   /** How far the seat has to travel from where it spawned. */
   length_m: number;
@@ -125,6 +131,49 @@ export const JUNKYARD: Track = {
     { at: [341], up_m: 0.3, along_m: 2 },
   ],
 };
+
+export const CANYON: Track = {
+  id: 'canyon',
+  // The points 1.4 m apart before 235 and 316 keep bumps off the last metres of the hardest ramps.
+  points: [
+    [-3, 0], [14, 0],
+    [30, 0], [36, 0.9], [38.4, 0.7],
+    [62, 0], [82, 0], [89, 1.3], [92, 1.1],
+    [112, 0.2], [122, 1.2], [134, 0.2], [150, 0.2], [158, 1.8], [162, 1.6],
+    [182, 0.4], [196, 0.4], [198, 0.7], [204, 0.7], [206, 0.4], [226, 0.4],
+    [232.2, 1.36], [233.6, 1.58], [235, 1.8], [240.4, 1.8],
+    [262, 0.6], [272, 1.6], [284, 0.6], [306, 0.6],
+    [313.2, 1.75], [314.6, 1.98], [316, 2.2], [321.5, 2.1],
+    [346, 0.8], [368, 0.8], [376, 1.9], [380.4, 1.8],
+    // run-out past the finish
+    [400, 1.2], [450, 1.2],
+  ],
+  gaps: [36, 89, 158, 235, 316, 376],
+  wall_height_m: 8,
+  length_m: 400,
+  bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 395 },
+  // A gap differs by the height of its rims and by where the far one stands; no left rim moves sideways.
+  features: [
+    { at: [36], up_m: 0.15 },
+    { at: [38.4], along_m: 0.3 },
+    { at: [62, 82], up_m: 0.15 },
+    { at: [89], up_m: 0.15 },
+    { at: [92], along_m: 0.3 },
+    { at: [122], up_m: 0.35, along_m: 2 },
+    { at: [158], up_m: 0.15 },
+    { at: [162], along_m: 0.3 },
+    { at: [232.2, 233.6, 235], up_m: 0.08 },
+    { at: [240.4], along_m: 0.2 },
+    { at: [272], up_m: 0.35, along_m: 2 },
+    { at: [313.2, 314.6, 316], up_m: 0.05 },
+    { at: [321.5], along_m: 0.2 },
+    { at: [346, 368], up_m: 0.15 },
+    { at: [376], up_m: 0.08 },
+    { at: [380.4], along_m: 0.3 },
+  ],
+};
+
+export const gravityOf = (track: Track): number => track.gravity_m_s2 ?? PHYSICS.gravity_m_s2;
 
 /** In the order they unlock: finishing one opens the next. */
 export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD];

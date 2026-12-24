@@ -12,7 +12,7 @@ export function firstFrom(ground: readonly Point[], x_m: number): number {
   return low;
 }
 
-/** Height of the ground under `x_m`; level beyond both ends. */
+/** Height of the ground under `x_m`; level beyond both ends, and straight from rim to rim over a gap. */
 export function groundAt(ground: readonly Point[], x_m: number): number {
   const next = firstFrom(ground, x_m);
   if (next === 0) return ground[0]!.y;
@@ -20,6 +20,12 @@ export function groundAt(ground: readonly Point[], x_m: number): number {
   const a = ground[next - 1]!;
   const b = ground[next]!;
   return a.y + ((b.y - a.y) * (x_m - a.x)) / (b.x - a.x);
+}
+
+/** Between the rims of a gap; both rims themselves are ground. */
+export function overGap(ground: readonly Point[], x_m: number): boolean {
+  const next = firstFrom(ground, x_m);
+  return ground[next - 1]?.gap === true && next < ground.length && x_m < ground[next]!.x;
 }
 
 export interface Nearest {
@@ -40,6 +46,7 @@ export function nearestGround(
   for (let i = from; i < ground.length && ground[i - 1]!.x <= x_m + reach_m; i++) {
     const a = ground[i - 1]!;
     const b = ground[i]!;
+    if (a.gap) continue;
     const [dx, dy] = [b.x - a.x, b.y - a.y];
     const length = Math.hypot(dx, dy);
     const share = ((x_m - a.x) * dx + (y_m - a.y) * dy) / length ** 2;

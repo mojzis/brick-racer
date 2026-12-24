@@ -11,6 +11,7 @@ import {
   COIN_ICON,
   CRASH_ICON,
   DISTANCE_ICON,
+  FALL_ICON,
   FLAG_ICON,
   FLIP_ICON,
   GARAGE_ICON,
@@ -31,6 +32,7 @@ const GUARD_MS = 500;
 
 const END: Record<RunEnd, { icon: string; label: string }> = {
   head: { icon: CRASH_ICON, label: 'Crash' },
+  fall: { icon: FALL_ICON, label: 'Fell in' },
   finish: { icon: FLAG_ICON, label: 'Finish' },
   battery: { icon: BATTERY_EMPTY_ICON, label: 'Battery empty' },
   broken: { icon: BROKEN_ICON, label: 'Broken' },

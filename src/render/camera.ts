@@ -38,6 +38,13 @@ export function followHeight(previous_m: number, car_m: number): number {
   return Math.min(Math.max(previous_m, car_m - BAND_M), car_m + BAND_M);
 }
 
+/**
+ * The camera follows no car into a gap: the rim stays in the picture and the car drops out of it.
+ * `ground_m` is the ground line under the car. Changes nothing for a car that is above it.
+ */
+export const stayAtGround = (height_m: number, ground_m: number): number =>
+  Math.max(height_m, ground_m - BAND_M);
+
 /** Metres across the screen with which the whole upright car is on it: 24, or more for a big car. */
 export function metresAcross(reach: Reach, width: number, height: number): number {
   const ratio = width / height;

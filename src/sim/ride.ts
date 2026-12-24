@@ -16,8 +16,11 @@ export function rideTrack(track: Track, seed: number): Track {
     const along = (random() * 2 - 1) * along_m;
     for (const x of at) moves.set(x, [along, up]);
   }
+  const { gaps } = track;
   return {
     ...track,
+    // A rim is known by its x, so that has to move along.
+    ...(gaps && { gaps: gaps.map((x) => x + (moves.get(x)?.[0] ?? 0)) }),
     points: track.points.map(([x, y]) => {
       const [along, up] = moves.get(x) ?? [0, 0];
       return [x + along, y + up] as const;

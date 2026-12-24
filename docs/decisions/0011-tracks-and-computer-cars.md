@@ -16,6 +16,7 @@ opens, how a place is decided and what it pays.
   its `length_m`. Best time: finished, strictly faster runs only.
 - **Ladder:** one upgrade per track; meadow 200 m, hills 250 m (tier-1 battery), junkyard 350 m
   (tier-2 battery, or tier-2 motor and wheels).
+  Extended by [0016](0016-canyon-gaps-and-falls.md): canyon 400 m, picker for six cards.
 - **Computer cars:** three builds per track, the bot drives. Off by default. Each car has its
   own planck world, so none can touch the player or another. Supersedes the shared world of the
   outline.

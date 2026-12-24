@@ -1,9 +1,14 @@
 import { PHYSICS } from '../data/physics';
 
-export type RunEnd = 'head' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit';
+export type RunEnd = 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit';
+
+/** The car still moves after these ends, so the picture plays on (`Race.coast`). */
+export const playsOn = (end: RunEnd | undefined): boolean => end === 'head' || end === 'fall';
 
 export interface RunState {
   headOnGround: boolean;
+  /** Deep in a gap. */
+  fallen?: boolean;
   atFinish: boolean;
   /** Battery empty and the car at rest, or getting nowhere. */
   stopped: boolean;
@@ -13,8 +18,10 @@ export interface RunState {
 }
 
 /** Why the run is over, or null. The order settles ties within one step. */
-export function runEnd({ headOnGround, atFinish, stopped, broken, atRunCap }: RunState): RunEnd | null {
+export function runEnd(state: RunState): RunEnd | null {
+  const { headOnGround, fallen, atFinish, stopped, broken, atRunCap } = state;
   if (headOnGround) return 'head';
+  if (fallen) return 'fall';
   if (atFinish) return 'finish';
   if (stopped) return broken ? 'broken' : 'battery';
   return atRunCap ? 'timeout' : null;

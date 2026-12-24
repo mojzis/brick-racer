@@ -1,17 +1,19 @@
 import { Chain, Edge, Vec2, World, type Body } from 'planck';
 import type { PartId } from '../data/parts';
 import { PHYSICS } from '../data/physics';
-import type { Track } from '../data/tracks';
+import { gravityOf, type Track } from '../data/tracks';
 import { assembleCar, HEAD, type Car } from './assembly';
 import { watchHits } from './breaking';
 import { applyRockets, applyTilt, applyWheels, applyWings } from './forces';
 import type { Blueprint } from './geometry';
-import { isStalled, runEnd, startStall, stepStall, type RunEnd } from './run-end';
+import { isStalled, playsOn, runEnd, startStall, stepStall, type RunEnd } from './run-end';
 import { land, NO_STUNTS, stepStunts } from './stunts';
-import { buildGround } from './terrain';
+import { buildGround, ledgesOf, type Point } from './terrain';
 
-/** Tags the wall behind the start: it stops a car, but is not the ground. */
+/** Tags the wall behind the start and the sides of the gaps: they stop a car, but are not the ground. */
 const WALL = 'wall';
+/** The sides of a gap reach this far below the lowest ground: deeper than a car falls while it is shown. */
+const GAP_DEPTH_M = 60;
 
 export interface Controls {
   gas: boolean;
@@ -61,8 +63,8 @@ export interface RaceView {
 export interface Race {
   step(controls: Controls): void;
   /**
-   * The crash playing on after an end of `head`: one step with no controls. Parts still
-   * break off and fall; result, distance, time, battery, fuel and stunts stay.
+   * The crash or the fall playing on after an end of `head` or `fall`: one step with no controls.
+   * Parts still break off and fall; result, distance, time, battery, fuel and stunts stay.
    */
   coast(): void;
   /** Ends a running race with `quit`; does nothing after an end. */
@@ -74,8 +76,11 @@ export interface Race {
 
 export function createRace({ blueprint, track }: { blueprint: Blueprint; track: Track }): Race {
   // Bodies never sleep: a sleeping car would not wake for its motor.
-  const world = new World({ gravity: new Vec2(0, -PHYSICS.gravity_m_s2), allowSleep: false });
-  addGround(world, track);
+  const world = new World({ gravity: new Vec2(0, -gravityOf(track)), allowSleep: false });
+  const ground = buildGround(track);
+  addGround(world, ground, track.wall_height_m);
+  /** A seat below this has fallen into a gap; nothing to fall into without one. */
+  const abyss_m = ground.some((p) => p.gap) ? lowestOf(ground) - PHYSICS.fallDepth_m : -Infinity;
   const car = assembleCar(world, blueprint);
   const breakHit = watchHits(world, car);
 
@@ -110,7 +115,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     steps++;
     breakOffHit();
 
-    const { x } = car.seat.body.getPosition();
+    const { x, y } = car.seat.body.getPosition();
     const progress = x - start_x;
     distance_m = Math.max(distance_m, Math.min(progress, track.length_m));
     // A burning rocket still moves the car; fuel that is left unburnt does not.
@@ -122,6 +127,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     const headOnGround = isTouching(car.seat.body, HEAD);
     const end = runEnd({
       headOnGround,
+      fallen: y < abyss_m,
       atFinish: progress >= track.length_m,
       stopped: rest_s >= PHYSICS.rest.duration_s || isStalled(stall),
       broken: cannotDrive(car),
@@ -146,7 +152,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   }
 
   function coast(): void {
-    if (result?.end !== 'head') return;
+    if (!playsOn(result?.end)) return;
     const empty = cannotDrive(car) || charge_j <= 0;
     applyWheels(car, false, false, empty);
     applyWings(car);
@@ -226,14 +232,26 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   };
 }
 
-function addGround(world: World, track: Track): void {
-  const ground = world.createBody();
-  const points = buildGround(track).map(({ x, y }) => new Vec2(x, y));
+const lowestOf = (ground: readonly Point[]) => Math.min(...ground.map((p) => p.y));
+
+/** One chain per ledge, the wall behind the start, and the sides of the gaps. */
+function addGround(world: World, ground: readonly Point[], wall_height_m: number): void {
+  const body = world.createBody();
   const friction = PHYSICS.friction.ground;
-  ground.createFixture(new Chain(points, false), { friction });
-  const foot = points[0]!;
-  const top = new Vec2(foot.x, foot.y + track.wall_height_m);
-  ground.createFixture(new Edge(foot, top), { friction, userData: WALL });
+  const ledges = ledgesOf(ground).map((ledge) => ledge.map(({ x, y }) => new Vec2(x, y)));
+  for (const ledge of ledges) body.createFixture(new Chain(ledge, false), { friction });
+  const foot = ledges[0]![0]!;
+  const top = new Vec2(foot.x, foot.y + wall_height_m);
+  body.createFixture(new Edge(foot, top), { friction, userData: WALL });
+
+  const bottom_m = lowestOf(ground) - GAP_DEPTH_M;
+  ledges.slice(1).forEach((ledge, i) => {
+    for (const rim of [ledges[i]!.at(-1)!, ledge[0]!]) {
+      // Without friction: no wheel climbs out.
+      const side = new Edge(rim, new Vec2(rim.x, bottom_m));
+      body.createFixture(side, { friction: 0, userData: WALL });
+    }
+  });
 }
 
 /** No attached motor, battery or wheel: nothing left to drive with. */

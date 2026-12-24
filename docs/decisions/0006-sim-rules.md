@@ -20,6 +20,7 @@ leave open how a blueprint becomes bodies and when a run ends.
 - A small idle drain is always on, so the battery always empties. An empty battery drags
   the wheels, and ends the run once the car is at rest or stops getting anywhere (rocking).
   A run cap guards the rest, e.g. a two-battery car left idle.
+- Extended by [0016](0016-canyon-gaps-and-falls.md): gaps, the end `fall`, gravity per track.
 - The sim returns `SimResult` (physics only). `RunResult` is `SimResult` plus `place` and
   `coins`, added by the game.
 

@@ -366,3 +366,99 @@ describe('effects: all particles', () => {
     expect(effects.particles.length).toBe(count);
   });
 });
+
+/** Flat ledges with a gap from 0 to 4 m. */
+const GAP: Ground = [{ x: -100, y: 0 }, { x: 0, y: 0, gap: true }, { x: 4, y: 0 }, { x: 1000, y: 0 }];
+type Ground = Parameters<typeof createEffects>[1];
+
+/** The motor of a car at `x_m` breaks off while the car moves at `vx`; `up_m` as in `pose`. */
+function chipsAt(x_m: number, up_m: number, vx: number, ground: Ground = GAP, gravity_m_s2?: number): Effects {
+  const effects = createEffects(pose({ x_m: x_m - vx * DT, up_m }), ground, DUST, undefined, gravity_m_s2);
+  effects.step(pose({ x_m, up_m, lost: ['motor-t1'] }), false);
+  return effects;
+}
+
+describe('R12 effects at a gap', () => {
+  const overGap = (x_m: number) => x_m > 0 && x_m < 4;
+
+  it('R12 a chip that has fallen below the rim gets onto no ledge', () => {
+    let fell = 0;
+    let gone = 0;
+    // From the middle of the gap, and flung against either side of it.
+    for (const [x_m, vx] of [[1.5, 0], [2, 20], [3, 20], [1, -20], [0.5, -20]] as const) {
+      for (const up_m of [0.5, -1, -2.5]) {
+        const effects = chipsAt(x_m, up_m, vx);
+        expect(effects.particles.length).toBeGreaterThan(0);
+        for (let i = 0; i < 60; i++) {
+          const before = effects.particles.map((chip) => ({ chip, ...chip }));
+          effects.age(DT);
+          for (const { chip, y_m, vy } of before) {
+            const stays = effects.particles.includes(chip);
+            // One still on its way up may yet clear the rim.
+            const sinks = y_m < 0 && vy <= 0;
+            if (sinks) fell++;
+            if (y_m < 0 && !stays && chip.age_s < chip.life_s) gone++;
+            if (sinks && stays) expect(overGap(chip.x_m) && chip.y_m < y_m, `${x_m} ${up_m} ${vx}`).toBe(true);
+            if (stays && !overGap(chip.x_m)) expect(chip.y_m).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+    expect(fell).toBeGreaterThan(100);
+    // Some did hit the side.
+    expect(gone).toBeGreaterThan(5);
+  });
+
+  it('R12 a chip that clears the gap still bounces on the ledge behind it', () => {
+    const effects = chipsAt(2.5, -1, 40);
+    let bounced = 0;
+    for (let i = 0; i < 60; i++) {
+      const before = new Map(effects.particles.map((chip) => [chip, chip.vy]));
+      effects.age(DT);
+      bounced += effects.particles.filter((c) => c.x_m > 4 && before.get(c)! < 0 && c.vy > 0).length;
+      for (const { x_m, y_m } of effects.particles) if (!overGap(x_m)) expect(y_m).toBeGreaterThan(0);
+    }
+    expect(bounced).toBeGreaterThan(0);
+  });
+
+  it('R12 a wheel over a gap makes no dust and no landing, on the ledge beside it both', () => {
+    /** Particles of a second under gas, rolling and slipping on the spot, after a drop to the line. */
+    const at = (x_m: number, ground: Ground) => {
+      const effects = createEffects(pose({ x_m }), ground, DUST);
+      const kinds = { dust: 0, puff: 0 };
+      const step = (more: Pose) => {
+        effects.age(DT);
+        effects.step(pose({ x_m, ...more }), true);
+        kinds.dust += fresh(effects, 'dust');
+        kinds.puff += fresh(effects, 'puff');
+      };
+      for (let i = 30; i >= 0; i--) step({ up_m: i * 4 * DT });
+      for (let i = 1; i <= 60; i++) step({ angle_rad: -i });
+      return kinds;
+    };
+    expect(at(2, GAP)).toEqual({ dust: 0, puff: 0 });
+    for (const [x_m, ground] of [[2, FLAT], [-2, GAP], [6, GAP]] as const) {
+      const { dust, puff } = at(x_m, ground);
+      expect(dust).toBeGreaterThan(10);
+      expect(puff).toBeGreaterThan(5);
+    }
+    // At the rim only the half of a landing that has ground under it.
+    const { puff } = at(-0.1, GAP);
+    expect(puff).toBeGreaterThan(0);
+    expect(puff).toBeLessThan(at(-2, GAP).puff);
+  });
+
+  it('R12 chips fall with the gravity of the track', () => {
+    /** How much the first chip has slowed after 0.2 s of its rise. */
+    const lost = (gravity_m_s2?: number) => {
+      const effects = chipsAt(-50, 5, 0, FLAT, gravity_m_s2);
+      const [chip] = effects.particles as [Particle];
+      const before = chip.vy;
+      for (let i = 0; i < 12; i++) effects.age(DT);
+      return before - chip.vy;
+    };
+    expect(lost()).toBeCloseTo(2, 9);
+    expect(lost(10)).toBeCloseTo(2, 9);
+    expect(lost(10 / 3)).toBeCloseTo(2 / 3, 9);
+  });
+});

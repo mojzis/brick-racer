@@ -30,9 +30,9 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with the features that differ per ride, computer-car builds, sim tunables, coin rates and prices | read by all |
-| sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
+| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity and the features that differ per ride, computer-car builds, sim tunables, coin rates and prices | read by all |
+| sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground (one chain per ledge between gaps), blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m; never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
 | ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
@@ -63,7 +63,7 @@ stateDiagram-v2
 ```
 
 The race loop (`requestAnimationFrame`) runs only in `race`, one at a time. It steps the sim at
-`PHYSICS.step_s` and draws between the last two views. When the run ends the controls drop; after a `head` end
+`PHYSICS.step_s` and draws between the last two views. When the run ends the controls drop; after a `head` or `fall` end
 the loop keeps calling `coast()` for that second, else the player's car stands still.
 
 **Effects** ([0013](decisions/0013-race-effects.md)): each frame ages the particles and the dip by its
@@ -140,7 +140,7 @@ flowchart LR
   K[Controls, per step of 1/60 s] --> R
   R -- "view(): RaceView" --> K
   Q[quit] --> R
-  Co["coast(), after a head end"] --> R
+  Co["coast(), after a head or fall end"] --> R
   R -- "result: SimResult or null" --> O[caller]
 ```
 
@@ -160,7 +160,7 @@ type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number;
                    rocket: { fuel: number /* 0..1 */; burning: boolean } | null; time_s: number }
 type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
                    finished: boolean; airtime_s: number; flips: number;
-                   end: 'head' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit' }
+                   end: 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit' }
 type RunResult = SimResult & { place: 1 | 2 | 3 | 4 | null /* null without computer cars */; coins: number }
 type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>>;
                    best_s: Partial<Record<string /* track id */, number>> /* finished runs */ }
@@ -187,11 +187,15 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - `src/sim/` and `src/data/` import nothing from `ui/`, `render/` or the DOM (lint).
 - `src/sim/` uses no `Math.random`, `Date` or `performance` (lint): the seed of a ride is never drawn there.
 - All cars of a race, the drawn ground and the effects use one ride.
+- `Track.gaps` names points of the track, never the last; there is no ground from one to the next point ([0016](decisions/0016-canyon-gaps-and-falls.md)).
+- The sides of a gap are no ground: no head hit, no landing, no grip.
+- Gravity is read through `gravityOf(track)` only.
 - A ride keeps its track's length, flat start, order of points and every point outside `features`.
 - Same blueprint + same track + same seed + same input sequence → same result, in one **build** of a JS
   engine: builds of one version differ in `Math.sin`, `cos` and `atan2`. Part order in the
   blueprint doesn't matter.
-- Every run ends: finish, head (on the ground, not the start wall), battery (empty) or broken
+- Every run ends: finish, head (on the ground, not the start wall or the side of a gap), fall (6 m below
+  the lowest ground, only on a track with gaps), battery (empty) or broken
   (no motor, battery or wheel left), both once at rest or making no progress with no rocket
   burning, the run cap, or quit.
 - The attached parts are those reaching the seat through welds, plus their wheels. They only
