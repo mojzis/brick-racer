@@ -160,6 +160,7 @@ type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number;
                    rocket: { fuel: number /* 0..1 */; burning: boolean } | null; time_s: number }
 type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
                    finished: boolean; airtime_s: number; flips: number;
+                   tippedBack?: boolean /* only with 'head': over backwards */;
                    end: 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'slope' | 'timeout' | 'quit' }
 type RunResult = SimResult & { place: 1 | 2 | 3 | 4 | null /* null without computer cars */; coins: number }
 type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>>;

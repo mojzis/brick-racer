@@ -1,10 +1,19 @@
 /** R12: the cliffs open after the canyon and the moon after the cliffs, and a car that rolls back ends its run. */
 import { expect, test, type Page } from '@playwright/test';
-import { BATTERY_EMPTY_ICON, BROKEN_ICON, CRASH_ICON, FALL_ICON } from '../src/ui/icons';
+import {
+  BATTERY_EMPTY_ICON,
+  BROKEN_ICON,
+  CRASH_ICON,
+  FALL_ICON,
+  ROLLED_BACK_ICON,
+  TIPPED_BACK_ICON,
+} from '../src/ui/icons';
 import {
   carSave,
   centre,
+  driveToResults,
   freeze,
+  gridSave,
   iconsApart,
   openSaved,
   result,
@@ -75,7 +84,7 @@ test('R12 a car that rolls back down the big climb shows its own picture and is 
   await expect(results(page)).toHaveAttribute('data-end', 'slope');
   const picture = page.locator('#end-picture');
   await expect(picture).toHaveAttribute('aria-label', 'Rolled back');
-  const others = [BATTERY_EMPTY_ICON, CRASH_ICON, BROKEN_ICON, FALL_ICON];
+  const others = [BATTERY_EMPTY_ICON, CRASH_ICON, BROKEN_ICON, FALL_ICON, TIPPED_BACK_ICON];
   for (const share of await iconsApart(page, [await picture.innerHTML(), ...others])) {
     expect(share).toBeGreaterThan(0.5);
   }
@@ -91,4 +100,71 @@ test('R12 a car that rolls back down the big climb shows its own picture and is 
   expect(await value(page, '#to-shop')).toBe(2 * coins);
   expect((await storedSave(page)).best_m.cliffs).toBe(best_m.cliffs);
   expect(problems).toEqual([]);
+});
+
+const MOON_OPEN = { ...DONE, canyon: 400, cliffs: 420 };
+
+test('R12 a car that tips over backwards shows its own picture', async ({ page }) => {
+  const problems = await openSaved(page, carSave(['wheel-t2', 'motor-t2', 'battery-t2'], { best_m: MOON_OPEN }));
+  await startRace(page, undefined, 'moon');
+  await driveToResults(page);
+  await expect(results(page)).toHaveAttribute('data-end', 'head');
+  expect(await result(page, 'distance')).toBeLessThan(10);
+  expect(await result(page, 'coins')).toBe(0);
+  const picture = page.locator('#end-picture');
+  await expect(picture).toHaveAttribute('aria-label', 'Tipped over backwards');
+  const others = [BATTERY_EMPTY_ICON, CRASH_ICON, BROKEN_ICON, FALL_ICON, ROLLED_BACK_ICON];
+  for (const share of await iconsApart(page, [await picture.innerHTML(), ...others])) {
+    expect(share).toBeGreaterThan(0.5);
+  }
+  expect(problems).toEqual([]);
+});
+
+test('R12 a crash onto the nose on the moon keeps the crash picture', async ({ page }) => {
+  // The cliffs' reference build.
+  const parts: [string, number, number][] = [
+    ...[8, 10, 12, 14].map((x): [string, number, number] => ['brick-2x1', x, 1]),
+    ...[8, 12, 15].map((x): [string, number, number] => ['wheel-t2', x, 0]),
+    ['motor-t2', 10, 2],
+    ['battery-t2', 13, 2],
+    ['seat', 12, 2],
+  ];
+  const owned = { 'wheel-t2': 3, 'motor-t2': 1, 'battery-t2': 1 };
+  await openSaved(page, gridSave(0, owned, parts, MOON_OPEN));
+  await startRace(page, undefined, 'moon');
+  await driveToResults(page);
+  await expect(results(page)).toHaveAttribute('data-end', 'head');
+  expect(await result(page, 'distance')).toBeGreaterThan(80);
+  await expect(page.locator('#end-picture')).toHaveAttribute('aria-label', 'Crash');
+});
+
+test('R12 the pictures of a car that rolled back or tipped over are not cut off', async ({ page }) => {
+  // Drawn with 12 units of room on every side: the share of paint outside the box of 24.
+  const outside = await page.evaluate(
+    (icons) =>
+      Promise.all(
+        icons.map(async (icon) => {
+          const image = new Image();
+          const roomy = icon.replace(
+            'viewBox="0 0 24 24"',
+            'xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="-12 -12 48 48"',
+          );
+          image.src = `data:image/svg+xml,${encodeURIComponent(roomy)}`;
+          await image.decode();
+          const ctx = new OffscreenCanvas(480, 480).getContext('2d')!;
+          ctx.drawImage(image, 0, 0);
+          const { data } = ctx.getImageData(0, 0, 480, 480);
+          let [inside, out] = [0, 0];
+          for (let i = 3; i < data.length; i += 4) {
+            if (!data[i]) continue;
+            const [x, y] = [((i - 3) / 4) % 480, Math.floor((i - 3) / 4 / 480)];
+            if (x >= 120 && x < 360 && y >= 120 && y < 360) inside++;
+            else out++;
+          }
+          return { painted: inside > 1000, out };
+        }),
+      ),
+    [ROLLED_BACK_ICON, TIPPED_BACK_ICON],
+  );
+  expect(outside).toEqual([{ painted: true, out: 0 }, { painted: true, out: 0 }]);
 });

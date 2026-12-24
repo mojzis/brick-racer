@@ -20,6 +20,7 @@ import {
   ROLLED_BACK_ICON,
   STAR_ICON,
   TIME_ICON,
+  TIPPED_BACK_ICON,
   TOTAL_ICON,
 } from './icons';
 import { onPress } from './press';
@@ -41,6 +42,7 @@ const END: Record<RunEnd, { icon: string; label: string }> = {
   timeout: { icon: BATTERY_EMPTY_ICON, label: 'Battery empty' },
   quit: { icon: QUIT_ICON, label: 'Stopped' },
 };
+const TIPPED_BACK = { icon: TIPPED_BACK_ICON, label: 'Tipped over backwards' };
 
 const SOURCES = [
   ['distance', DISTANCE_ICON, 'Distance'],
@@ -121,8 +123,9 @@ export function createResultsScreen(onGarage: () => void): ResultsScreen {
   return {
     show({ run, split: coins, newBest, newBestTime }, total, best_m, best_s) {
       screen.dataset.end = run.end;
-      picture.innerHTML = END[run.end].icon;
-      picture.setAttribute('aria-label', END[run.end].label);
+      const { icon, label } = run.end === 'head' && run.tippedBack ? TIPPED_BACK : END[run.end];
+      picture.innerHTML = icon;
+      picture.setAttribute('aria-label', label);
       const distance = Math.floor(run.distance_m);
       const best = Math.floor(best_m);
       value('distance', distance, `${distance} m`, 'Distance in metres');

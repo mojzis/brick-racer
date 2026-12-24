@@ -105,9 +105,16 @@ const miniCar = (x: number, y: number, colour: Tones) =>
   `${circle(4.5, 8.5, 1.5, { base: metal.base, line: ink })}${circle(10.5, 8.5, 1.5, { base: metal.base, line: ink })}</g>`;
 /** A car on a steep slope, and an arrow back down behind it. */
 export const ROLLED_BACK_ICON = svg(
-  path('M-2 27.4 26 7.8V26z', battery) +
-    `<g transform="translate(13.6 15.5) rotate(-35)">${path('M-11.5-5.6l5-5v2.8h4.5v4.4h-4.5v2.8z', stop)}` +
-    `<g transform="translate(.5 -8.6) scale(.8)">${miniCar(0, 0, seat)}</g></g>`,
+  path('M1.5 22.5 22.5 11.5v11z', battery) +
+    `<g transform="translate(12 17) rotate(-27.6)">${path('M-9.2-5.6l4.3-4.5v2.5h3.4v4h-3.4v2.5z', stop)}` +
+    `<g transform="translate(-1.5 -11.3) scale(.95)">${miniCar(0, 0, seat)}</g></g>`,
+);
+
+/** A car reared up on its back wheel, past upright, and an arrow over it the way it falls. */
+export const TIPPED_BACK_ICON = svg(
+  line('M3 22.5h18', battery.line) +
+    `<g transform="translate(14 15.8) rotate(-120) scale(1.2) translate(-4.5 -8.5)">${miniCar(0, 0, seat)}</g>` +
+    path('M22.5 11c0-4.5-2-7-6-7.5V1.5L11.5 5l5 3.5v-2c1.8.4 2.6 1.8 2.6 4.5z', stop),
 );
 
 export const ROCKET_ICON = svg(

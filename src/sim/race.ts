@@ -8,6 +8,7 @@ import { applyRockets, applyTilt, applyWheels, applyWings } from './forces';
 import type { Blueprint } from './geometry';
 import { isCaught, isStalled, playsOn, runEnd, startStall, stepStall, type RunEnd } from './run-end';
 import { land, NO_STUNTS, stepStunts } from './stunts';
+import { hasTippedBack, levelAt } from './tip';
 import { buildGround, inGap, ledgesOf, type Point } from './terrain';
 
 /** Tags the wall behind the start and the sides of the gaps: they stop a car, but are not the ground. */
@@ -31,6 +32,8 @@ export interface SimResult {
   airtime_s: number;
   flips: number;
   end: RunEnd;
+  /** Only with an end of `head`, and only if the car went over backwards. */
+  tippedBack?: boolean;
 }
 
 export interface PartView {
@@ -95,6 +98,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   let caught = startStall(start_x);
   let distance_m = 0;
   let stunts = NO_STUNTS;
+  let level_rad = 0;
   let result: SimResult | null = null;
   /** Battery and fuel as they were when the run ended. */
   let atEnd: Pick<RaceView, 'battery' | 'rocket'> | null = null;
@@ -128,6 +132,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     stall = stepStall(stall, { x_m: x, stuck: dead, dt_s: dt });
     caught = stepStall(caught, { x_m: x, stuck: hasGaps && isDownInGap(car, ground), dt_s: dt });
 
+    level_rad = levelAt(level_rad, car.seat.body.getAngle());
     const headOnGround = isTouching(car.seat.body, HEAD);
     const end = runEnd({
       headOnGround,
@@ -185,6 +190,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
       airtime_s: stunts.airtime_s,
       flips: stunts.flips,
       end,
+      ...(end === 'head' && hasTippedBack(level_rad, car.seat.body.getAngle()) && { tippedBack: true }),
     };
   }
 
