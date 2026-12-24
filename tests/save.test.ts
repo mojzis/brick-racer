@@ -4,7 +4,8 @@ import { GRID } from '../src/data/grid';
 import { PARTS, STARTER_INVENTORY, type PartId } from '../src/data/parts';
 import { loadSave, newSave, readSave, SAVE_KEY, storeSave, type SaveV1 } from '../src/game/save';
 import { seededRandom } from '../src/sim/random';
-import { REF } from './cars';
+import type { Blueprint } from '../src/sim/geometry';
+import { REF, UPGRADED } from './cars';
 
 const IDS = Object.keys(PARTS) as PartId[];
 
@@ -13,6 +14,7 @@ const NEW: SaveV1 = {
   coins: 0,
   owned: { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 },
   blueprint: { parts: [] },
+  grid: { width: 24, height: 12 },
   best_m: {},
   best_s: {},
   computerCars: false,
@@ -23,6 +25,7 @@ const FULL: SaveV1 = {
   coins: 12345,
   owned: Object.fromEntries(IDS.map((id) => [id, 99])),
   blueprint: REF,
+  grid: { width: 24, height: 12 },
   best_m: { meadow: 199.5 },
   best_s: { meadow: 21.4 },
   computerCars: true,
@@ -144,8 +147,11 @@ describe('save record', () => {
     expect(() => storeSave(FULL)).not.toThrow();
   });
 
-  it('save record: 600 damaged records never throw and stay playable', () => {
-    const random = seededRandom(5);
+  it.each([
+    ['with a grid', true, 5, 24, 12],
+    ['of version 1', false, 6, 12, 8],
+  ])('save record: 600 damaged records %s never throw and stay playable', (_name, big, seed, w, h) => {
+    const random = seededRandom(seed);
     const below = (n: number) => Math.floor(random() * n);
     const pick = <T>(of: readonly T[]) => of[below(of.length)]!;
     const wild = () =>
@@ -167,9 +173,10 @@ describe('save record', () => {
     let parsed = 0;
     let withParts = 0;
     for (let n = 0; n < 600; n++) {
-      const parts = Array.from({ length: below(30) }, () => ({ id: id(), x: below(12), y: below(8) }));
+      const parts = Array.from({ length: below(30) }, () => ({ id: id(), x: below(w), y: below(h) }));
       const owned = Object.fromEntries(Array.from({ length: below(10) }, () => [id(), below(5)]));
-      const record = { ...FULL, owned: random() < 0.5 ? FULL.owned : owned, blueprint: { parts } };
+      const { grid, ...v1 } = FULL;
+      const record = { ...v1, ...(big && { grid }), owned: random() < 0.5 ? FULL.owned : owned, blueprint: { parts } };
       let text = JSON.stringify(damage(record)) ?? '';
       if (random() < 0.3) text = text.slice(0, below(text.length));
       try {
@@ -238,8 +245,76 @@ describe('added save fields', () => {
       ...NEW,
       coins: 540,
       owned: { ...STARTER_INVENTORY, 'wheel-t1': 2 },
-      blueprint: { parts: [{ id: 'seat', x: 5, y: 2 }] },
+      // At the bottom middle of the bigger grid.
+      blueprint: { parts: [{ id: 'seat', x: 11, y: 0 }] },
       best_m: { meadow: 200 },
     });
+  });
+});
+
+/** The text of a save from the 12 x 8 grid, which had no `grid`. */
+const v1Text = ({ parts }: Blueprint, more: object = {}) => {
+  const save: Partial<SaveV1> = { ...FULL, blueprint: { parts } };
+  delete save.grid;
+  return JSON.stringify({ ...save, ...more });
+};
+const moved = ({ parts }: Blueprint, dx: number, dy: number): Blueprint => ({
+  parts: parts.map(({ id, x, y }) => ({ id, x: x + dx, y: y + dy })),
+});
+
+describe('C15 a v1 save on the big grid', () => {
+  /** Two groups that don't touch, 10 cells wide, the lowest in row 3. */
+  const APART: Blueprint = {
+    parts: [
+      { id: 'brick-2x1', x: 1, y: 3 },
+      { id: 'seat', x: 1, y: 4 },
+      { id: 'wheel-small', x: 10, y: 6 },
+    ],
+  };
+
+  it.each([
+    ['REF', REF, 7, 0],
+    ['UPGRADED', UPGRADED, 7, 0],
+    // floor((24 - 10) / 2) = 7 for the left edge, which was 1.
+    ['a build with loose parts at row 3', APART, 6, -3],
+    ['one of an odd width', { parts: [{ id: 'seat', x: 0, y: 6 }] } as Blueprint, 11, -6],
+  ])('C15 %s stands at the bottom middle, as it was built', (_name, blueprint, dx, dy) => {
+    const save = readSave(v1Text(blueprint));
+    expect(save).toEqual({ ...FULL, blueprint: moved(blueprint, dx, dy) });
+    // Written and read again it stays there.
+    expect(readSave(JSON.stringify(save))).toEqual(save);
+    // Not written: the same again.
+    expect(readSave(v1Text(blueprint))).toEqual(save);
+  });
+
+  it('C15 a full 12 x 8 build and an empty one', () => {
+    const corners: Blueprint = {
+      parts: [
+        { id: 'motor-small', x: 0, y: 0 },
+        { id: 'motor-small', x: 11, y: 7 },
+      ],
+    };
+    expect(readSave(v1Text(corners)).blueprint).toEqual(moved(corners, 6, 0));
+    expect(readSave(v1Text({ parts: [] })).blueprint).toEqual({ parts: [] });
+  });
+
+  it('C15 what was off the old grid is dropped before the rest moves', () => {
+    const parts = [
+      { id: 'brick-2x1', x: 11, y: 0 },
+      { id: 'seat', x: 3, y: 7 },
+      { id: 'motor-small', x: 20, y: 2 },
+      { id: 'battery-small', x: 4, y: 2 },
+    ];
+    expect(readSave(v1Text({ parts: [] }, { blueprint: { parts } })).blueprint).toEqual({
+      parts: [{ id: 'battery-small', x: 11, y: 0 }],
+    });
+  });
+
+  it('C15 a save with any `grid` stays where it is', () => {
+    const blueprint = moved(REF, 14, 8);
+    for (const grid of [null, 7, 'big', [], {}, { width: 'x' }, { width: 12, height: 8 }, FULL.grid]) {
+      const save = readSave(v1Text(blueprint, { grid }));
+      expect(save, JSON.stringify(grid)).toEqual({ ...FULL, blueprint });
+    }
   });
 });

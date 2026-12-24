@@ -29,6 +29,37 @@ export const UPGRADED: Blueprint = {
   ],
 };
 
+const SIX: Blueprint['parts'] = [
+  { id: 'brick-2x1', x: 1, y: 1 },
+  { id: 'brick-2x1', x: 3, y: 1 },
+  { id: 'brick-2x1', x: 5, y: 1 },
+  { id: 'brick-2x1', x: 7, y: 1 },
+  { id: 'wheel-t2', x: 1, y: 0 },
+  { id: 'wheel-t2', x: 5, y: 0 },
+  { id: 'wheel-t2', x: 8, y: 0 },
+];
+
+/** The reference build of the cliffs: grip on three wheels and a strong motor. */
+export const CLIFFS_REF: Blueprint = {
+  parts: [
+    ...SIX,
+    { id: 'motor-t2', x: 3, y: 2 },
+    { id: 'battery-t2', x: 6, y: 2 },
+    { id: 'seat', x: 5, y: 2 },
+  ],
+};
+
+/** The reference build of the moon: a big battery, and a wing that keeps it level. */
+export const MOON_REF: Blueprint = {
+  parts: [
+    ...SIX,
+    { id: 'motor-t1', x: 3, y: 2 },
+    { id: 'battery-t3', x: 6, y: 2 },
+    { id: 'seat', x: 5, y: 2 },
+    { id: 'wing-t2', x: 4, y: 2 },
+  ],
+};
+
 /** Top-heavy: the motor sits four cells above the wheels. */
 export const TALL: Blueprint = {
   parts: [

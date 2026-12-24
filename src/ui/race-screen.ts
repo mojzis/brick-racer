@@ -1,24 +1,33 @@
 /** The race: the fixed-step loop, the camera, the HUD and the controls. */
 import { PHYSICS } from '../data/physics';
-import type { Track } from '../data/tracks';
+import { gravityOf, type Track } from '../data/tracks';
 import { frameSteps } from '../game/fixed-step';
 import { placeOf } from '../game/place';
-import { cameraAt, followHeight, toScreen } from '../render/camera';
-import { drawRace, type Course } from '../render/draw-race';
-import { interpolate, seatOf } from '../render/race-view';
+import { cameraAt, followHeight, metresAcross, stayAtGround, toScreen, type Reach } from '../render/camera';
+import { drawOrder } from '../render/draw-order';
+import { FLAG_M, type Course } from '../render/draw-ground';
+import { drawRace } from '../render/draw-race';
+import { createEffects, type Effects } from '../render/effects';
+import { groundAt, groundToDraw } from '../render/ground-line';
+import { interpolate, reachOf, seatOf } from '../render/race-view';
 import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
 import { createRace, type Race, type RaceView, type SimResult } from '../sim/race';
+import { rideTrack } from '../sim/ride';
+import { playsOn } from '../sim/run-end';
 import { buildGround } from '../sim/terrain';
 import { createComputerCars, type ComputerCars } from './computer-cars';
 import { element } from './dom';
 import { createRaceControls } from './race-controls';
 
-/** The crash or the finish stays on screen this long. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The crash, the fall or the finish stays on screen this long. */
 const LINGER_S = 1;
 
 export interface RaceScreen {
-  start(blueprint: Blueprint, track: Track, computerCars: boolean): void;
+  /** `seed` picks the ride on the track. */
+  start(blueprint: Blueprint, track: Track, seed: number, computerCars: boolean): void;
   /** Ends the run now, or skips the wait if it has ended by itself. */
   end(): void;
   draw(width: number, height: number): void;
@@ -33,6 +42,11 @@ interface Run {
   /** Null in a race without computer cars. */
   rivals: ComputerCars | null;
   course: Course;
+  /** In which its parts are drawn. */
+  order: readonly number[];
+  effects: Effects;
+  /** Of the whole car at the start: a scale that changed on the way would make far layers jump. */
+  reach: Reach;
   previous: RaceView;
   current: RaceView;
   /** How far the frame is between the two views. */
@@ -72,14 +86,25 @@ export function createRaceScreen(
     if (!run) return;
     const view = interpolate(run.previous, run.current, run.share);
     const seat = seatOf(view);
-    run.height_m = followHeight(run.height_m, seat.y_m);
-    const camera = cameraAt(seat.x_m, run.height_m, width, height);
-    const rivals = run.rivals?.views(run.share) ?? [];
-    drawRace(ctx, width, height, camera, run.course, view, rivals);
+    const under_m = groundAt(run.course.ground, seat.x_m);
+    run.height_m = stayAtGround(followHeight(run.height_m, seat.y_m), under_m);
+    // The dip is only added here: `followHeight` must not hold on to it.
+    const { particles, dip_m } = run.effects;
+    const across_m = metresAcross(run.reach, width, height, run.course.look.view);
+    const camera = cameraAt(seat.x_m, run.height_m - dip_m, width, height, across_m);
+    const rivals = run.rivals?.cars(run.share) ?? [];
+    const player = { view, order: run.order };
+    const startedAt = performance.now();
+    drawRace(ctx, width, height, camera, run.course, player, rivals, particles);
+    if (import.meta.env.MODE === 'qa') {
+      performance.measure('race-draw', { start: startedAt, end: performance.now() });
+    }
     controls.showRocket(run.current.rocket);
     // Behind the results the frame is only a backdrop.
     if (!run.reported) {
       const at = toScreen(camera, seat.x_m, seat.y_m);
+      stage.dataset.particles = String(particles.length);
+      stage.dataset.across = across_m.toFixed(2);
       stage.dataset.car = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
       stage.dataset.lost = JSON.stringify(
         view.parts
@@ -88,7 +113,7 @@ export function createRaceScreen(
       );
       if (run.rivals) {
         stage.dataset.rivals = JSON.stringify(
-          rivals.map(seatOf).map((p) => toScreen(camera, p.x_m, p.y_m)),
+          rivals.map((car) => seatOf(car.view)).map((p) => toScreen(camera, p.x_m, p.y_m)),
         );
       }
     }
@@ -129,6 +154,7 @@ export function createRaceScreen(
     stopLoop();
     controls.enable(false);
     clearCarData();
+    run.effects.clear();
     run.race.quit();
     // The backdrop is drawn from this: after the end nothing burns.
     run.current = run.race.view();
@@ -138,35 +164,47 @@ export function createRaceScreen(
 
   function clearCarData(): void {
     delete stage.dataset.car;
+    delete stage.dataset.across;
+    delete stage.dataset.particles;
     delete stage.dataset.lost;
     delete stage.dataset.rivals;
+    delete stage.dataset.seed;
+  }
+
+  function celebrate({ effects, course }: Run): void {
+    const x_m = course.start_x_m + course.length_m;
+    effects.celebrate(x_m, groundAt(course.ground, x_m) + FLAG_M);
   }
 
   /**
-   * Steps the sim by the time one frame took; after a crash it only plays on. The computer
+   * Steps the sim by the time one frame took; after a crash or a fall it only plays on. The computer
    * cars go on when the player's run is over.
    */
   function advance(current: Run, elapsed_s: number): void {
-    const { race, rivals } = current;
-    const crashed = race.result?.end === 'head';
+    const { race, rivals, effects } = current;
+    const over = playsOn(race.result?.end);
     // After a finish or a stop the player's picture stays still.
-    const still = race.result !== null && !crashed;
+    const still = race.result !== null && !over;
     if (still && !rivals) return;
     const next = frameSteps(current.carry_s, elapsed_s);
     for (let i = 0; i < next.steps; i++) {
-      const moves = crashed || !race.result;
+      const moves = over || !race.result;
       if (!moves && !rivals) break;
       if (moves) {
         current.previous = current.current;
-        if (crashed) race.coast();
-        else race.step(controls.read());
+        const held = controls.read();
+        if (over) race.coast();
+        else race.step(held);
         current.current = race.view();
+        // The brake beats the gas.
+        effects.step(current.current, !over && held.gas && !held.brake);
+        if (race.result?.end === 'finish') celebrate(current);
       }
       rivals?.step();
     }
     current.carry_s = next.carry_s;
     current.share = next.share;
-    if (!crashed && race.result) {
+    if (!over && race.result) {
       // The last view as it is, and nothing held from here on.
       current.previous = current.current;
       controls.enable(false);
@@ -181,6 +219,8 @@ export function createRaceScreen(
     run.last_ms = now_ms;
 
     if (run.race.result) run.ended_s += elapsed_s;
+    // First, so that what starts in this frame is drawn from its beginning.
+    run.effects.age(elapsed_s);
     advance(run, elapsed_s);
     if (!run.settled) run.rivals?.think();
     settle(run);
@@ -193,21 +233,28 @@ export function createRaceScreen(
   turnHint.addEventListener('change', sync);
 
   return {
-    start(blueprint, track, computerCars) {
+    start(blueprint, declared, seed, computerCars) {
+      // The one ride for the race, the drawing, the effects and the computer cars.
+      const track = rideTrack(declared, seed);
       const race = createRace({ blueprint, track });
       const view = race.view();
       const seat = seatOf(view);
+      const ground = groundToDraw(buildGround(track));
+      const look = lookOf(track.id);
       run = {
         race,
         trackId: track.id,
         rivals: computerCars ? createComputerCars(track) : null,
         course: {
-          ground: buildGround(track),
+          ground,
           wall_height_m: track.wall_height_m,
           start_x_m: seat.x_m,
           length_m: track.length_m,
-          look: lookOf(track.id),
+          look,
         },
+        order: drawOrder(blueprint),
+        effects: createEffects(view, ground, look.dust, () => calm.matches, gravityOf(track)),
+        reach: reachOf(view),
         previous: view,
         current: view,
         share: 1,
@@ -218,6 +265,7 @@ export function createRaceScreen(
         settled: false,
         reported: false,
       };
+      stage.dataset.seed = String(seed);
       sync();
     },
     end,

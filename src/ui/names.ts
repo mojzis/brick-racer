@@ -1,5 +1,5 @@
-/** What the parts are called, for `aria-label`; never shown. */
-import type { PartId } from '../data/parts';
+/** What the parts are called and what they do: shown in the shop; the names also for `aria-label`. */
+import type { PartId, PartKind } from '../data/parts';
 
 export const NAMES: Record<PartId, string> = {
   'brick-2x1': 'Brick',
@@ -28,4 +28,16 @@ export const NAMES: Record<PartId, string> = {
   'rocket-t1': 'Rocket 1',
   'rocket-t2': 'Rocket 2',
   'rocket-t3': 'Rocket 3',
+};
+
+/** One short line per kind on sale; it has to fit a phone's shop header (`e2e/shop-info.spec.ts`). */
+export const LINES: Record<Exclude<PartKind, 'seat'>, string> = {
+  brick: 'Holds your car together',
+  wheel: 'Bigger is faster over bumps',
+  motor: 'Faster, but uses more battery',
+  battery: 'Drives longer before it is empty',
+  spring: 'Put a wheel under for a soft ride',
+  wing: 'Slows down spins and flips',
+  bumper: 'Takes harder hits than a brick',
+  rocket: 'Hold its button for a big push',
 };

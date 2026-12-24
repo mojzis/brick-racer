@@ -8,6 +8,7 @@ import { cancelDrag, listenForDrags } from './drag';
 import { createGarageScreen } from './garage-screen';
 import { BACK_ICON, CART_ICON, GEAR_ICON } from './icons';
 import { onPress } from './press';
+import { listenForPresses } from './pressed';
 import { createRaceScreen } from './race-screen';
 import { createResultsScreen } from './results-screen';
 import { createSettingsScreen } from './settings-screen';
@@ -24,6 +25,9 @@ function qaInventory() {
   document.documentElement.dataset.build = 'qa-inventory';
   return parseOwn(location.search);
 }
+
+/** Of a ride: a whole number below 2^32. Drawn here, as the sim itself knows no chance. */
+const newSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 export function startApp(): void {
   const stage = element<HTMLCanvasElement>('#stage');
@@ -87,7 +91,7 @@ export function startApp(): void {
   const tracks = createTracksScreen(
     (track) => {
       show('race');
-      race.start(garage.blueprint(), track, game.computerCars);
+      race.start(garage.blueprint(), track, newSeed(), game.computerCars);
       redraw();
     },
     () => show('garage'),
@@ -116,11 +120,16 @@ export function startApp(): void {
 
   function show(next: Screen): void {
     cancelDrag();
+    garage.stopMotion();
     if (screen === 'shop' && next !== 'shop') shop.close();
     if (screen === 'settings' && next !== 'settings') settings.close();
+    if (screen === 'results' && next !== 'results') results.close();
     screen = next;
     for (const [name, el] of screens) el.hidden = name !== next;
-    if (next === 'garage') race.close();
+    if (next === 'garage') {
+      race.close();
+      garage.fit();
+    }
     redraw();
   }
 
@@ -139,6 +148,7 @@ export function startApp(): void {
   });
   window.addEventListener('resize', () => {
     cancelDrag();
+    garage.stopMotion();
     race.releaseControls();
     size = sizeStage(stage, ctx);
     redraw();
@@ -149,6 +159,7 @@ export function startApp(): void {
     document.addEventListener(type, (e) => e.preventDefault());
   }
   listenForDrags();
+  listenForPresses();
   showCoins();
   garage.update();
 }

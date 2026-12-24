@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The brick of the game, in the colours of src/render/palette.ts. -->
+  <path fill="#7c2114" d="M4 4h10v6h4V4h10v6h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2h2z"/>
+  <path fill="#e8553d" d="M6 6h6v6h8V6h6v6h4v14H2V12h4z"/>
+  <path fill="#f58a74" d="M6 6h2v6h12V6h2v6h8v3H2v-3h4z"/>
+  <path fill="#b93a26" d="M10 6h2v6h-2zM24 6h2v6h-2zM27 15h3v11H2v-4h25z"/>
+</svg>

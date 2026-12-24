@@ -5,9 +5,11 @@
 import { COMPUTER_CARS } from '../data/computer-cars';
 import type { Track } from '../data/tracks';
 import { decided, type Outcome } from '../game/place';
+import { drawOrder } from '../render/draw-order';
+import type { DrawnCar } from '../render/draw-race';
 import { interpolate } from '../render/race-view';
 import { botControls } from '../sim/bot';
-import { createRace, type Race, type RaceView } from '../sim/race';
+import { createRace, type Race } from '../sim/race';
 
 /** Steps the unseen cars take per frame, all together, in turns. */
 const AHEAD_PER_FRAME = 16;
@@ -19,21 +21,12 @@ export interface ComputerCars {
   think(): void;
   /** What to rank the player's ended run against; runs each car only as far as that takes. */
   outcomes(player: Outcome): Outcome[];
-  views(share: number): RaceView[];
+  cars(share: number): DrawnCar[];
 }
 
 const drive = (race: Race) => race.step(botControls(race.view()));
 const raceAll = (track: Track) =>
   COMPUTER_CARS[track.id]!.map((blueprint) => createRace({ blueprint, track }));
-
-/** The unseen computer cars of one track, run a few steps at a time. */
-interface Forecast {
-  advance(steps: number): void;
-  outcomes(player: Outcome): Outcome[];
-}
-
-/** By track id, until the page closes: the cars depend on nothing the player does. */
-const forecasts = new Map<string, Forecast>();
 
 function outcomeOf(race: Race, player: Outcome): Outcome {
   while (!race.result) {
@@ -46,32 +39,30 @@ function outcomeOf(race: Race, player: Outcome): Outcome {
   return race.result;
 }
 
-function forecastOf(track: Track): Forecast {
-  let forecast = forecasts.get(track.id);
-  if (forecast) return forecast;
+/** The unseen computer cars of one ride, run a few steps at a time. */
+function createForecast(track: Track) {
   let races: Race[] | null = null;
   const all = () => (races ??= raceAll(track));
   let turn = 0;
-  forecast = {
-    advance(steps) {
+  return {
+    advance(steps: number): void {
       for (let left = steps; left > 0; left--) {
         const running = all().filter((race) => !race.result);
         if (running.length === 0) break;
         drive(running[turn++ % running.length]!);
       }
     },
-    outcomes: (player) => all().map((race) => outcomeOf(race, player)),
+    outcomes: (player: Outcome): Outcome[] => all().map((race) => outcomeOf(race, player)),
   };
-  forecasts.set(track.id, forecast);
-  return forecast;
 }
 
+/** `track` is the ride the player is on. */
 export function createComputerCars(track: Track): ComputerCars {
-  const shown = raceAll(track).map((race) => {
+  const shown = raceAll(track).map((race, i) => {
     const view = race.view();
-    return { race, previous: view, current: view };
+    return { race, previous: view, current: view, order: drawOrder(COMPUTER_CARS[track.id]![i]!) };
   });
-  const forecast = forecastOf(track);
+  const forecast = createForecast(track);
 
   return {
     step() {
@@ -85,6 +76,10 @@ export function createComputerCars(track: Track): ComputerCars {
     },
     think: () => forecast.advance(AHEAD_PER_FRAME),
     outcomes: (player) => forecast.outcomes(player),
-    views: (share) => shown.map((car) => interpolate(car.previous, car.current, share)),
+    cars: (share) =>
+      shown.map(({ previous, current, order }) => ({
+        view: interpolate(previous, current, share),
+        order,
+      })),
   };
 }

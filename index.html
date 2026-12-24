@@ -4,12 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Brick Racer</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <canvas id="stage"></canvas>
     <main class="screen" data-screen="garage">
-      <div id="grid-area"></div>
+      <div id="grid-area">
+        <div id="zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out"></button>
+          <button id="zoom-in" type="button" aria-label="Zoom in"></button>
+        </div>
+        <div id="grid-view"></div>
+      </div>
       <div class="side">
         <div class="side-top">
           <button id="to-shop" type="button" aria-label="Shop"></button>
@@ -78,6 +85,7 @@
     <main class="screen" data-screen="shop" hidden>
       <header>
         <button id="shop-back" type="button" aria-label="To the garage"></button>
+        <div id="shop-info" role="group"></div>
         <div id="shop-coins" data-value="0" role="group"><span class="icon"></span><span class="value"></span></div>
       </header>
       <div id="shop-cards"></div>
@@ -93,10 +101,13 @@
     </main>
     <canvas id="ghost" aria-hidden="true" hidden></canvas>
     <div id="rotate" role="img" aria-label="Turn your phone">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <rect x="3" y="7" width="9" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
-        <path d="M11 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="1.5" />
-        <path d="M17 11h6l-3 4z" fill="currentColor" />
+      <svg
+        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"
+      >
+        <rect x="3" y="8" width="9" height="14" rx="2" style="fill: var(--seat-base)" />
+        <path d="M12 3a8 8 0 0 1 8 8" />
+        <path d="M17 11h6l-3 4z" style="fill: var(--gold-base)" />
       </svg>
     </div>
     <script type="module" src="/src/main.ts"></script>

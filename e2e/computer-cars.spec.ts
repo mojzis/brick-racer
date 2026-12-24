@@ -137,7 +137,7 @@ test('computer cars race: the fast car is 1st, and the others never jump', async
   await run(page, 1000);
   await expect(results(page)).toBeVisible();
   expect(await value(page, '[data-result="place"]')).toBe(1);
-  await expect(source(page, 'place')).toHaveText('+100');
+  await expect(source(page, 'place')).toHaveText('+50');
   await expect(page.locator('#stage')).not.toHaveAttribute('data-rivals');
   expect(problems).toEqual([]);
 });
@@ -155,8 +155,8 @@ test('computer cars race: 2nd is paid once, also after a reload before the resul
   await expect(results(page)).toBeHidden();
   const { coins, best_s } = await storedSave(page);
   // 250 m, the finish and 2nd place, and whole seconds of air time.
-  expect(coins).toBeGreaterThanOrEqual(250 + 100 + 60);
-  expect(coins).toBeLessThan(250 + 100 + 100);
+  expect(coins).toBeGreaterThanOrEqual(125 + 50 + 30);
+  expect(coins).toBeLessThan(125 + 50 + 50);
   expect(best_s.hills).toBeGreaterThan(20);
   await page.reload({ waitUntil: 'networkidle' });
   await freeze(page);

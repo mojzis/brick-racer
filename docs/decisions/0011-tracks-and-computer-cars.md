@@ -16,6 +16,8 @@ opens, how a place is decided and what it pays.
   its `length_m`. Best time: finished, strictly faster runs only.
 - **Ladder:** one upgrade per track; meadow 200 m, hills 250 m (tier-1 battery), junkyard 350 m
   (tier-2 battery, or tier-2 motor and wheels).
+  Extended by [0016](0016-canyon-gaps-and-falls.md): canyon 400 m, picker for six cards;
+  by [0017](0017-cliffs-moon-and-rolled-back.md): cliffs 420 m, moon 500 m.
 - **Computer cars:** three builds per track, the bot drives. Off by default. Each car has its
   own planck world, so none can touch the player or another. Supersedes the shared world of the
   outline.
@@ -25,7 +27,9 @@ opens, how a place is decided and what it pays.
   the player's end each runs only until its comparison is decided: its run is over, it is
   farther than an unfinished player, or it has used a finished player's time. Kept per track
   until the page closes. Nothing runs out of a race.
+  The keeping per track is superseded by [0015](0015-each-ride-differs.md).
 - **Bonus:** 100, 60, 30 coins for 1st to 3rd.
+  Superseded by [0019](0019-slower-coins.md).
 
 **Consequences:** no live place in the HUD, it would contradict the worked-out one. A run quit
 early needs only a few steps at its end. New save fields `best_s` and `computerCars`, still

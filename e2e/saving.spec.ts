@@ -69,7 +69,7 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   await freeze(page);
   expect(await snapshot(page)).toEqual(bought);
   // The middle brick back to the tray: what hung on it stays on the grid, loose.
-  await drag(page, await cell(page, 4, 1), await slot(page, 'brick-2x1'));
+  await drag(page, await cell(page, 11, 1), await slot(page, 'brick-2x1'));
   const before = await snapshot(page);
   expect(before.loose).not.toBe('[]');
   expect(before.counts['brick-2x1']).toBe(5);
@@ -78,7 +78,7 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   await freeze(page);
   expect(await snapshot(page)).toEqual(before);
 
-  await add(page, drag, 'brick-2x1', 4, 1);
+  await add(page, drag, 'brick-2x1', 11, 1);
   await startRace(page, (selector) => press(page, selector, isMobile));
   await press(page, '#back', isMobile);
   await expect(results(page)).toBeVisible();
@@ -163,8 +163,8 @@ test('own parts skip saving: the QA address leaves the save alone', async ({ pag
   // Without the parts in the address the QA build is the game: it loads and it saves.
   await open(page, QA_URL);
   expect(await counts(page)).toEqual({ ...STARTER, 'wing-t1': 1 });
-  await add(page, drag, 'wing-t1', 0, 0);
-  expect(JSON.parse((await stored(page))!).blueprint.parts).toEqual([{ id: 'wing-t1', x: 0, y: 0 }]);
+  await add(page, drag, 'wing-t1', 7, 0);
+  expect(JSON.parse((await stored(page))!).blueprint.parts).toEqual([{ id: 'wing-t1', x: 7, y: 0 }]);
 
   // The real build has no such address.
   await open(page);
@@ -186,10 +186,10 @@ async function emptyBattery(page: Page, isMobile: boolean): Promise<string[]> {
   return problems;
 }
 
-/** 5 coins from before and 130 for the run. */
+/** 5 coins from before and 65 for the run. */
 async function expectCredited(page: Page): Promise<void> {
   const save = JSON.parse((await stored(page))!);
-  expect(save.coins).toBe(135);
+  expect(save.coins).toBe(70);
   expect(Math.floor(save.best_m.meadow)).toBe(130);
 }
 
@@ -209,7 +209,7 @@ for (const [name, leave] of [
     await leave(page);
     await page.reload({ waitUntil: 'networkidle' });
     await expectCredited(page);
-    await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '135');
+    await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '70');
     expect(problems).toEqual([]);
   });
 }
@@ -222,8 +222,8 @@ for (const [name, finish] of [
     const problems = await emptyBattery(page, isMobile);
     await finish(page, isMobile);
     await expect(results(page)).toBeVisible();
-    expect(await result(page, 'coins')).toBe(130);
-    expect(await result(page, 'total')).toBe(135);
+    expect(await result(page, 'coins')).toBe(65);
+    expect(await result(page, 'total')).toBe(70);
     expect(await result(page, 'best')).toBe(130);
     await expect(page.locator('#new-best')).toBeVisible();
     await expectCredited(page);

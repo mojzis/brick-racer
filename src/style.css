@@ -1,9 +1,45 @@
+/* The colours of `src/render/palette.ts`; `tests/palette.test.ts` compares them. */
+:root {
+  --ink: #1d2733;
+  --paper: #ffffff;
+  --seat-base: #3d7de8;
+  --brick-light: #f58a74;
+  --brick-base: #e8553d;
+  --brick-shade: #b93a26;
+  --battery-base: #3f9e4d;
+  --metal-base: #c9ced8;
+  --spring-base: #8b96a8;
+  --spring-shade: #646f82;
+  --wing-base: #f08a24;
+  --wing-shade: #c0650f;
+  --gold-light: #ffe88f;
+  --gold-base: #ffd23f;
+  --gold-shade: #d9a514;
+  --go-light: #2f9a52;
+  --go-base: #0b6b2b;
+  --stop-base: #b3001b;
+  --stop-shade: #8c0014;
+  --bronze: #d9925b;
+  --sky: #9fd8f0;
+  --face: #ffffff;
+  --face-down: #cbd5de;
+  --face-edge: #d3dce4;
+  --off: #d5dbe1;
+  --off-down: #b0bac4;
+  --off-edge: #b7c0c9;
+  --on: #b9e3c6;
+  --on-down: #8fc7a1;
+  --on-edge: #92c9a4;
+  --glass: #ffffffbf;
+  --fuel: #f08a248c;
+}
+
 html,
 body {
   margin: 0;
   overflow: hidden;
-  background: #9fd8f0;
-  color: #1d2733;
+  background: var(--sky);
+  color: var(--ink);
   font-family: system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
@@ -35,10 +71,62 @@ body {
   pointer-events: none;
 }
 
+/* The strip of zoom buttons and the grid beside it, never one over the other. */
 #grid-area {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
   margin: 4px;
+}
+
+#grid-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Lets presses between its buttons through to the stage, which ignores them there. */
+#zoom {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+#zoom button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#zoom button svg {
+  width: 30px;
+  height: 30px;
+}
+
+#zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A low window has more room beside the grid than over it. */
+@media (max-height: 500px) {
+  #grid-area {
+    flex-direction: row;
+  }
+
+  #zoom {
+    /* Nearer on top. */
+    flex-direction: column-reverse;
+  }
 }
 
 .side {
@@ -58,14 +146,73 @@ body {
   gap: clamp(5px, 1vh, 6px);
 }
 
+/*
+ * A chunky key: lit at the top, darker at the right and bottom, standing on its own thickness.
+ * Kinds of buttons only set these four colours.
+ */
 button {
-  border: 2px solid #1d2733;
-  border-radius: 10px;
+  --rest: var(--face);
+  --down: var(--face-down);
+  --top: var(--face);
+  --edge: var(--face-edge);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
   padding: 0;
-  background: #fff;
+  background: var(--rest);
+  box-shadow:
+    inset 0 2px 0 var(--top),
+    inset -2px -3px 0 var(--edge),
+    0 3px 0 var(--ink);
   color: inherit;
   font: inherit;
   pointer-events: auto;
+  transition:
+    transform 150ms ease-out,
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+/* Set by `src/ui/pressed.ts`: `:active` doesn't come for a finger. Down at once, up eased. */
+button[data-pressed],
+[data-control][data-on]:not([aria-disabled='true']) {
+  background: var(--down);
+  box-shadow:
+    inset 0 2px 0 var(--top),
+    inset -2px -3px 0 var(--edge),
+    0 1px 0 var(--ink);
+  transform: translateY(2px);
+}
+
+button[data-pressed] {
+  transition-duration: 0s;
+}
+
+/* Yellow: the way on. */
+#race,
+#to-garage {
+  --rest: var(--gold-base);
+  --down: var(--gold-shade);
+  --top: var(--gold-light);
+  --edge: var(--gold-shade);
+}
+
+/* Green, so that the gold coin of the price stands out. */
+[data-buy] {
+  --rest: var(--on);
+  --down: var(--on-down);
+  --top: var(--on);
+  --edge: var(--on-edge);
+}
+
+/* Grey: closed or off. */
+#race:disabled,
+.card[data-refused='true'] .pick,
+[data-track][data-locked],
+#computer-cars {
+  --rest: var(--off);
+  --down: var(--off-down);
+  --top: var(--off);
+  --edge: var(--off-edge);
 }
 
 /* Without this a finger on the tray scrolls or zooms the page instead of dragging. */
@@ -98,6 +245,12 @@ button {
   bottom: 1px;
   font-size: 18px;
   font-weight: bold;
+  /* Readable over a dark part. */
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 2px var(--paper);
 }
 
 #race {
@@ -107,12 +260,10 @@ button {
   justify-content: center;
   gap: 2px;
   min-height: 72px;
-  background: #ffd23f;
   cursor: pointer;
 }
 
 #race:disabled {
-  background: #d5dbe1;
   cursor: default;
 }
 
@@ -120,11 +271,21 @@ button {
 #back svg {
   width: 32px;
   height: 32px;
-  fill: currentColor;
+}
+
+/* Room for the row of what is missing, clear of the shaded edge. */
+#race:disabled {
+  padding-bottom: 4px;
 }
 
 #race:disabled .flag {
+  display: flex;
   opacity: 0.35;
+}
+
+#race:disabled .flag svg {
+  width: 24px;
+  height: 24px;
 }
 
 .needs {
@@ -138,9 +299,9 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px dashed #b3001b;
+  border: 2px dashed var(--stop-base);
   border-radius: 6px;
-  background: #fff;
+  background: var(--paper);
 }
 
 .need canvas {
@@ -168,6 +329,11 @@ button {
   pointer-events: none;
 }
 
+/* Refused: no longer a preview. */
+#stage[data-motion='wobble'] ~ #ghost {
+  opacity: 1;
+}
+
 #rotate {
   position: fixed;
   inset: 0;
@@ -175,8 +341,8 @@ button {
   display: none;
   align-items: center;
   justify-content: center;
-  background: #1d2733;
-  color: #fff;
+  background: var(--ink);
+  color: var(--paper);
   touch-action: none;
 }
 
@@ -207,16 +373,16 @@ button {
 [data-hud='battery'] {
   width: 120px;
   height: 18px;
-  border: 2px solid #1d2733;
+  border: 2px solid var(--ink);
   border-radius: 5px;
-  background: #fff;
+  background: var(--paper);
   overflow: hidden;
 }
 
 [data-hud='battery'] .charge {
   display: block;
   height: 100%;
-  background: #3f9e4d;
+  background: var(--battery-base);
 }
 
 /* 72 px on a 360 px high phone, never under 56 px. */
@@ -241,36 +407,39 @@ button {
   --control: clamp(56px, min(20vh, 20vw), 96px);
 }
 
+/* At rest the moment it is let go: only the colour eases. */
 [data-control] {
+  --rest: var(--glass);
+  --down: var(--gold-base);
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--control);
   height: var(--control);
   border-radius: 50%;
-  background: rgb(255 255 255 / 75%);
   touch-action: none;
   pointer-events: auto;
   cursor: pointer;
+  transition: background-color 150ms ease-out;
 }
 
 [data-control][data-on] {
-  background: #ffd23f;
-  transform: scale(0.94);
+  --top: var(--gold-light);
+  --edge: var(--gold-shade);
+  background: var(--gold-base);
 }
 
 [data-control] svg {
   width: 55%;
   height: 55%;
-  fill: currentColor;
 }
 
 [data-control='gas'] svg {
-  fill: #0b6b2b;
+  fill: var(--go-base);
 }
 
 [data-control='brake'] svg {
-  fill: #b3001b;
+  fill: var(--stop-base);
 }
 
 /* Above the middle of the two tilt buttons. */
@@ -286,7 +455,7 @@ button {
   right: 0;
   bottom: 0;
   left: 0;
-  background: rgb(240 138 36 / 55%);
+  background: var(--fuel);
 }
 
 [data-control='rocket'] svg {
@@ -310,9 +479,9 @@ button {
   box-sizing: border-box;
   max-width: calc(100% - 16px);
   padding: 10px 24px;
-  border: 3px solid #1d2733;
+  border: 3px solid var(--ink);
   border-radius: 16px;
-  background: #fff;
+  background: var(--paper);
   font-size: 26px;
   font-weight: bold;
   pointer-events: auto;
@@ -321,7 +490,6 @@ button {
 #card svg {
   width: 32px;
   height: 32px;
-  fill: currentColor;
 }
 
 #card #end-picture svg,
@@ -339,20 +507,20 @@ button {
 
 /* Gold, silver, bronze; 4th is plain. */
 [data-result='place'] .disc {
-  fill: #fff;
+  fill: var(--paper);
 }
 
 #split .disc,
 [data-result='place'][data-value='1'] .disc {
-  fill: #ffd23f;
+  fill: var(--gold-base);
 }
 
 [data-result='place'][data-value='2'] .disc {
-  fill: #c9ced8;
+  fill: var(--metal-base);
 }
 
 [data-result='place'][data-value='3'] .disc {
-  fill: #d9925b;
+  fill: var(--bronze);
 }
 
 #numbers {
@@ -410,13 +578,44 @@ button {
   white-space: nowrap;
 }
 
+/* A counting number keeps the width of its last one. */
+#numbers .value[data-final] {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+#numbers .value[data-final]::after {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-final);
+}
+
+#new-best,
+#new-best-time {
+  animation: star-pop 240ms ease-out;
+}
+
+@keyframes star-pop {
+  from {
+    transform: scale(0.2);
+  }
+
+  60% {
+    transform: scale(1.25);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
 #to-garage {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 120px;
   height: 64px;
-  background: #ffd23f;
   cursor: pointer;
 }
 
@@ -462,7 +661,6 @@ button {
 #tray-arrows svg {
   width: 26px;
   height: 26px;
-  fill: currentColor;
 }
 
 #tray-arrows button:disabled {
@@ -489,9 +687,143 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   box-sizing: border-box;
   width: 100%;
   padding: 4px 8px 0;
+}
+
+#shop-back,
+#shop-coins {
+  flex: none;
+}
+
+/* Keeps its place while empty, so that a selection moves nothing. */
+#shop-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 560px;
+  height: 48px;
+}
+
+.stats {
+  display: flex;
+  gap: 8px;
+}
+
+/* A row each for the part and the best owned one, level with their bars. */
+.key,
+.bars {
+  display: grid;
+  grid-auto-rows: 16px;
+  align-items: center;
+}
+
+.key {
+  flex: none;
+  align-content: center;
+  column-gap: 2px;
+}
+
+.key canvas {
+  display: block;
+  grid-column: 1;
+}
+
+/* The garage beside the owned one: its column is there only with it. */
+.mine {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.mine svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.stat {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  max-width: 180px;
+}
+
+.stat svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.bars {
+  flex: 1;
+}
+
+.track {
+  box-sizing: border-box;
+  height: 13px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+/* Lit along the top, like the parts. */
+.fill {
+  height: 100%;
+  box-shadow: inset 0 3px 0 var(--lit);
+}
+
+.fill.good {
+  --lit: var(--go-light);
+  background: var(--go-base);
+}
+
+.fill.cost {
+  --lit: var(--wing-base);
+  background: var(--wing-shade);
+}
+
+.fill.best {
+  --lit: var(--spring-base);
+  background: var(--spring-shade);
+}
+
+.line {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+@media (min-height: 501px) and (min-width: 501px) {
+  #shop-info {
+    height: 74px;
+  }
+
+  .key,
+  .bars {
+    grid-auto-rows: 24px;
+  }
+
+  .mine svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .track {
+    height: 18px;
+  }
+
+  .line {
+    font-size: 16px;
+    line-height: 22px;
+  }
 }
 
 #shop-back,
@@ -508,7 +840,6 @@ button {
 #settings-back svg {
   width: 32px;
   height: 32px;
-  fill: currentColor;
 }
 
 #shop-coins {
@@ -518,9 +849,9 @@ button {
   align-items: center;
   gap: 6px;
   padding: 0 12px;
-  border: 2px solid #1d2733;
+  border: 2px solid var(--ink);
   border-radius: 10px;
-  background: #fff;
+  background: var(--paper);
   font-size: 22px;
   font-weight: bold;
 }
@@ -564,8 +895,23 @@ button {
   cursor: pointer;
 }
 
+.name {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.middle {
+  position: relative;
+  width: 100%;
+}
+
 .pick canvas {
   display: block;
+  width: 48px;
+  height: 40px;
+  margin: 0 auto;
   pointer-events: none;
 }
 
@@ -584,44 +930,163 @@ button {
 
 .owned {
   position: absolute;
-  top: 1px;
   right: 4px;
+  bottom: 0;
   font-size: 13px;
   font-weight: bold;
+  line-height: 1;
+  /* Readable over a wide part. */
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 2px var(--paper);
 }
 
-.card[aria-disabled='true'] .pick {
-  background: #d5dbe1;
-  cursor: default;
+[data-buy] .price {
+  font-size: 17px;
+  line-height: 20px;
 }
 
 /* Only the picture is dimmed: the price stays readable. */
-.card[aria-disabled='true'] .picture {
+.card[data-refused='true'] .picture {
   opacity: 0.35;
 }
 
 .card[data-selected] .pick {
-  border-color: #0b6b2b;
+  border-color: var(--seat-base);
   border-width: 3px;
+  /* The buy button appears over it: the picture has to be still by then. */
+  transition-property: background-color;
 }
 
-/* The buy button shows the price now. */
-.card[data-selected] .pick .price {
+/* Can be bought: the button shows the price now. */
+.card[data-selected]:not([data-refused='true']) .pick {
+  border-color: var(--go-base);
+}
+
+.card[data-selected]:not([data-refused='true']) .pick .price {
   visibility: hidden;
 }
 
-/* Low cards: the picture moves up, clear of the buy button. */
-@media (max-height: 500px), (max-width: 500px) {
-  .card[data-selected] .pick {
-    justify-content: flex-start;
+[data-buy] .name {
+  display: none;
+}
+
+@media (min-height: 640px) and (min-width: 701px) {
+  .pick canvas {
+    width: 72px;
+    height: 60px;
   }
 }
 
-/* Smaller, so that it stays in sight above the buy button. */
+/* A desktop window has room for large cards. */
+@media (min-height: 700px) and (min-width: 1000px) {
+  .name {
+    font-size: 18px;
+  }
+
+  .pick canvas {
+    width: 96px;
+    height: 80px;
+  }
+
+  .card .price {
+    font-size: 20px;
+  }
+
+  .price svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .owned {
+    font-size: 16px;
+  }
+}
+
+/* Eight columns in a tall window that is hardly wide enough for them. */
+@media (min-height: 501px) and (min-width: 501px) and (max-width: 700px) {
+  .line {
+    font-size: 13px;
+  }
+
+  .name {
+    font-size: 11px;
+  }
+
+  .card .price {
+    font-size: 13px;
+  }
+
+  .price svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* Low or narrow cards: the button covers the lower part, so the picture moves up and the name down. */
+@media (max-height: 500px), (max-width: 500px) {
+  .card[data-selected]:not([data-refused='true']) .pick {
+    justify-content: flex-start;
+  }
+
+  .card[data-selected]:not([data-refused='true']) .pick .name {
+    display: none;
+  }
+
+  [data-buy] .name {
+    display: block;
+  }
+}
+
 @media (max-height: 500px) {
-  .card[data-selected] canvas {
-    transform: scale(0.8);
-    transform-origin: top;
+  .name {
+    font-size: 11px;
+  }
+
+  .pick canvas {
+    width: 42px;
+    height: 35px;
+  }
+}
+
+/* Low or narrow, but not a small phone: air between the border and the picture of a selected card. */
+@media (min-height: 351px) and (max-height: 500px), (min-height: 351px) and (max-width: 500px) {
+  .card[data-selected]:not([data-refused='true']) .pick {
+    padding-top: 3px;
+  }
+}
+
+/* A small phone, with safe-area insets too. */
+@media (max-height: 350px) {
+  .stats {
+    gap: 3px;
+  }
+
+  .stat {
+    gap: 2px;
+  }
+
+  .pick {
+    gap: 0;
+  }
+
+  .name {
+    font-size: 10px;
+  }
+
+  .pick canvas {
+    width: 30px;
+    height: 25px;
+  }
+
+  .card .price {
+    font-size: 13px;
+  }
+
+  .price svg {
+    width: 13px;
+    height: 13px;
   }
 }
 
@@ -631,17 +1096,14 @@ button {
   bottom: 0;
   left: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 48px;
-  border-color: #0b6b2b;
-  background: #ffd23f;
+  border-color: var(--go-base);
   cursor: pointer;
 }
 
-[data-buy] .price {
-  font-size: 17px;
-}
 
 [data-screen='settings'] {
   align-items: center;
@@ -671,15 +1133,18 @@ button {
 }
 
 #start-over-hold {
+  --rest: var(--brick-base);
+  --down: var(--brick-shade);
+  --top: var(--brick-light);
+  --edge: var(--brick-shade);
   position: relative;
   overflow: hidden;
-  background: #e8553d;
 }
 
 #start-over-hold .fill {
   position: absolute;
   inset: 0;
-  background: #8c0014;
+  background: var(--stop-shade);
   transform: scaleX(0);
   transform-origin: left;
 }
@@ -690,12 +1155,16 @@ button {
   position: relative;
   width: 48px;
   height: 48px;
-  fill: currentColor;
   pointer-events: none;
 }
 
-#start-over-hold svg {
-  fill: #fff;
+/* Colours the arrow. */
+#start-over {
+  color: var(--stop-base);
+}
+
+#start-over-hold {
+  color: var(--paper);
 }
 
 /* A window taller than wide: four columns of cards. */
@@ -708,6 +1177,17 @@ button {
   .card {
     grid-column: var(--narrow-col);
     grid-row: var(--narrow-row);
+  }
+
+  [data-screen='shop'] header {
+    flex-wrap: wrap;
+  }
+
+  /* A row of its own under the buttons. */
+  #shop-info {
+    flex: 0 0 100%;
+    order: 1;
+    max-width: none;
   }
 }
 
@@ -800,19 +1280,18 @@ button {
 #tracks-back svg {
   width: 32px;
   height: 32px;
-  fill: currentColor;
 }
 
 #track-cards {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 12px;
   box-sizing: border-box;
   width: 100%;
   max-width: 1100px;
-  max-height: 480px;
+  max-height: 640px;
   min-height: 0;
   margin: auto 0;
   padding: 4px 8px 8px;
@@ -839,6 +1318,7 @@ button {
   flex: 1;
   width: 100%;
   min-height: 0;
+  container-type: inline-size;
 }
 
 [data-track] canvas {
@@ -865,7 +1345,38 @@ button {
   max-width: 60%;
   height: 72px;
   max-height: 80%;
-  fill: currentColor;
+}
+
+/* Top left: the picture's finish flag is on the right. */
+[data-track] .finish-pay {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.05em 0.4em;
+  border: 2px solid var(--ink);
+  border-radius: 1em;
+  background: var(--paper);
+  /* Narrow pictures: smaller, to stay left of the flag. */
+  font-size: min(1em, 13cqw);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+[data-track] .finish-pay svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* Side by side, or one under the other where the numbers are too long for that. */
+[data-track] .records {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 14px;
 }
 
 [data-track] .record {
@@ -877,11 +1388,9 @@ button {
 [data-track] .record svg {
   width: 24px;
   height: 24px;
-  fill: currentColor;
 }
 
 [data-track][data-locked] {
-  background: #d5dbe1;
   cursor: default;
 }
 
@@ -900,13 +1409,14 @@ button {
   justify-content: center;
   width: 140px;
   height: 96px;
-  background: #d5dbe1;
   cursor: pointer;
 }
 
 #computer-cars > svg {
   width: 72px;
   height: 72px;
+  /* Clear of the box. */
+  margin-right: 12px;
   pointer-events: none;
 }
 
@@ -917,9 +1427,9 @@ button {
   right: 4px;
   width: 26px;
   height: 26px;
-  border: 2px solid #1d2733;
+  border: 2px solid var(--ink);
   border-radius: 5px;
-  background: #fff;
+  background: var(--paper);
   pointer-events: none;
 }
 
@@ -927,25 +1437,65 @@ button {
   display: block;
   width: 100%;
   height: 100%;
-  fill: #0b6b2b;
   visibility: hidden;
 }
 
 #computer-cars[aria-pressed='true'] {
-  border-color: #0b6b2b;
+  --rest: var(--on);
+  --down: var(--on-down);
+  --top: var(--on);
+  --edge: var(--on-edge);
+  border-color: var(--go-base);
   border-width: 4px;
-  background: #b9e3c6;
 }
 
 #computer-cars[aria-pressed='true'] .mark svg {
   visibility: visible;
 }
 
-/* A window taller than wide: the tracks one below another. */
+/* A window taller than wide. */
 @media (max-width: 500px) {
   #track-cards {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
     max-height: 820px;
+  }
+}
+
+/* A phone on its side: the pictures get the room. */
+@media (max-height: 420px) {
+  #track-cards {
+    gap: 6px;
+    padding: 2px 8px 4px;
+  }
+
+  [data-track] {
+    gap: 2px;
+    padding: 4px;
+    font-size: 15px;
+  }
+
+  [data-track] .records {
+    gap: 0 10px;
+  }
+
+  [data-track] .record {
+    gap: 4px;
+  }
+
+  [data-track] .record svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* Calm: a pressed button still moves and darkens, but at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  button[data-pressed] {
+    transition: none !important;
+    animation: none !important;
   }
 }

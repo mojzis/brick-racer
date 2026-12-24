@@ -12,7 +12,7 @@ import { LOW_SEAT, REF, ROCKERS, TALL, UPGRADED } from './cars';
 /** A test track without bumps, with a wall 3 m behind the spawn point. */
 function track(points: [number, number][], length_m = 250): Track {
   const bumps = { seed: 1, height_m: 0, spacing_m: 5, from_m: 0, to_m: 0 };
-  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps };
+  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps, features: [] };
 }
 
 const flat = track([[300, 0]]);
@@ -90,11 +90,18 @@ describe('run end', () => {
 
   it('run end: the start wall is not the ground for the head', () => {
     // Up the hill, then back down into the wall, upright.
-    for (const seconds of [1.5, 2, 3, 4]) {
+    // Farther up it would roll back 20 m and end with `slope` on the way.
+    for (const seconds of [1.5, 2, 2.5, 3]) {
       const run = race(LOW_SEAT, hill);
       drive(run, GAS, seconds);
-      finish(run, IDLE);
+      let left_m = Infinity;
+      while (!run.result) {
+        run.step(IDLE);
+        left_m = Math.min(left_m, ...run.view().parts.map((p) => p.x_m));
+      }
       expect(run.result).toMatchObject({ end: 'battery' });
+      // Its rear, 0.25 m behind the middle of the last part, got to the wall at -3 m.
+      expect(left_m).toBeLessThan(-2.65);
     }
   });
 
@@ -115,12 +122,12 @@ describe('run end', () => {
 
   it('run end: no progress, for an empty car that stays near one spot', () => {
     // Rocks 0.2 m either side at 1 m/s and more: never slow enough to count as at rest.
-    const rock = (empty: boolean) => {
+    const rock = (stuck: boolean) => {
       let stall = startStall(0);
       let seconds = 0;
       while (!isStalled(stall) && seconds < 20) {
         seconds += 0.1;
-        stall = stepStall(stall, { x_m: 0.2 * Math.sin(seconds * 8), empty, dt_s: 0.1 });
+        stall = stepStall(stall, { x_m: 0.2 * Math.sin(seconds * 8), stuck, dt_s: 0.1 });
       }
       return seconds;
     };
@@ -132,7 +139,7 @@ describe('run end', () => {
     let stall = startStall(0);
     // 0.6 m every 4 s is slow, but it is progress.
     for (let i = 1; i <= 10; i++) {
-      stall = stepStall(stall, { x_m: 0.6 * i, empty: true, dt_s: 4 });
+      stall = stepStall(stall, { x_m: 0.6 * i, stuck: true, dt_s: 4 });
       expect(isStalled(stall)).toBe(false);
     }
   });

@@ -1,4 +1,4 @@
-/** Seeded random starter-inventory cars: none earns enough for tier 3 in one run. */
+/** Seeded random starter-inventory cars: none earns enough for tier 3, or for a tier-1 motor, in one run. */
 import { expect, it } from 'vitest';
 import { PRICES } from '../src/data/economy';
 import type { PartId } from '../src/data/parts';
@@ -46,6 +46,7 @@ function drive(blueprint: Blueprint, controls: (view: RaceView) => Controls) {
 it('coins: no random starter car earns a tier-3 price in one run', { timeout: 60_000 }, () => {
   const random = seededRandom(SEED);
   const tier3 = Math.min(...Object.values(PRICES).map((p) => p[2]));
+  let most = 0;
   let raced = 0;
   let far = 0;
   for (let tries = 0; raced < CARS && tries < 2000; tries++) {
@@ -55,10 +56,14 @@ it('coins: no random starter car earns a tier-3 price in one run', { timeout: 60
     const results = [drive(car, botControls)];
     results.push(drive(car, () => ({ gas: true, brake: false, tilt: 0 })));
     for (const result of results) {
-      expect(coinsFor(result).total, JSON.stringify(car)).toBeLessThan(tier3);
+      const { total } = coinsFor(result);
+      expect(total, JSON.stringify(car)).toBeLessThan(tier3);
+      expect(total, JSON.stringify(car)).toBeLessThan(PRICES.motor[0]);
+      most = Math.max(most, total);
     }
     if (results.some((r) => r.distance_m > 60)) far++;
   }
+  console.log(`starter cars sweep: largest total of a run ${most} coins`);
   expect(raced).toBeGreaterThanOrEqual(50);
   expect(far, `${far} of ${raced} past 60 m`).toBeGreaterThanOrEqual(20);
 });

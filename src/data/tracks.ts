@@ -1,3 +1,15 @@
+import { PHYSICS } from './physics';
+
+/** Points that move together: by one random amount up or down, and one left or right. */
+export interface TrackFeature {
+  /** The x of each point as declared in `points`. */
+  at: readonly number[];
+  /** At most this far up or down; absent = not at all. */
+  up_m?: number;
+  /** At most this far left or right; absent = not at all. */
+  along_m?: number;
+}
+
 export interface Track {
   id: string;
   /**
@@ -5,11 +17,17 @@ export interface Track {
    * first point; the car spawns at x = 0, so the first point is behind it.
    */
   points: readonly (readonly [x: number, y: number])[];
+  /** The x in `points` of each left rim: no ground from there to the next point. Absent = none. */
+  gaps?: readonly number[];
+  /** Absent = `PHYSICS.gravity_m_s2`. */
+  gravity_m_s2?: number;
   wall_height_m: number;
   /** How far the seat has to travel from where it spawned. */
   length_m: number;
   /** Small random height on top of the points, between from_m and to_m. */
   bumps: { seed: number; height_m: number; spacing_m: number; from_m: number; to_m: number };
+  /** What differs from ride to ride, in rising x; all other points stay. */
+  features: readonly TrackFeature[];
 }
 
 export const MEADOW: Track = {
@@ -35,6 +53,17 @@ export const MEADOW: Track = {
   wall_height_m: 8,
   length_m: 200,
   bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 195 },
+  // The first bump stays, C3 is tuned on it, and so does the ditch: moved by 0.15 m it already
+  // stopped the tier-1 car on 1 ride of 40.
+  features: [
+    { at: [36], up_m: 0.3 },
+    { at: [63], up_m: 0.3 },
+    { at: [79, 84], up_m: 0.06 },
+    { at: [98], up_m: 0.1 },
+    { at: [138], up_m: 0.3 },
+    { at: [160], up_m: 0.3 },
+    { at: [182], up_m: 0.3 },
+  ],
 };
 
 export const HILLS: Track = {
@@ -53,6 +82,19 @@ export const HILLS: Track = {
   wall_height_m: 8,
   length_m: 250,
   bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 245 },
+  features: [
+    { at: [34, 39, 44], up_m: 0.3 },
+    { at: [49, 54], up_m: 0.3 },
+    { at: [74, 79], up_m: 0.3 },
+    { at: [89, 94], up_m: 0.3 },
+    { at: [114, 119], up_m: 0.3 },
+    { at: [129, 134], up_m: 0.3 },
+    { at: [154, 159], up_m: 0.3 },
+    { at: [169, 174], up_m: 0.3 },
+    { at: [194, 199], up_m: 0.3 },
+    { at: [209, 214], up_m: 0.3 },
+    { at: [234, 239], up_m: 0.3 },
+  ],
 };
 
 export const JUNKYARD: Track = {
@@ -72,7 +114,113 @@ export const JUNKYARD: Track = {
   wall_height_m: 8,
   length_m: 350,
   bumps: { seed: 1, height_m: 0.08, spacing_m: 1, from_m: 12, to_m: 345 },
+  features: [
+    { at: [50], up_m: 0.3, along_m: 2 },
+    { at: [68, 72], up_m: 0.15 },
+    { at: [85, 90, 95], up_m: 0.08 },
+    { at: [122], up_m: 0.35, along_m: 3 },
+    { at: [148, 152], up_m: 0.1 },
+    { at: [154, 158], up_m: 0.1 },
+    { at: [160, 166], up_m: 0.1 },
+    { at: [194], up_m: 0.3, along_m: 2 },
+    { at: [210, 215], up_m: 0.15 },
+    { at: [242], up_m: 0.35, along_m: 3 },
+    { at: [265, 270, 275], up_m: 0.08 },
+    { at: [298], up_m: 0.3, along_m: 2 },
+    { at: [316, 320], up_m: 0.15 },
+    { at: [341], up_m: 0.3, along_m: 2 },
+  ],
 };
 
+export const CANYON: Track = {
+  id: 'canyon',
+  // The points 1.4 m apart before 235 and 316 keep bumps off the last metres of the hardest ramps.
+  points: [
+    [-3, 0], [14, 0],
+    [30, 0], [36, 0.9], [38.4, 0.7],
+    [62, 0], [82, 0], [89, 1.3], [92, 1.1],
+    [112, 0.2], [122, 1.2], [134, 0.2], [150, 0.2], [158, 1.8], [162, 1.6],
+    [182, 0.4], [196, 0.4], [198, 0.7], [204, 0.7], [206, 0.4], [226, 0.4],
+    [232.2, 1.36], [233.6, 1.58], [235, 1.8], [240.4, 1.8],
+    [262, 0.6], [272, 1.6], [284, 0.6], [306, 0.6],
+    [313.2, 1.75], [314.6, 1.98], [316, 2.2], [321.5, 2.1],
+    [346, 0.8], [368, 0.8], [376, 1.9], [380.4, 1.8],
+    // run-out past the finish
+    [400, 1.2], [450, 1.2],
+  ],
+  gaps: [36, 89, 158, 235, 316, 376],
+  wall_height_m: 8,
+  length_m: 400,
+  bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 395 },
+  // A gap differs by the height of its rims and by where the far one stands; no left rim moves sideways.
+  features: [
+    { at: [36], up_m: 0.15 },
+    { at: [38.4], along_m: 0.3 },
+    { at: [62, 82], up_m: 0.15 },
+    { at: [89], up_m: 0.15 },
+    { at: [92], along_m: 0.3 },
+    { at: [122], up_m: 0.35, along_m: 2 },
+    { at: [158], up_m: 0.15 },
+    { at: [162], along_m: 0.3 },
+    { at: [232.2, 233.6, 235], up_m: 0.08 },
+    { at: [240.4], along_m: 0.2 },
+    { at: [272], up_m: 0.35, along_m: 2 },
+    { at: [313.2, 314.6, 316], up_m: 0.05 },
+    { at: [321.5], along_m: 0.2 },
+    { at: [346, 368], up_m: 0.15 },
+    { at: [376], up_m: 0.08 },
+    { at: [380.4], along_m: 0.3 },
+  ],
+};
+
+export const CLIFFS: Track = {
+  id: 'cliffs',
+  points: [
+    [-3, 0], [14, 0],
+    [26, 0], [29, 0.6], [32, 2.1], [35.4, 4.6], [39.4, 6], [51.4, 6], [53.4, 5.5], [54.3, 4.8], [57.3, 4],
+    [95.3, 3.5], [98.3, 4.1], [101.3, 5.6], [110.2, 12.1], [114.2, 13.5], [126.2, 13.5], [128.2, 13], [129.7, 11.8], [132.7, 11],
+    [172.7, 10.5], [175.7, 11.6], [213.4, 39.1], [217.4, 40.5], [229.4, 40.5], [231.4, 40], [233.6, 38.3], [236.6, 37.5],
+    [292.6, 36], [295.6, 36.6], [298.6, 38.1], [303.4, 41.6], [307.4, 43], [319.4, 43], [321.4, 42.5], [322.9, 41.3], [325.9, 40.5],
+    [369.9, 40], [372.9, 40.6], [375.9, 42.1], [380.7, 45.6], [384.7, 47], [396.7, 47],
+    // run-out past the finish
+    [470, 47],
+  ],
+  wall_height_m: 8, length_m: 420,
+  bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 415 },
+  features: [
+    { at: [39.4, 51.4], up_m: 0.3 }, { at: [114.2, 126.2], up_m: 0.3 }, { at: [217.4, 229.4], up_m: 0.3 },
+    { at: [307.4, 319.4], up_m: 0.3 }, { at: [384.7, 396.7], up_m: 0.3 },
+  ],
+};
+
+export const MOON: Track = {
+  id: 'moon',
+  gravity_m_s2: 3.3,
+  points: [
+    [-3, 0], [14, 0], [28, 0],
+    [34, 1.4], [41, -2.1], [48, -4], [60, -4], [67, -2.1], [74, 1.4], [80, 0], [102, 0],
+    [108, 1.4], [115, -2.1], [122, -4], [134, -4], [141, -2.1], [148, 1.4], [154, 0], [176, 0],
+    [182, 1.4], [189, -2.1], [196, -4], [208, -4], [215, -2.1], [222, 1.4], [228, 0], [250, 0],
+    [256, 1.4], [263, -2.1], [270, -4], [282, -4], [289, -2.1], [296, 1.4], [302, 0], [324, 0],
+    [330, 1.4], [337, -2.1], [344, -4], [356, -4], [363, -2.1], [370, 1.4], [376, 0], [398, 0],
+    [404, 1.4], [411, -2.1], [418, -4], [430, -4], [437, -2.1], [444, 1.4], [450, 0], [472, 0],
+    // run-out past the finish
+    [550, 0],
+  ],
+  wall_height_m: 8, length_m: 500,
+  bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 495 },
+  // Six craters: each rim by 0.2 m, each floor by 0.3 m and 1 m sideways.
+  features: [
+    { at: [34], up_m: 0.2 }, { at: [48, 60], up_m: 0.3, along_m: 1 }, { at: [74], up_m: 0.2 },
+    { at: [108], up_m: 0.2 }, { at: [122, 134], up_m: 0.3, along_m: 1 }, { at: [148], up_m: 0.2 },
+    { at: [182], up_m: 0.2 }, { at: [196, 208], up_m: 0.3, along_m: 1 }, { at: [222], up_m: 0.2 },
+    { at: [256], up_m: 0.2 }, { at: [270, 282], up_m: 0.3, along_m: 1 }, { at: [296], up_m: 0.2 },
+    { at: [330], up_m: 0.2 }, { at: [344, 356], up_m: 0.3, along_m: 1 }, { at: [370], up_m: 0.2 },
+    { at: [404], up_m: 0.2 }, { at: [418, 430], up_m: 0.3, along_m: 1 }, { at: [444], up_m: 0.2 },
+  ],
+};
+
+export const gravityOf = (track: Track): number => track.gravity_m_s2 ?? PHYSICS.gravity_m_s2;
+
 /** In the order they unlock: finishing one opens the next. */
-export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD];
+export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD, CANYON, CLIFFS, MOON];

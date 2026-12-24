@@ -66,7 +66,7 @@ describe('part table', () => {
     });
   });
 
-  it('builds on a 12 x 8 grid of 0.5 m cells', () => {
-    expect(GRID).toEqual({ width: 12, height: 8, cell_m: 0.5 });
+  it('builds on a 24 x 12 grid of 0.5 m cells', () => {
+    expect(GRID).toEqual({ width: 24, height: 12, cell_m: 0.5 });
   });
 });

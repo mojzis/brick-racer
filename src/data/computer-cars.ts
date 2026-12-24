@@ -3,7 +3,7 @@ import type { Blueprint } from '../sim/geometry';
 import type { PartId } from './parts';
 
 type Placed = readonly [PartId, x: number, y: number];
-type Tier = 'small' | 't1' | 't2';
+type Tier = 'small' | 't1' | 't2' | 't3';
 
 /** The wheels, motor and battery of a build. */
 interface Drive {
@@ -34,6 +34,8 @@ const wing = (drive: Drive) => {
   const extras: Placed[] = [['wing-t1', 2, 2], ['bumper-t1', 8, 1]];
   return build(drive, [...bricks([2, 1], [4, 1], [6, 1]), ...extras], [2, 7], 3, 7)(5);
 };
+/** A `six` with a wing in its free cell. */
+const winged = (car: Blueprint, id: PartId): Blueprint => ({ parts: [...car.parts, { id, x: 4, y: 2 }] });
 
 const of = (wheel: Tier, motor: Tier, battery: Tier): Drive => ({ wheel, motor, battery });
 
@@ -53,5 +55,20 @@ export const COMPUTER_CARS: Readonly<Record<string, readonly Blueprint[]>> = {
     long(of('t1', 'small', 't2')),
     six(of('t2', 'small', 't2')),
     wing(of('t2', 't1', 't1')),
+  ],
+  canyon: [
+    long(of('t2', 't1', 't2')),
+    six(of('t2', 't2', 't2')),
+    wing(of('t3', 't2', 't2')),
+  ],
+  cliffs: [
+    six(of('t1', 't2', 't3')),
+    six(of('t2', 't2', 't2')),
+    six(of('t3', 't3', 't3')),
+  ],
+  moon: [
+    winged(six(of('t1', 'small', 't3')), 'wing-t1'),
+    wing(of('t2', 'small', 't3')),
+    winged(six(of('t3', 't1', 't3')), 'wing-t2'),
   ],
 };

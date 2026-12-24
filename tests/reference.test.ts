@@ -1,12 +1,12 @@
-/** Reference cases C1 to C4 and C6 (docs/pitches/v1.md) on track 1 with the bot driver. */
+/** Reference cases C1 to C4 and C6 (docs/pitches/v1.md, C6: docs/pitch.md) on track 1 with the bot driver. */
 import { describe, expect, it } from 'vitest';
-import { PRICES } from '../src/data/economy';
 import { MEADOW, type Track } from '../src/data/tracks';
 import { coinsFor } from '../src/game/coins';
 import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
 import { createRace, type Race } from '../src/sim/race';
 import { LOW, REF, TALL, UPGRADED } from './cars';
+import { expectC6Coins } from './economy-bounds';
 
 // Track 1 is 200 m long.
 const QUARTER_M = 50;
@@ -53,14 +53,8 @@ describe('C3 top-heavy tips', () => {
   });
 });
 
-const cheapest = (tier: 0 | 1 | 2) => Math.min(...Object.values(PRICES).map((p) => p[tier]));
-
 function expectC6(track: Track) {
-  const coins = coinsFor(runBot(REF, track)).total;
-  expect(coins).toBeGreaterThanOrEqual(cheapest(0));
-  expect(coins).toBeLessThan(cheapest(2));
-  // Three such runs buy the tier-1 motor and both tier-1 wheels.
-  expect(3 * coins).toBeGreaterThanOrEqual(PRICES.motor[0] + 2 * PRICES.wheel[0]);
+  expectC6Coins(coinsFor(runBot(REF, track)).total);
 }
 
 it('C6 one starter run buys something, but nothing of tier 3', () => {

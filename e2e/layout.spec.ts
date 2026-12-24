@@ -87,8 +87,8 @@ test('tray pages: the arrows show every kind exactly once', async ({ page }) => 
 test('tray pages: a part from the last page is dragged in by mouse and finger', async ({ page }) => {
   const problems = await open(page, own(IDS));
   await walk(page);
-  await add(page, mouseDrag, 'rocket-t3', 0, 0);
-  await add(page, touchDrag, 'rocket-t2', 1, 0);
+  await add(page, mouseDrag, 'rocket-t3', 7, 0);
+  await add(page, touchDrag, 'rocket-t2', 8, 0);
   expect((await blueprint(page)).map((p) => p.id)).toEqual(['rocket-t3', 'rocket-t2']);
   // A used-up kind keeps its slot.
   expect(await shown(page)).toEqual(['rocket-t2', 'rocket-t3']);
@@ -133,7 +133,7 @@ test('tray pages: the arrows do nothing during a drag', async ({ page }) => {
   await touch(page, 'Start', from, arrow);
   await touch(page, 'End', arrow);
   await expect(page.locator('#tray')).toHaveAttribute('data-page', '0');
-  const to = await cell(page, 4, 1);
+  const to = await cell(page, 11, 1);
   await touchMoves(page, from, to);
   await touch(page, 'End', { ...to, id: 1 });
   expect(await blueprint(page)).toHaveLength(1);
@@ -203,14 +203,14 @@ const names = async (page: Page, selector: string, attribute: string) =>
 async function expectGarage(page: Page, width: number, height: number, minCell: number) {
   const slots = await names(page, '[data-tray]:visible', 'data-tray');
   const arrows = (await page.locator('#tray-arrows').isVisible()) ? ['#tray-prev', '#tray-next'] : [];
-  const all = await boxes(page, [...slots, ...arrows, '#to-shop', '#to-settings', '#race']);
+  const all = await boxes(page, [...slots, ...arrows, '#to-shop', '#to-settings', '#race', '#zoom-out', '#zoom-in']);
+  const [grid] = await boxes(page, ['#grid-view']);
   const d = await page.locator('#stage').evaluate((el) => ({ ...(el as HTMLElement).dataset }));
   const side = Number(d.gridCell);
   expect(side, `cell at ${width}`).toBeGreaterThanOrEqual(minCell);
-  const grid = { x: Number(d.gridLeft), y: Number(d.gridTop), width: side * 12, height: side * 8 };
   expectTargets(all, width, height);
-  expectApart([{ name: 'grid', ...grid }, ...all], width, height);
-  await expectStill(page, '[data-screen="garage"] .side button');
+  expectApart([grid!, ...all], width, height);
+  await expectStill(page, '[data-screen="garage"] button');
   await expectContained(page, '#to-shop, #race');
 }
 
@@ -247,7 +247,7 @@ test('new screens layout: the shop with a card selected', async ({ page }) => {
   const problems = await openSaved(page, saveText(99999, { 'motor-t3': 99, 'wheel-t1': 98 }));
   await page.locator('#to-shop').click();
   // 99 is the most that can be owned.
-  await expect(page.locator(card('motor-t3'))).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(card('motor-t3'))).toHaveAttribute('data-refused', 'true');
   await openSaved_(page, saveText(99999));
   await page.locator('#to-shop').click();
   await page.locator(`${card('motor-t3')} .pick`).click();

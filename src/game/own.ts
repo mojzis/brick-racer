@@ -3,7 +3,7 @@ import { findPart } from '../sim/geometry';
 import type { PartId } from '../data/parts';
 import type { GarageState } from './garage';
 
-/** The most of one part that can be owned; more than the grid holds. */
+/** The most of one part that can be owned. The grid holds more of the small ones. */
 export const MOST_OWNED = 99;
 
 /** Unknown ids and bad counts are ignored; undefined if nothing is left. */

@@ -84,7 +84,7 @@ test('shop cards: 22 parts with their prices, dimmed above the coins', async ({ 
   for (const [id, price] of Object.entries(PRICES)) {
     const dear = price > 200;
     await expect(page.locator(card(id))).toHaveAttribute('data-price', String(price));
-    await expect(page.locator(card(id))).toHaveAttribute('aria-disabled', String(dear));
+    await expect(page.locator(card(id))).toHaveAttribute('data-refused', String(dear));
     await expect(page.locator(`${card(id)} .pick .price`)).toHaveText(String(price));
     expect(await opacity(page, `${card(id)} .picture`), id).toBeCloseTo(dear ? 0.35 : 1);
     expect(await opacity(page, `${card(id)} .pick .price`), id).toBe(1);
@@ -117,8 +117,8 @@ test('shop cards: two taps buy one part, which can be built in', async ({ page, 
   await press(page, '#shop-back', isMobile);
   await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '110');
   expect((await counts(page))['wheel-t1']).toBe(1);
-  await add(page, dragFor(isMobile), 'wheel-t1', 2, 0);
-  expect(await blueprint(page)).toEqual([{ id: 'wheel-t1', x: 2, y: 0 }]);
+  await add(page, dragFor(isMobile), 'wheel-t1', 9, 0);
+  expect(await blueprint(page)).toEqual([{ id: 'wheel-t1', x: 9, y: 0 }]);
 
   // Leaving the shop forgot the selection.
   await press(page, '#to-shop', isMobile);
@@ -201,7 +201,7 @@ test('shop cards: Enter buys once however long it is held, down to 0 coins', asy
   expect(await coins(page)).toBe(0);
   expect(await owned(page, 'wheel-t1')).toBe(3);
   await expect(page.locator('[data-buy]:visible')).toHaveCount(0);
-  await expect(page.locator(card('wheel-t1'))).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(card('wheel-t1'))).toHaveAttribute('data-refused', 'true');
   expect(problems).toEqual([]);
 });
 
@@ -214,8 +214,8 @@ test('shop pair: two wheels in one visit, and both are built in', async ({ page,
   expect(await owned(page, 'wheel-t1')).toBe(2);
 
   await press(page, '#shop-back', isMobile);
-  await add(page, dragFor(isMobile), 'wheel-t1', 2, 0);
-  await add(page, dragFor(isMobile), 'wheel-t1', 3, 0);
+  await add(page, dragFor(isMobile), 'wheel-t1', 9, 0);
+  await add(page, dragFor(isMobile), 'wheel-t1', 10, 0);
   expect((await blueprint(page)).map((p) => p.id)).toEqual(['wheel-t1', 'wheel-t1']);
   expect(problems).toEqual([]);
 });
@@ -316,7 +316,8 @@ test('shop cards: the picture of a selected card stays in place and clear of buy
 test('whole loop: build, race, buy, build in, reload and race again', async ({ page, isMobile }) => {
   test.setTimeout(180_000);
   const drag = dragFor(isMobile);
-  const problems = await openSaved(page, saveText(0));
+  // With what one starter run pays, just enough for a wheel.
+  const problems = await openSaved(page, saveText(30));
   await build(page, drag);
   const raceUntilEmpty = async () => {
     await startRace(page, (selector) => press(page, selector, isMobile));
@@ -331,21 +332,151 @@ test('whole loop: build, race, buy, build in, reload and race again', async ({ p
   };
 
   const won = await raceUntilEmpty();
-  expect(won).toBeGreaterThanOrEqual(90);
+  expect(won).toBeGreaterThanOrEqual(60);
   await press(page, '#to-shop', isMobile);
   await purchase(page, 'wheel-t1', isMobile);
   await press(page, '#shop-back', isMobile);
 
-  await drag(page, await cell(page, 2, 0, 'wheel-small'), await slot(page, 'seat'));
-  await add(page, drag, 'wheel-t1', 2, 0);
+  await drag(page, await cell(page, 9, 0, 'wheel-small'), await slot(page, 'seat'));
+  await add(page, drag, 'wheel-t1', 9, 0);
   const built = await blueprint(page);
   expect(built).toHaveLength(REF.length);
 
   await page.reload({ waitUntil: 'networkidle' });
   await freeze(page);
   expect(await blueprint(page)).toEqual(built);
-  await expect(page.locator('#to-shop')).toHaveAttribute('data-value', String(won - 90));
+  await expect(page.locator('#to-shop')).toHaveAttribute('data-value', String(30 + won - 90));
   await raceUntilEmpty();
-  expect(await value(page, '#to-shop')).toBeGreaterThan(won - 90);
+  expect(await value(page, '#to-shop')).toBeGreaterThan(30 + won - 90);
+  expect(problems).toEqual([]);
+});
+
+/** What the panel says of the selected part. */
+const info = (page: Page) =>
+  page.locator('#shop-info').evaluate((panel) => ({
+    part: panel.dataset.for,
+    line: panel.querySelector('.line')?.textContent,
+    pictures: panel.querySelectorAll('.key canvas').length,
+    stats: [...panel.querySelectorAll<HTMLElement>('[data-stat]')].map(({ dataset }) => [
+      dataset.stat,
+      Number(dataset.share).toFixed(3),
+      dataset.best === undefined ? null : Number(dataset.best).toFixed(3),
+    ]),
+    bars: panel.querySelectorAll('.fill').length,
+  }));
+const EMPTY = { part: undefined, line: undefined, pictures: 0, stats: [], bars: 0 };
+
+/** Taps the middle of a part of the page, whether it can be bought or not. */
+async function tapAt(page: Page, at: { x: number; y: number }, isMobile: boolean): Promise<void> {
+  if (isMobile) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+}
+
+test('C17 R16 shop captions: the first tap shows name, bars, best owned and line, and buys nothing', async ({
+  page,
+  isMobile,
+}) => {
+  const problems = await shop(page, 1000, isMobile);
+  await expect(page.locator(`${card('motor-t1')} .pick .name`)).toHaveText('Motor');
+  expect(await info(page)).toEqual(EMPTY);
+  const before = await stored(page);
+
+  await press(page, card('motor-t1'), isMobile);
+  expect(await info(page)).toEqual({
+    part: 'motor-t1',
+    line: 'Faster, but uses more battery',
+    pictures: 2,
+    stats: [
+      ['speed', '0.714', '0.524'],
+      ['power', '0.486', '0.286'],
+      ['drain', '0.650', '0.500'],
+    ],
+    bars: 6,
+  });
+  await expect(page.locator('#shop-info .line')).toBeVisible();
+  await expect(page.locator(`${card('motor-t1')} .name:visible`)).toHaveText('Motor');
+  await expect(page.locator('[data-stat="drain"]')).toHaveAttribute(
+    'aria-label',
+    'Battery use: 65 %, your best: 50 %',
+  );
+  expect(await coins(page)).toBe(1000);
+  expect(await owned(page, 'motor-t1')).toBe(0);
+  expect(await stored(page)).toBe(before);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await freeze(page);
+  expect(await stored(page)).toBe(before);
+  await press(page, '#to-shop', isMobile);
+  expect(await coins(page)).toBe(1000);
+  expect(await owned(page, 'motor-t1')).toBe(0);
+  expect(await info(page)).toEqual(EMPTY);
+  expect(problems).toEqual([]);
+});
+
+test('C17 R16 shop captions: one row of bars with none of the kind owned', async ({ page, isMobile }) => {
+  const problems = await shop(page, 1000, isMobile);
+  await press(page, card('spring-t2'), isMobile);
+  expect(await info(page)).toEqual({
+    part: 'spring-t2',
+    line: 'Put a wheel under for a soft ride',
+    pictures: 1,
+    stats: [['softness', '0.740', null]],
+    bars: 1,
+  });
+  // Leaving forgets it.
+  await press(page, '#shop-back', isMobile);
+  await press(page, '#to-shop', isMobile);
+  expect(await info(page)).toEqual(EMPTY);
+  expect(problems).toEqual([]);
+});
+
+test('C17 R16 shop captions: a dear card can be looked at but not bought', async ({ page, isMobile }) => {
+  const problems = await shop(page, 0, isMobile);
+  const dear = page.locator(card('motor-t3'));
+  const box = (await dear.boundingBox())!;
+  const pick = page.locator(`${card('motor-t3')} .pick`);
+  // It works, so nothing may call it disabled; its name tells the state.
+  await expect(pick).toBeEnabled();
+  await expect(pick).toHaveAccessibleName("Super motor, 1000 coins, 0 owned, can't be bought now");
+  await press(page, `${card('motor-t3')} .pick`, isMobile);
+  await expect(dear).toHaveAttribute('data-selected');
+  await expect(dear).toHaveAttribute('data-refused', 'true');
+  expect((await info(page)).part).toBe('motor-t3');
+  await expect(page.locator(`${card('motor-t3')} .pick .price`)).toBeVisible();
+  await expect(page.locator(`${card('motor-t3')} .pick .name`)).toBeVisible();
+  const border = (id: string) =>
+    page.locator(`${card(id)} .pick`).evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(await border('motor-t3')).toBe('rgb(61, 125, 232)');
+
+  await run(page, 450);
+  await expect(page.locator('[data-buy]:visible')).toHaveCount(0);
+  await tapAt(page, { x: box.x + box.width / 2, y: box.y + box.height - 24 }, isMobile);
+  await run(page, 450);
+  await page.locator(`${card('motor-t3')} .pick`).focus();
+  await page.keyboard.press('Enter');
+  expect(await coins(page)).toBe(0);
+  expect(await owned(page, 'motor-t3')).toBe(0);
+  await expect(dear).toHaveAttribute('data-selected');
+  expect(problems).toEqual([]);
+});
+
+test('C17 R16 shop captions: a purchase updates the best owned bars and the panel stays', async ({
+  page,
+  isMobile,
+}) => {
+  // Enough for one.
+  const problems = await shop(page, 200, isMobile);
+  await purchase(page, 'motor-t1', isMobile);
+  expect(await coins(page)).toBe(20);
+  const after = await info(page);
+  expect(after.part).toBe('motor-t1');
+  expect(after.stats).toEqual([
+    ['speed', '0.714', '0.714'],
+    ['power', '0.486', '0.486'],
+    ['drain', '0.650', '0.650'],
+  ]);
+  await expect(page.locator(card('motor-t1'))).toHaveAttribute('data-selected');
+  await expect(page.locator('[data-buy]:visible')).toHaveCount(0);
+  await expect(page.locator(`${card('motor-t1')} .pick .price`)).toBeVisible();
   expect(problems).toEqual([]);
 });

@@ -1,5 +1,6 @@
 /** R8 and R10: picking a track, opening the next one, and the records. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { PALETTE } from '../src/render/palette';
 import {
   boxes,
   build,
@@ -29,7 +30,7 @@ import {
   type Box,
 } from './helpers';
 
-const IDS = ['meadow', 'hills', 'junkyard'];
+const IDS = ['meadow', 'hills', 'junkyard', 'canyon', 'cliffs', 'moon'];
 const UPGRADE: [string, string, string] = ['wheel-t1', 'motor-t1', 'battery-small'];
 
 const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`);
@@ -37,24 +38,35 @@ const locked = (page: Page) =>
   page.locator('[data-track][data-locked]').evaluateAll((cards) =>
     cards.map((c) => (c as HTMLElement).dataset.track),
   );
+/** The finish pays `coins` on an open card: pill and label. */
+async function expectPay(page: Page, id: string, coins: number): Promise<void> {
+  const pill = page.locator(`${trackCard(id)} .finish-pay`);
+  await expect(pill).toBeVisible();
+  await expect(pill).toHaveText(`+${coins}`);
+  const label = new RegExp(`\\. Finish pays ${coins} coins$`);
+  await expect(page.locator(trackCard(id))).toHaveAttribute('aria-label', label);
+}
 const opacity = (page: Page, id: string) =>
   page.locator(`${trackCard(id)} canvas`).evaluate((el) => Number(getComputedStyle(el).opacity));
 
-test('track picker: a new game has three cards and only the meadow open', async ({
+test('track picker: a new game has six cards and only the meadow open', async ({
   page,
   isMobile,
 }) => {
   const problems = await open(page);
   await build(page, dragFor(isMobile));
   await press(page, '#race', isMobile);
-  await expect(page.locator('[data-track]')).toHaveCount(3);
-  expect(await locked(page)).toEqual(['hills', 'junkyard']);
-  for (const id of ['hills', 'junkyard']) {
+  await expect(page.locator('[data-track]')).toHaveCount(6);
+  expect(await locked(page)).toEqual(IDS.slice(1));
+  for (const id of IDS.slice(1)) {
     await expect(page.locator(trackCard(id))).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator(`${trackCard(id)} .lock`)).toBeVisible();
     expect(await opacity(page, id)).toBeLessThan(await opacity(page, 'meadow'));
+    await expect(page.locator(`${trackCard(id)} .finish-pay`)).toBeHidden();
+    await expect(page.locator(trackCard(id))).not.toHaveAttribute('aria-label', /Finish pays/);
   }
   await expect(page.locator(`${trackCard('meadow')} .lock`)).toBeHidden();
+  await expectPay(page, 'meadow', 50);
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute('data-best-m', '');
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute('data-best-s', '');
 
@@ -65,6 +77,35 @@ test('track picker: a new game has three cards and only the meadow open', async 
   await expect(screen(page, 'tracks')).toBeVisible();
   await expect(screen(page, 'race')).toBeHidden();
   expect(problems).toEqual([]);
+});
+
+test('R12 track picker: the moon shows shallow craters, and the cliffs stay steep', async ({ page }) => {
+  await open(page);
+  /** Height between the highest and the lowest point of the drawn surface, as a share of the picture. */
+  const spans = (id: string, light: string) =>
+    page.locator(`${trackCard(id)} canvas`).evaluate((el, light) => {
+      const { width, height } = el as HTMLCanvasElement;
+      const { data } = (el as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height);
+      const rgb = [1, 3, 5].map((i) => parseInt(light.slice(i, i + 2), 16));
+      const tops: number[] = [];
+      for (let x = 0; x < width; x++) {
+        for (let y = 0; y < height; y++) {
+          const at = (y * width + x) * 4;
+          if (rgb.some((c, k) => c !== data[at + k])) continue;
+          tops.push(y);
+          break;
+        }
+      }
+      return { columns: tops.length / width, share: (Math.max(...tops) - Math.min(...tops)) / height };
+    }, light);
+  const moon = await spans('moon', PALETTE.moon.turf.light);
+  expect(moon.columns).toBeGreaterThan(0.8);
+  expect(moon.share).toBeGreaterThan(0.12);
+  expect(moon.share).toBeLessThan(0.25);
+  const cliffs = await spans('cliffs', PALETTE.cliffs.turf.light);
+  expect(cliffs.columns).toBeGreaterThan(0.8);
+  expect(cliffs.share).toBeGreaterThan(0.5);
+  expect(cliffs.share).toBeLessThan(0.6);
 });
 
 test('track picker: a quick double tap starts nothing, and back leaves the garage as it was', async ({
@@ -118,7 +159,7 @@ test('track unlock: finishing the meadow opens the hills, also after a quick rel
   test.setTimeout(120_000);
   const problems = await openSaved(page, carSave(UPGRADE, { best_m: { meadow: 199 } }));
   await press(page, '#race', isMobile);
-  expect(await locked(page)).toEqual(['hills', 'junkyard']);
+  expect(await locked(page)).toEqual(IDS.slice(1));
   await waitForCards(page);
   await press(page, trackCard('meadow'), isMobile);
   await page.keyboard.down('ArrowRight');
@@ -133,11 +174,13 @@ test('track unlock: finishing the meadow opens the hills, also after a quick rel
   await freeze(page);
   await expect(page.locator('#to-shop')).toHaveAttribute('data-value', String(saved.coins));
   await press(page, '#race', isMobile);
-  expect(await locked(page)).toEqual(['junkyard']);
+  expect(await locked(page)).toEqual(IDS.slice(2));
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute(
     'data-best-s',
     String(saved.best_s.meadow),
   );
+  await expectPay(page, 'meadow', 20);
+  await expectPay(page, 'hills', 50);
 
   // The hills are longer: the same car passes 200 m there and does not finish.
   await waitForCards(page);
@@ -154,10 +197,12 @@ test('track unlock: an older save with a finished meadow opens the hills without
 }) => {
   const problems = await openSaved(page, carSave(UPGRADE, { best_m: { meadow: 200 } }));
   await press(page, '#race', isMobile);
-  expect(await locked(page)).toEqual(['junkyard']);
+  expect(await locked(page)).toEqual(IDS.slice(2));
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute('data-best-m', '200');
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute('data-best-s', '');
   await expect(page.locator(trackCard('meadow'))).toContainText('–');
+  await expectPay(page, 'meadow', 20);
+  await expectPay(page, 'hills', 50);
   expect(problems).toEqual([]);
 });
 
@@ -254,6 +299,27 @@ async function atEverySize(
   await tall.context.close();
 }
 
+/** The pill of each of these cards lies inside its picture, left of the drawn finish flag. */
+async function expectPills(page: Page, ids: string[]): Promise<void> {
+  const { width, height } = page.viewportSize()!;
+  await expect(page.locator('.finish-pay:visible')).toHaveCount(ids.length);
+  for (const id of ids) {
+    const note = `pill of ${id} at ${width} x ${height}`;
+    const view = (await page.locator(`${trackCard(id)} canvas`).boundingBox())!;
+    const pill = (await page.locator(`${trackCard(id)} .finish-pay`).boundingBox())!;
+    expect(pill.x, note).toBeGreaterThanOrEqual(view.x);
+    expect(pill.y, note).toBeGreaterThanOrEqual(view.y);
+    expect(pill.y + pill.height, note).toBeLessThanOrEqual(view.y + view.height);
+    // The flag ends 10 m before the right edge and is an eighth of the picture wide.
+    expect(pill.x + pill.width, note).toBeLessThanOrEqual(view.x + view.width * 0.8);
+  }
+}
+
+/** Every track open; the moon is not finished yet. */
+const ALL_OPEN = carSave(UPGRADE, {
+  best_m: { meadow: 200, hills: 250, junkyard: 350, canyon: 400, cliffs: 420 },
+});
+
 test('track screens layout: the picker', async ({ page, browser, baseURL }) => {
   const save = carSave(UPGRADE, {
     best_m: { meadow: 200, hills: 224.4 },
@@ -274,8 +340,90 @@ test('track screens layout: the picker', async ({ page, browser, baseURL }) => {
         const off = view.x + view.width / 2 - (card.x + card.width / 2);
         expect(Math.abs(off), `picture of ${id}`).toBeLessThan(2);
       }
+      await expectPills(on, ['meadow', 'hills']);
     },
   );
+});
+
+/** The longest numbers on each card. */
+async function fillPicker(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const card of document.querySelectorAll('#track-cards [data-track]')) {
+      const [far, fast] = card.querySelectorAll('.record span');
+      [far!.textContent, fast!.textContent] = ['500 m', '144.8 s'];
+    }
+  });
+}
+
+/** Six open cards, each with its picture and both numbers whole inside it. */
+async function expectSixCards(page: Page): Promise<void> {
+  const ids = await page
+    .locator('[data-track]')
+    .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.track!));
+  expect(ids).toHaveLength(6);
+  await expectFits(page, ['#tracks-back', ...ids.map(trackCard)]);
+  await expectPills(page, ids);
+  const { width, height } = page.viewportSize()!;
+  for (const id of ids) {
+    const note = `${id} at ${width} x ${height}`;
+    const card = (await page.locator(trackCard(id)).boundingBox())!;
+    const view = (await page.locator(`${trackCard(id)} canvas`).boundingBox())!;
+    expect(view.height, note).toBeGreaterThanOrEqual(56);
+    const texts = await page.locator(`${trackCard(id)} .record`).evaluateAll((rows) =>
+      rows.map((row) => {
+        const range = document.createRange();
+        range.selectNodeContents(row);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+    expect(texts).toHaveLength(2);
+    for (const text of texts) {
+      expect(text.left, note).toBeGreaterThanOrEqual(card.x + 2);
+      expect(text.right, note).toBeLessThanOrEqual(card.x + card.width - 2);
+      expect(text.top, note).toBeGreaterThanOrEqual(view.y + view.height - 1);
+      expect(text.bottom, note).toBeLessThanOrEqual(card.y + card.height - 2);
+    }
+  }
+}
+
+test('R12 track screens layout: six cards with the longest numbers', async ({ page, browser, baseURL }) => {
+  await atEverySize(
+    { page, browser, baseURL },
+    async (on) => {
+      await open(on);
+      await seed(on, ALL_OPEN);
+      await on.locator('#race').click();
+      await fillPicker(on);
+    },
+    async (on) => {
+      await expectSixCards(on);
+      if (on.viewportSize()!.width !== NARROW.width) return;
+      // Just wide enough for three columns: the narrowest pictures with the large font.
+      await on.setViewportSize({ width: 501, height: 900 });
+      await on.waitForFunction(() => window.innerWidth === 501);
+      await expectPills(on, IDS);
+    },
+  );
+});
+
+test('R12 track screens layout: six cards inside safe-area insets in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { left: 44, right: 44, bottom: 21 },
+  });
+  await open(page);
+  await seed(page, ALL_OPEN);
+  await page.locator('#race').click();
+  await fillPicker(page);
+  await expectSixCards(page);
+  for (const card of await page.locator('[data-track]').all()) {
+    const box = (await card.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(568 - 44);
+    expect(box.y + box.height).toBeLessThanOrEqual(320 - 21);
+  }
 });
 
 test('track screens layout: settings with the toggle and the confirmation', async ({

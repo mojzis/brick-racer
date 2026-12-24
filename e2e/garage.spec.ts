@@ -60,14 +60,14 @@ for (const [name, drag, type] of [
     await page.evaluate(() => {
       window.addEventListener('pointerdown', (e) => (document.body.dataset.pointer = e.pointerType));
     });
-    const before = await pixel(page, 4, 1);
+    const before = await pixel(page, 11, 1);
 
-    await add(page, drag, 'brick-2x1', 4, 1);
+    await add(page, drag, 'brick-2x1', 11, 1);
 
     await expect(page.locator('body')).toHaveAttribute('data-pointer', type);
-    expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 4, y: 1 }]);
+    expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 11, y: 1 }]);
     expect((await counts(page))['brick-2x1']).toBe(5);
-    expect(await pixel(page, 4, 1)).not.toBe(before);
+    expect(await pixel(page, 11, 1)).not.toBe(before);
     await expect(page.locator('#ghost')).toBeHidden();
     expect(problems).toEqual([]);
   });
@@ -76,10 +76,10 @@ for (const [name, drag, type] of [
 test('a part that overlaps or only touches a corner is refused', async ({ page, isMobile }) => {
   const problems = await open(page);
   const drag = dragFor(isMobile);
-  await add(page, drag, 'brick-2x1', 4, 1);
+  await add(page, drag, 'brick-2x1', 11, 1);
   const before = await state(page);
 
-  for (const [x, y] of [[4, 1], [8, 5], [6, 2]] as const) {
+  for (const [x, y] of [[11, 1], [15, 5], [13, 2]] as const) {
     await add(page, drag, 'brick-2x1', x, y);
     expect(await state(page), `drop at ${x},${y}`).toEqual(before);
   }
@@ -92,21 +92,21 @@ test('a placed part moves, stays on a refused move and goes back to the tray', a
 }) => {
   const problems = await open(page);
   const drag = dragFor(isMobile);
-  await add(page, drag, 'brick-2x1', 4, 1);
-  await add(page, drag, 'motor-small', 4, 2);
-  const brick = { id: 'brick-2x1', x: 4, y: 1 };
+  await add(page, drag, 'brick-2x1', 11, 1);
+  await add(page, drag, 'motor-small', 11, 2);
+  const brick = { id: 'brick-2x1', x: 11, y: 1 };
 
-  await drag(page, await cell(page, 4, 2, 'motor-small'), await cell(page, 6, 1, 'motor-small'));
-  expect(await blueprint(page)).toEqual([brick, { id: 'motor-small', x: 6, y: 1 }]);
+  await drag(page, await cell(page, 11, 2, 'motor-small'), await cell(page, 13, 1, 'motor-small'));
+  expect(await blueprint(page)).toEqual([brick, { id: 'motor-small', x: 13, y: 1 }]);
   const moved = await state(page);
 
   // Onto the brick, then onto nothing.
-  for (const [x, y] of [[4, 1], [9, 6]] as const) {
-    await drag(page, await cell(page, 6, 1, 'motor-small'), await cell(page, x, y, 'motor-small'));
+  for (const [x, y] of [[11, 1], [16, 6]] as const) {
+    await drag(page, await cell(page, 13, 1, 'motor-small'), await cell(page, x, y, 'motor-small'));
     expect(await state(page)).toEqual(moved);
   }
 
-  await drag(page, await cell(page, 6, 1, 'motor-small'), await slot(page, 'seat'));
+  await drag(page, await cell(page, 13, 1, 'motor-small'), await slot(page, 'seat'));
   expect(await blueprint(page)).toEqual([brick]);
   expect((await counts(page))['motor-small']).toBe(1);
   expect(problems).toEqual([]);
@@ -115,10 +115,10 @@ test('a placed part moves, stays on a refused move and goes back to the tray', a
 test('nothing happens when dragging from an empty slot', async ({ page, isMobile }) => {
   const problems = await open(page);
   const drag = dragFor(isMobile);
-  await add(page, drag, 'seat', 5, 2);
+  await add(page, drag, 'seat', 12, 2);
   const before = await state(page);
 
-  await drag(page, await slot(page, 'seat'), await cell(page, 6, 2, 'seat'));
+  await drag(page, await slot(page, 'seat'), await cell(page, 13, 2, 'seat'));
 
   expect(await state(page)).toEqual(before);
   await expect(page.locator('#ghost')).toBeHidden();
@@ -134,10 +134,10 @@ test('Race needs every required part', async ({ page, isMobile }) => {
 
   const tray = () => slot(page, 'brick-2x1');
   for (const [kind, taken] of [
-    ['seat', [['seat', 5, 2]]],
-    ['motor', [['motor-small', 3, 2]]],
-    ['battery', [['battery-small', 7, 2]]],
-    ['wheel', [['wheel-small', 2, 0], ['wheel-small', 7, 0]]],
+    ['seat', [['seat', 12, 2]]],
+    ['motor', [['motor-small', 10, 2]]],
+    ['battery', [['battery-small', 14, 2]]],
+    ['wheel', [['wheel-small', 9, 0], ['wheel-small', 14, 0]]],
   ] as const) {
     for (const [id, x, y] of taken) await drag(page, await cell(page, x, y, id), await tray());
     await expect(page.locator('#race')).toBeDisabled();
@@ -152,23 +152,23 @@ test('taking out the middle brick leaves the rest loose', async ({ page, isMobil
   const problems = await open(page);
   const drag = dragFor(isMobile);
   await build(page, drag);
-  const before = await pixel(page, 6, 1);
+  const before = await pixel(page, 13, 1);
 
-  await drag(page, await cell(page, 4, 1), await slot(page, 'brick-2x1'));
+  await drag(page, await cell(page, 11, 1), await slot(page, 'brick-2x1'));
 
   expect(await blueprint(page)).toHaveLength(7);
   expect(await looseNames(page)).toEqual([
-    'battery-small 7,2',
-    'brick-2x1 6,1',
-    'seat 5,2',
-    'wheel-small 7,0',
+    'battery-small 14,2',
+    'brick-2x1 13,1',
+    'seat 12,2',
+    'wheel-small 14,0',
   ]);
-  expect(await pixel(page, 6, 1)).not.toBe(before);
+  expect(await pixel(page, 13, 1)).not.toBe(before);
   await expect(page.locator('#race')).toBeDisabled();
   await expect(page.locator('#race [data-problem="loose"]')).toHaveCount(1);
   expect(await needs(page)).toEqual([]);
 
-  await add(page, drag, 'brick-2x1', 4, 1);
+  await add(page, drag, 'brick-2x1', 11, 1);
   expect(await looseNames(page)).toEqual([]);
   await expect(page.locator('#race')).toBeEnabled();
   expect(problems).toEqual([]);
@@ -199,6 +199,13 @@ test('Race shows the built car and back returns to the same garage', async ({ pa
 test('a tap just outside the grid keeps the part it grabs', async ({ page, isMobile }) => {
   const problems = await open(page);
   const drag = dragFor(isMobile);
+  /** To the left edge of the grid: a resize keeps the middle. */
+  const toLeft = async () => {
+    const empty = await cell(page, 8, 5);
+    const side = Number(await page.locator('#stage').getAttribute('data-grid-cell'));
+    await drag(page, empty, { x: empty.x + 7 * side, y: empty.y });
+  };
+  await toLeft();
   await add(page, drag, 'wheel-small', 0, 0);
   const before = await state(page);
   const grid = () =>
@@ -223,6 +230,7 @@ test('a tap just outside the grid keeps the part it grabs', async ({ page, isMob
     [863, 360, [2]],
   ] as const) {
     await resize(page, width, height);
+    await toLeft();
     const g = await grid();
     const at = await cell(page, 0, 0, 'wheel-small');
     for (const dy of below) {
@@ -235,7 +243,9 @@ test('a tap just outside the grid keeps the part it grabs', async ({ page, isMob
 
   // A short drag along the strip below the grid moves the part.
   await resize(page, 568, 320);
+  await toLeft();
   const g = await grid();
+  expect(g.left).toBeGreaterThan(0);
   const from = { x: g.left + g.side / 2, y: g.top + GRID_HEIGHT * g.side + 4 };
   await drag(page, from, { x: from.x + g.side, y: from.y });
   expect(await blueprint(page)).toEqual([{ id: 'wheel-small', x: 1, y: 0 }]);
@@ -253,21 +263,21 @@ test.describe('interrupted drags', () => {
   /** A brick on the grid; the state every interruption must leave alone. */
   async function start(page: Page) {
     const problems = await open(page);
-    await add(page, mouseDrag, 'brick-2x1', 4, 1);
+    await add(page, mouseDrag, 'brick-2x1', 11, 1);
     return { problems, before: await state(page) };
   }
 
   /** The next drag works. */
   async function expectWorking(page: Page, drag: Drag): Promise<void> {
     await expect(page.locator('#ghost')).toBeHidden();
-    await add(page, drag, 'motor-small', 4, 2);
+    await add(page, drag, 'motor-small', 11, 2);
     expect(await blueprint(page)).toHaveLength(2);
   }
 
   test('touchCancel changes nothing', async ({ page }) => {
     const { problems, before } = await start(page);
-    for (const from of [await slot(page, 'brick-2x1'), await cell(page, 4, 1)]) {
-      const to = await cell(page, 6, 1);
+    for (const from of [await slot(page, 'brick-2x1'), await cell(page, 11, 1)]) {
+      const to = await cell(page, 13, 1);
       await touch(page, 'Start', from);
       await touchMoves(page, from, to);
       await touch(page, 'Cancel');
@@ -279,11 +289,11 @@ test.describe('interrupted drags', () => {
 
   test('a second finger is ignored', async ({ page }) => {
     const { problems, before } = await start(page);
-    const from = await cell(page, 4, 1);
+    const from = await cell(page, 11, 1);
     const other = await slot(page, 'seat');
     await touch(page, 'Start', from);
     await touch(page, 'Start', from, other);
-    await touch(page, 'Move', from, await cell(page, 6, 1, 'seat'));
+    await touch(page, 'Move', from, await cell(page, 13, 1, 'seat'));
     await touch(page, 'End');
     expect(await state(page)).toEqual(before);
     await expectWorking(page, touchDrag);
@@ -293,7 +303,7 @@ test.describe('interrupted drags', () => {
   test('a resize cancels the drag', async ({ page }) => {
     const { problems, before } = await start(page);
     const size = page.viewportSize()!;
-    const from = await cell(page, 4, 1);
+    const from = await cell(page, 11, 1);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(2, 2, { steps: 3 });
@@ -310,10 +320,10 @@ test.describe('interrupted drags', () => {
 
   test('releasing outside the window counts as outside the grid', async ({ page }) => {
     const { problems } = await start(page);
-    await mouseDrag(page, await cell(page, 4, 1), { x: -40, y: -40 });
+    await mouseDrag(page, await cell(page, 11, 1), { x: -40, y: -40 });
     expect(await state(page)).toEqual({ parts: [], counts: STARTER });
     await expect(page.locator('#ghost')).toBeHidden();
-    await add(page, mouseDrag, 'brick-2x1', 4, 1);
+    await add(page, mouseDrag, 'brick-2x1', 11, 1);
     expect(await blueprint(page)).toHaveLength(1);
     expect(problems).toEqual([]);
   });
@@ -335,12 +345,12 @@ test('a phone in portrait shows the turn hint and keeps the car', async ({ brows
 
   await resize(page, viewport.height, viewport.width);
   await expect(hint).toBeHidden();
-  await add(page, touchDrag, 'brick-2x1', 4, 1);
+  await add(page, touchDrag, 'brick-2x1', 11, 1);
   await resize(page, viewport.width, viewport.height);
   await expect(hint).toBeVisible();
   await resize(page, viewport.height, viewport.width);
   await expect(hint).toBeHidden();
-  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 4, y: 1 }]);
+  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 11, y: 1 }]);
   expect(problems).toEqual([]);
   await context.close();
 });
@@ -365,6 +375,8 @@ test('nothing a finger drags on lets the browser take the gesture', async ({ pag
   for (const [selector, count] of [
     ['#stage', 1],
     ['.side', 1],
+    ['#zoom', 1],
+    ['#zoom button', 2],
     ['[data-tray]', 5],
     ['#rotate', 1],
   ] as const) {
@@ -379,10 +391,9 @@ test('nothing a finger drags on lets the browser take the gesture', async ({ pag
 /** Boxes of the grid and the controls, and how far the page can scroll. */
 function measure(page: Page) {
   return page.evaluate(() => {
-    const d = document.querySelector<HTMLElement>('#stage')!.dataset;
-    const side = Number(d.gridCell);
-    const grid = { x: Number(d.gridLeft), y: Number(d.gridTop), width: side * 12, height: side * 8 };
-    const controls = [...document.querySelectorAll('[data-tray], #race')].map((el) =>
+    const side = Number(document.querySelector<HTMLElement>('#stage')!.dataset.gridCell);
+    const grid = document.querySelector('#grid-view')!.getBoundingClientRect().toJSON();
+    const controls = [...document.querySelectorAll('[data-tray], #race, #zoom button')].map((el) =>
       el.getBoundingClientRect().toJSON(),
     );
     const root = document.documentElement;
@@ -396,10 +407,12 @@ function measure(page: Page) {
 }
 
 async function expectFits(page: Page, minCell: number): Promise<void> {
+  // A button still on its way up has a height like 47.99999.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)).then(() => {}));
   const m = await measure(page);
   expect(m.side).toBeGreaterThanOrEqual(minCell);
   expect(m.overflow).toEqual([0, 0]);
-  expect(m.boxes).toHaveLength(7);
+  expect(m.boxes).toHaveLength(9);
   m.boxes.forEach((a, i) => {
     expect(a.x).toBeGreaterThanOrEqual(0);
     expect(a.y).toBeGreaterThanOrEqual(0);
@@ -421,12 +434,12 @@ test('everything fits and is big enough to touch', async ({ page, isMobile }) =>
   await resize(page, 568, 320);
   await expectFits(page, 32);
   // The fullest Race button: every icon at once.
-  await add(page, mouseDrag, 'wheel-small', 0, 0);
-  await add(page, mouseDrag, 'wheel-small', 1, 0);
+  await add(page, mouseDrag, 'wheel-small', 7, 0);
+  await add(page, mouseDrag, 'wheel-small', 8, 0);
   await expect(page.locator('#race [data-problem]')).toHaveCount(1);
   await expectFits(page, 32);
 
-  await build(page, mouseDrag, [['brick-2x1', 2, 0]]);
+  await build(page, mouseDrag, [['brick-2x1', 9, 0]]);
   await resize(page, 863, 360);
   await expectFits(page, 38);
   expect(problems).toEqual([]);

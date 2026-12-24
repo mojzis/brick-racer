@@ -2,6 +2,7 @@
 import { element } from './dom';
 import { BACK_ICON, CANCEL_ICON, CARS_ICON, CHECK_ICON, RESTART_ICON } from './icons';
 import { onPress } from './press';
+import { onButton } from './pressed';
 
 const HOLD_MS = 2000;
 
@@ -11,11 +12,6 @@ export interface SettingsScreen {
   /** Ends any hold and closes the confirmation. */
   close(): void;
 }
-
-const inside = (el: Element, x: number, y: number) => {
-  const box = el.getBoundingClientRect();
-  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-};
 
 export function createSettingsScreen(
   onBack: () => void,
@@ -88,7 +84,7 @@ export function createSettingsScreen(
   // Without this Chrome reads a sliding finger as a fling and swallows the next tap.
   hold.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   window.addEventListener('pointermove', (e) => {
-    if (!inside(hold, e.clientX, e.clientY)) lift(`pointer ${e.pointerId}`);
+    if (!onButton(hold, e.clientX, e.clientY)) lift(`pointer ${e.pointerId}`);
   });
   for (const type of ['pointerup', 'pointercancel'] as const) {
     window.addEventListener(type, (e) => lift(`pointer ${e.pointerId}`));

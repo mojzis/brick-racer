@@ -12,6 +12,7 @@ how, what is kept between visits, and how a kid starts over. Holding tilt farms 
 **Decision:**
 - **Flips:** at most 3 per run are paid, 50 each. Supersedes the flip rate of
   [0008](0008-race-and-coins.md). `SimResult.flips` stays the true count.
+  The 50 is superseded by [0019](0019-slower-coins.md); the cap stays.
 - **Shop:** all 21 tiered parts from the start at the `PRICES` of their kind and tier, and plain
   bricks at 20. The seat and the `-small` parts are not sold. No selling back. 99 of a part at most.
 - **Buying takes two taps.** The buy button ignores presses that began in the first 400 ms
@@ -28,7 +29,7 @@ how, what is kept between visits, and how a kid starts over. Holding tilt farms 
 
 **Consequences:** a run can still pay over 500 coins (two rockets reach more distance, air and
 the finish besides). A new field in the save needs no new `version`; an older page drops it when
-it writes. → [architecture](../architecture.md).
+it writes. Extended by [0018](0018-shop-captions.md) (what the first tap shows). → [architecture](../architecture.md).
 
 **Alternatives:**
 | option | why not |

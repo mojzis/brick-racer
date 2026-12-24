@@ -22,11 +22,20 @@ const onSeeds = (track: Track) =>
   [1, 2, 3, 4, 5, 6].map((seed) => ({ ...track, bumps: { ...track.bumps, seed } }));
 
 describe('track data', () => {
-  it('track data: meadow, hills and junkyard, longer each time', () => {
+  it('track data: meadow, hills, junkyard and canyon, longer each time', () => {
     expect(TRACKS.map((t) => [t.id, t.length_m])).toEqual([
       ['meadow', 200],
       ['hills', 250],
       ['junkyard', 350],
+      ['canyon', 400],
+      ['cliffs', 420],
+      ['moon', 500],
+    ]);
+  });
+
+  it('track data: R12 only the moon has a gravity of its own, a third of the usual', () => {
+    expect(TRACKS.filter((t) => t.gravity_m_s2 !== undefined).map((t) => [t.id, t.gravity_m_s2])).toEqual([
+      ['moon', 3.3],
     ]);
   });
 
@@ -53,6 +62,15 @@ describe('track data', () => {
       wall_height_m: 8,
       length_m: 200,
       bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 195 },
+      features: [
+        { at: [36], up_m: 0.3 },
+        { at: [63], up_m: 0.3 },
+        { at: [79, 84], up_m: 0.06 },
+        { at: [98], up_m: 0.1 },
+        { at: [138], up_m: 0.3 },
+        { at: [160], up_m: 0.3 },
+        { at: [182], up_m: 0.3 },
+      ],
     });
   });
 });

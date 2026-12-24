@@ -1,8 +1,21 @@
 /** Draws the build grid with the parts on it. */
 import { GRID } from '../data/grid';
 import { findPart, type Blueprint } from '../sim/geometry';
+import { drawOrder } from './draw-order';
 import { drawPart } from './draw-part';
-import { footprintRect, type Footprint, type GridLayout, type Rect } from './grid-geometry';
+import { drawFaded } from './faded';
+import { footprintRect, meets, type Footprint, type GridLayout, type Rect } from './grid-geometry';
+import type { Pose } from './motion';
+import { PALETTE } from './palette';
+
+/** How solid a dragged part is at the place it comes from. */
+const ORIGIN_ALPHA = 0.25;
+/** Radius of the round signs, at least: they have to be told apart on the smallest cells too. */
+const MIN_SIGN_PX = 7;
+/** On smaller cells the sign of a loose part would hide it, and goes to its corner. */
+const SIGN_INSIDE_PX = 24;
+/** Every so many cells a stronger line and a joint of the floor. */
+const BLOCK = 4;
 
 export interface GarageView {
   blueprint: Blueprint;
@@ -12,42 +25,116 @@ export interface GarageView {
   dragging: number | null;
   /** Cells the dragged part would take. */
   target: (Footprint & { allowed: boolean }) | null;
+  /** The part that is snapping in or wobbling, and how. */
+  moving: ({ index: number } & Pose) | null;
 }
-
-const SKY = '#9fd8f0';
 
 export function drawGarage(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   layout: GridLayout,
+  /** Nothing but the sky is drawn outside it. */
+  visible: Rect,
   view: GarageView,
 ): void {
-  ctx.fillStyle = SKY;
+  ctx.fillStyle = PALETTE.sky;
   ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  clipTo(ctx, visible);
   drawGrid(ctx, layout);
+  drawFloor(ctx, layout, visible);
 
-  view.blueprint.parts.forEach((placed, index) => {
+  /** Drawn last, as the parts next to a corner would cover its sign. */
+  const cornerSigns: Rect[] = [];
+  const draw = (index: number) => {
+    const placed = view.blueprint.parts[index]!;
     const part = findPart(placed.id);
     if (!part) return;
     const r = footprintRect(layout, { ...placed, w: part.w, h: part.h });
-    ctx.globalAlpha = index === view.dragging ? 0.25 : 1;
-    drawPart(ctx, part, r.left, r.top, layout.cell);
-    ctx.globalAlpha = 1;
-    if (view.loose.includes(index)) markLoose(ctx, r, layout.cell);
-  });
+    const paint = (on: CanvasRenderingContext2D) => drawPart(on, part, r.left, r.top, layout.cell);
+    if (index === view.dragging) drawFaded(ctx, ORIGIN_ALPHA, grown(r, layout.cell), paint);
+    else paint(ctx);
+    if (!view.loose.includes(index)) return;
+    markLoose(ctx, r, layout.cell);
+    // The sign of a part out of sight would be moved into view.
+    if (layout.cell < SIGN_INSIDE_PX && meets(r, visible)) cornerSigns.push(r);
+  };
+  const { moving } = view;
+  for (const index of drawOrder(view.blueprint)) if (index !== moving?.index) draw(index);
+  // Over its neighbours, while it is larger or beside its place.
+  if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
+  for (const r of cornerSigns) cornerBadge(ctx, r, visible, MIN_SIGN_PX, PALETTE.stop.base, '!');
 
-  if (view.target) markTarget(ctx, footprintRect(layout, view.target), layout.cell, view.target.allowed);
+  if (view.target) markTarget(ctx, layout, visible, view.target);
+  ctx.restore();
+}
+
+export function clipTo(ctx: CanvasRenderingContext2D, r: Rect): void {
+  ctx.beginPath();
+  ctx.rect(r.left, r.top, r.width, r.height);
+  ctx.clip();
+}
+
+/** With room for studs and big wheels around the footprint. */
+const grown = ({ left, top, width, height }: Rect, by: number): Rect => ({
+  left: left - by,
+  top: top - by,
+  width: width + 2 * by,
+  height: height + 2 * by,
+});
+
+function drawMoving(
+  ctx: CanvasRenderingContext2D,
+  layout: GridLayout,
+  blueprint: Blueprint,
+  { index, scale, shift }: { index: number } & Pose,
+  draw: (index: number) => void,
+): void {
+  const placed = blueprint.parts[index];
+  const part = placed && findPart(placed.id);
+  if (!part) return;
+  const r = footprintRect(layout, { ...placed, w: part.w, h: part.h });
+  const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+  ctx.save();
+  ctx.translate(x + shift * layout.cell, y);
+  ctx.scale(scale, scale);
+  ctx.translate(-x, -y);
+  draw(index);
+  ctx.restore();
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, { left, top, cell }: GridLayout): void {
   const width = GRID.width * cell;
   const height = GRID.height * cell;
-  ctx.fillStyle = '#e8f4fa';
+  ctx.fillStyle = PALETTE.grid;
   ctx.fillRect(left, top, width, height);
-  ctx.fillStyle = '#9bbccd';
+  ctx.fillStyle = PALETTE.gridLine;
   for (let x = 0; x <= GRID.width; x++) ctx.fillRect(left + x * cell, top, 1, height);
   for (let y = 0; y <= GRID.height; y++) ctx.fillRect(left, top + y * cell, width + 1, 1);
+  // The outermost of these are the border.
+  ctx.fillStyle = PALETTE.gridStrong;
+  for (let x = 0; x <= GRID.width; x += BLOCK) {
+    ctx.fillRect(left + x * cell - 1, top - 1, 2, height + 2);
+  }
+  for (let y = 0; y <= GRID.height; y += BLOCK) {
+    ctx.fillRect(left - 1, top + height - y * cell - 1, width + 2, 2);
+  }
+}
+
+/** From the grid's bottom line down, as wide as what is visible. */
+function drawFloor(ctx: CanvasRenderingContext2D, { left, top, cell }: GridLayout, visible: Rect): void {
+  const y = top + GRID.height * cell + 1;
+  const [right, bottom] = [visible.left + visible.width, visible.top + visible.height];
+  if (y >= bottom) return;
+  ctx.fillStyle = PALETTE.floor.base;
+  ctx.fillRect(visible.left, y, visible.width, bottom - y);
+  ctx.fillStyle = PALETTE.floor.joint;
+  const block = BLOCK * cell;
+  const first = left + Math.ceil((visible.left - left) / block) * block;
+  for (let x = first; x < right; x += block) ctx.fillRect(x, y, 1, bottom - y);
+  ctx.fillStyle = PALETTE.floor.light;
+  ctx.fillRect(visible.left, y, visible.width, Math.max(2, Math.round(cell * 0.1)));
 }
 
 function stroke(
@@ -77,28 +164,48 @@ function badge(
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = PALETTE.paper;
   ctx.font = `bold ${r * 1.5}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(sign, x, y);
 }
 
+/** On the top right corner, but never cut by the edge of what is visible. */
+function cornerBadge(
+  ctx: CanvasRenderingContext2D,
+  r: Rect,
+  visible: Rect,
+  size: number,
+  colour: string,
+  sign: string,
+): void {
+  const x = Math.min(r.left + r.width, visible.left + visible.width - size);
+  const y = Math.max(r.top, visible.top + size);
+  badge(ctx, x, y, size, colour, sign);
+}
+
+/** On small cells the sign is still to come. */
 function markLoose(ctx: CanvasRenderingContext2D, r: Rect, cell: number): void {
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fillStyle = PALETTE.veil;
   ctx.fillRect(r.left, r.top, r.width, r.height);
-  stroke(ctx, r, '#b3001b', 3, [cell * 0.2, cell * 0.12]);
-  badge(ctx, r.left + r.width / 2, r.top + r.height / 2, cell * 0.24, '#b3001b', '!');
+  const small = cell < SIGN_INSIDE_PX;
+  stroke(ctx, r, PALETTE.stop.base, small ? 2 : 3, [cell * 0.2, cell * 0.12]);
+  if (small) return;
+  badge(ctx, r.left + r.width / 2, r.top + r.height / 2, Math.max(cell * 0.24, MIN_SIGN_PX), PALETTE.stop.base, '!');
 }
 
 /** Allowed: solid outline and a tick. Refused: dashed outline and a cross. */
-function markTarget(
+export function markTarget(
   ctx: CanvasRenderingContext2D,
-  r: Rect,
-  cell: number,
-  allowed: boolean,
+  layout: GridLayout,
+  visible: Rect,
+  target: NonNullable<GarageView['target']>,
 ): void {
-  const colour = allowed ? '#0b6b2b' : '#b3001b';
+  const { cell } = layout;
+  const { allowed } = target;
+  const r = footprintRect(layout, target);
+  const colour = allowed ? PALETTE.go.base : PALETTE.stop.base;
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
-  badge(ctx, r.left + r.width, r.top, cell * 0.3, colour, allowed ? '✓' : '✗');
+  cornerBadge(ctx, r, visible, Math.max(cell * 0.3, MIN_SIGN_PX), colour, allowed ? '✓' : '✗');
 }

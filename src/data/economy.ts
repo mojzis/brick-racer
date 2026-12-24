@@ -1,14 +1,16 @@
 /** Every coin number: what a run pays and what parts cost. */
 export const COIN_RATES = {
   /** Paid per full `distance_m`. */
-  distance: { distance_m: 10, coins: 10 },
-  perAirSecond: 10,
-  perFlip: 50,
+  distance: { distance_m: 10, coins: 5 },
+  perAirSecond: 5,
+  perFlip: 25,
   /** Flips beyond these pay nothing: holding tilt farms them. */
   paidFlips: 3,
-  finish: 100,
+  finish: 50,
   /** For 1st, 2nd and 3rd against the computer cars; 4th gets nothing. */
-  place: [100, 60, 30],
+  place: [50, 30, 15],
+  /** The share of every rate paid on a track finished before. Each rate times it is whole. */
+  replayPercent: 40,
 } as const;
 
 /** Coins per plain brick. */

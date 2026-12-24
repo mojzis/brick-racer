@@ -6,7 +6,7 @@ tiers:
   - name: fast
     cmd: npm run check
     when: every change
-    expect: {collected_min: 0, skips: [], warnings_max: 0, seconds: [0, 60]}
+    expect: {collected_min: 0, skips: [], warnings_max: 0, seconds: [0, 90]}
   - name: e2e
     cmd: npm run e2e -- --trace off
     when: any change in src/ui/, src/render/ or index.html; before merge

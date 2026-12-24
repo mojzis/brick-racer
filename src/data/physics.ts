@@ -1,5 +1,6 @@
 /** Every tunable of the sim that is not part of a part or a track. */
 export const PHYSICS = {
+  /** Of a track that states none of its own. */
   gravity_m_s2: 10,
   step_s: 1 / 60,
   /** Most steps one drawn frame catches up; time beyond that is dropped. */
@@ -28,6 +29,12 @@ export const PHYSICS = {
   stall: { distance_m: 0.5, duration_s: 5 },
   /** A harder hit than this (sum over one step) knocks a part off. */
   breakImpulse_ns: 70,
+  /** On a track with gaps: a seat this far below its lowest ground has fallen in. */
+  fallDepth_m: 6,
+  /** So has a car with a part down in a gap that gets nowhere (`stall.distance_m`) for this long. */
+  caught_s: 2,
+  /** A seat this far behind the farthest point it reached has rolled back: hardly any car gets past that point again. */
+  rollBack_m: 20,
   /** Guards against endless runs. */
   runCap_s: 400,
   /** Shorter airborne stretches don't count. */

@@ -66,13 +66,22 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
     .map(({ id, x, y }, index): PlacedPart => ({ part: findPart(id)!, index, x, y }))
     .sort((a, b) => a.y - b.y || a.x - b.x || a.part.id.localeCompare(b.part.id, 'en'));
 
-  // Move the car so that it starts at x = 0 and its lowest point is just above y = 0.
-  const offset = {
-    x: -Math.min(...placed.map((p) => p.x)) * GRID.cell_m,
-    y: PHYSICS.spawnClearance_m - Math.min(...placed.map(lowestPoint_m)),
+  // Metres count from the build's own corner: from the grid's, the car's place on the grid
+  // would change the last bits of its positions, and with them the run.
+  const corner = {
+    x: Math.min(...placed.map((p) => p.x)),
+    y: Math.min(...placed.map((p) => p.y)),
   };
+  const fromCorner = (p: PlacedPart): PlacedPart => ({
+    ...p,
+    x: p.x - corner.x,
+    y: p.y - corner.y,
+  });
+  // The car starts at x = 0, with its lowest point just above y = 0.
+  const up_m =
+    PHYSICS.spawnClearance_m - Math.min(...placed.map((p) => lowestPoint_m(fromCorner(p))));
   const parts = placed.map(
-    (p): CarPart => ({ ...p, body: createBody(world, p, offset), attached: true }),
+    (p): CarPart => ({ ...p, body: createBody(world, fromCorner(p), up_m), attached: true }),
   );
   const chassis = parts.filter((p) => p.part.kind !== 'wheel');
 
@@ -80,11 +89,8 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
   chassis.forEach((a, i) => {
     for (const b of chassis.slice(i + 1)) {
       if (!touches(a, b)) continue;
-      const middle = sharedEdgeMiddle(a, b);
-      const anchor = new Vec2(
-        middle.x * GRID.cell_m + offset.x,
-        middle.y * GRID.cell_m + offset.y,
-      );
+      const middle = sharedEdgeMiddle(fromCorner(a), fromCorner(b));
+      const anchor = new Vec2(middle.x * GRID.cell_m, middle.y * GRID.cell_m + up_m);
       welds.push({ a, b, joint: world.createJoint(new WeldJoint({}, a.body, b.body, anchor))! });
     }
   });
@@ -149,12 +155,12 @@ function mountFor(wheel: CarPart, chassis: readonly CarPart[]): CarPart {
     .sort((a, b) => side(a) - side(b) || sprung(a) - sprung(b) || a.x - b.x)[0]!;
 }
 
-function createBody(world: World, placed: PlacedPart, offset: { x: number; y: number }): Body {
+function createBody(world: World, placed: PlacedPart, up_m: number): Body {
   const { part, x, y } = placed;
   const cell = GRID.cell_m;
   const body = world.createBody({
     type: 'dynamic',
-    position: new Vec2((x + part.w / 2) * cell + offset.x, (y + part.h / 2) * cell + offset.y),
+    position: new Vec2((x + part.w / 2) * cell, (y + part.h / 2) * cell + up_m),
   });
 
   // Density is chosen so that the body weighs what the part table says.
