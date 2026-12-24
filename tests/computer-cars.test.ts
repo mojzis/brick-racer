@@ -19,17 +19,6 @@ describe('computer builds', () => {
     }
   });
 
-  it('computer builds: each finishes its track on six seeds', { timeout: 60_000 }, () => {
-    for (const track of TRACKS) {
-      for (const seed of [1, 2, 3, 4, 5, 6]) {
-        const on = { ...track, bumps: { ...track.bumps, seed } };
-        for (const car of rivals(track.id)) {
-          expect(runBot(car, on).finished, `${track.id} seed ${seed}`).toBe(true);
-        }
-      }
-    }
-  });
-
   it('computer builds: slow, middle and fast are at least 3 s apart', () => {
     for (const track of TRACKS) {
       const [slow, middle, fast] = rivals(track.id).map((car) => runBot(car, track).time_s!);

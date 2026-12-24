@@ -3,8 +3,10 @@ import { PHYSICS } from '../src/data/physics';
 import { PARTS, type PartId, type PartKind } from '../src/data/parts';
 import { MEADOW, type Track } from '../src/data/tracks';
 import type { Blueprint } from '../src/sim/geometry';
+import { runBot } from '../src/sim/bot';
 import { createRace, type Controls, type Race, type RaceView } from '../src/sim/race';
 import { rideTrack } from '../src/sim/ride';
+import { UPGRADED } from './cars';
 
 export const GAS: Controls = { gas: true, brake: false, tilt: 0 };
 export const IDLE: Controls = { gas: false, brake: false, tilt: 0 };
@@ -65,3 +67,11 @@ export const swap = (blueprint: Blueprint, from: PartId, to: PartId): Blueprint 
 export const add = (blueprint: Blueprint, ...parts: [PartId, number, number][]): Blueprint => ({
   parts: [...blueprint.parts, ...parts.map(([id, x, y]) => ({ id, x, y }))],
 });
+
+/** `UPGRADED` with other wheels, motor and battery. */
+export const upgradedWith = (wheel: PartId, motor: PartId, battery: PartId): Blueprint =>
+  swap(swap(swap(UPGRADED, 'wheel-t1', wheel), 'motor-t1', motor), 'battery-small', battery);
+
+/** The seeds of the rides a car finishes, bot driver. */
+export const finishedOf = (blueprint: Blueprint, rides: readonly Track[]): number[] =>
+  rides.filter((ride) => runBot(blueprint, ride).finished).map((ride) => ride.bumps.seed);
