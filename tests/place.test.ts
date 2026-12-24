@@ -1,12 +1,13 @@
 /** R11: the place against the computer cars, and what it pays. */
 import { describe, expect, it } from 'vitest';
 import { COMPUTER_CARS } from '../src/data/computer-cars';
-import { TRACKS } from '../src/data/tracks';
+import { MEADOW, TRACKS } from '../src/data/tracks';
 import { coinsFor } from '../src/game/coins';
 import { decided, placeOf } from '../src/game/place';
 import { applyResult, newProgress } from '../src/game/progress';
-import { botControls } from '../src/sim/bot';
+import { botControls, runBot } from '../src/sim/bot';
 import { createRace, type SimResult } from '../src/sim/race';
+import { rideTrack } from '../src/sim/ride';
 import { createComputerCars } from '../src/ui/computer-cars';
 
 const done = (time_s: number) => ({ finished: true, time_s, distance_m: 200 });
@@ -92,6 +93,23 @@ describe('place rule, decided early', () => {
       }
     },
   );
+});
+
+describe('R11 R13 place on a ride', () => {
+  it('R11 R13 two rides on one track are each ranked by their own runs', () => {
+    // The fast car takes about 17.6 s on one and 18.5 s on the other.
+    const player = done(18);
+    const places = [18, 22, 18].map((seed) => {
+      const ride = rideTrack(MEADOW, seed);
+      const cars = createComputerCars(ride);
+      for (let frame = 0; frame < 20; frame++) cars.think();
+      const place = placeOf(player, cars.outcomes(player));
+      const full = COMPUTER_CARS.meadow!.map((blueprint) => runBot(blueprint, ride));
+      expect(place, `seed ${seed}`).toBe(placeOf(player, full));
+      return place;
+    });
+    expect(places).toEqual([2, 1, 2]);
+  });
 });
 
 describe('place bonus', () => {

@@ -28,15 +28,6 @@ const drive = (race: Race) => race.step(botControls(race.view()));
 const raceAll = (track: Track) =>
   COMPUTER_CARS[track.id]!.map((blueprint) => createRace({ blueprint, track }));
 
-/** The unseen computer cars of one track, run a few steps at a time. */
-interface Forecast {
-  advance(steps: number): void;
-  outcomes(player: Outcome): Outcome[];
-}
-
-/** By track id, until the page closes: the cars depend on nothing the player does. */
-const forecasts = new Map<string, Forecast>();
-
 function outcomeOf(race: Race, player: Outcome): Outcome {
   while (!race.result) {
     const { distance_m, time_s } = race.view();
@@ -48,32 +39,30 @@ function outcomeOf(race: Race, player: Outcome): Outcome {
   return race.result;
 }
 
-function forecastOf(track: Track): Forecast {
-  let forecast = forecasts.get(track.id);
-  if (forecast) return forecast;
+/** The unseen computer cars of one ride, run a few steps at a time. */
+function createForecast(track: Track) {
   let races: Race[] | null = null;
   const all = () => (races ??= raceAll(track));
   let turn = 0;
-  forecast = {
-    advance(steps) {
+  return {
+    advance(steps: number): void {
       for (let left = steps; left > 0; left--) {
         const running = all().filter((race) => !race.result);
         if (running.length === 0) break;
         drive(running[turn++ % running.length]!);
       }
     },
-    outcomes: (player) => all().map((race) => outcomeOf(race, player)),
+    outcomes: (player: Outcome): Outcome[] => all().map((race) => outcomeOf(race, player)),
   };
-  forecasts.set(track.id, forecast);
-  return forecast;
 }
 
+/** `track` is the ride the player is on. */
 export function createComputerCars(track: Track): ComputerCars {
   const shown = raceAll(track).map((race, i) => {
     const view = race.view();
     return { race, previous: view, current: view, order: drawOrder(COMPUTER_CARS[track.id]![i]!) };
   });
-  const forecast = forecastOf(track);
+  const forecast = createForecast(track);
 
   return {
     step() {

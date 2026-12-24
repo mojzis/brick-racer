@@ -30,8 +30,8 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
-| sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
+| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with the features that differ per ride, computer-car builds, sim tunables, coin rates and prices | read by all |
+| sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
 | ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
@@ -78,9 +78,13 @@ won and of all coins counts up to them in 450 ms, before `#to-garage` opens. Und
 **Frame time:** the QA build measures `race-draw` around `drawRace`; the `frame-time` project of
 `playwright.config.ts` checks it (C19) after all other e2e tests, alone.
 
+**Rides** ([0015](decisions/0015-each-ride-differs.md)): a pick in the track picker draws a seed (`app.ts`);
+`RaceScreen.start` makes the ride from it once, for the race, the drawn ground, the effects and the
+computer cars. `#stage[data-seed]` has it during a race. The picker draws the declared track.
+
 **Computer cars** ([0011](decisions/0011-tracks-and-computer-cars.md)): one `Race` each, driven by
 `botControls`, the same number of steps per frame as the player, paused with it, drawn pale behind
-it. A second unseen set per track (`src/ui/computer-cars.ts`) runs ahead a few steps per frame of a
+it. A second unseen set, new for every race (`src/ui/computer-cars.ts`), runs ahead a few steps per frame of a
 race. At the player's end each runs on only until `decided` (`src/game/place.ts`), so the place is
 there when the result appears.
 
@@ -125,12 +129,14 @@ Frames run only during a motion; a new drag, resize, blur or screen change ends 
 on lift, slide-off, cancel, blur, disabling and hiding. Race controls use `data-on` instead. A press held
 through a blur, a hidden tab or a hidden screen doesn't act when it is lifted (`onPress`).
 
-**Sim API** (`createRace`, `runBot`, `checkCar`)
+**Sim API** (`rideTrack`, `createRace`, `runBot`, `checkCar`)
 
 ```mermaid
 flowchart LR
   B[Blueprint] --> C[checkCar] --> A[assembleCar] --> R[Race]
-  T[Track] --> R
+  T[declared Track] --> Ri["rideTrack"]
+  S["seed, 0 = as declared"] --> Ri
+  Ri -- "Track: moved features, own bumps" --> R
   K[Controls, per step of 1/60 s] --> R
   R -- "view(): RaceView" --> K
   Q[quit] --> R
@@ -179,8 +185,10 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - `src/game/` imports nothing from `ui/` or `render/` and uses no `window` or `document` (lint).
 - Only `src/render/grid-geometry.ts` converts between screen (y down) and cells (y up).
 - `src/sim/` and `src/data/` import nothing from `ui/`, `render/` or the DOM (lint).
-- `src/sim/` uses no `Math.random`, `Date` or `performance` (lint).
-- Same blueprint + same track + same input sequence → same result, in one **build** of a JS
+- `src/sim/` uses no `Math.random`, `Date` or `performance` (lint): the seed of a ride is never drawn there.
+- All cars of a race, the drawn ground and the effects use one ride.
+- A ride keeps its track's length, flat start, order of points and every point outside `features`.
+- Same blueprint + same track + same seed + same input sequence → same result, in one **build** of a JS
   engine: builds of one version differ in `Math.sin`, `cos` and `atan2`. Part order in the
   blueprint doesn't matter.
 - Every run ends: finish, head (on the ground, not the start wall), battery (empty) or broken

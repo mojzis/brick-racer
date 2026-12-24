@@ -13,6 +13,7 @@ import { interpolate, reachOf, seatOf } from '../render/race-view';
 import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
 import { createRace, type Race, type RaceView, type SimResult } from '../sim/race';
+import { rideTrack } from '../sim/ride';
 import { buildGround } from '../sim/terrain';
 import { createComputerCars, type ComputerCars } from './computer-cars';
 import { element } from './dom';
@@ -24,7 +25,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const LINGER_S = 1;
 
 export interface RaceScreen {
-  start(blueprint: Blueprint, track: Track, computerCars: boolean): void;
+  /** `seed` picks the ride on the track. */
+  start(blueprint: Blueprint, track: Track, seed: number, computerCars: boolean): void;
   /** Ends the run now, or skips the wait if it has ended by itself. */
   end(): void;
   draw(width: number, height: number): void;
@@ -164,6 +166,7 @@ export function createRaceScreen(
     delete stage.dataset.particles;
     delete stage.dataset.lost;
     delete stage.dataset.rivals;
+    delete stage.dataset.seed;
   }
 
   function celebrate({ effects, course }: Run): void {
@@ -228,7 +231,9 @@ export function createRaceScreen(
   turnHint.addEventListener('change', sync);
 
   return {
-    start(blueprint, track, computerCars) {
+    start(blueprint, declared, seed, computerCars) {
+      // The one ride for the race, the drawing, the effects and the computer cars.
+      const track = rideTrack(declared, seed);
       const race = createRace({ blueprint, track });
       const view = race.view();
       const seat = seatOf(view);
@@ -258,6 +263,7 @@ export function createRaceScreen(
         settled: false,
         reported: false,
       };
+      stage.dataset.seed = String(seed);
       sync();
     },
     end,

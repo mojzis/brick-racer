@@ -25,6 +25,7 @@ opens, how a place is decided and what it pays.
   the player's end each runs only until its comparison is decided: its run is over, it is
   farther than an unfinished player, or it has used a finished player's time. Kept per track
   until the page closes. Nothing runs out of a race.
+  The keeping per track is superseded by [0015](0015-each-ride-differs.md).
 - **Bonus:** 100, 60, 30 coins for 1st to 3rd.
 
 **Consequences:** no live place in the HUD, it would contradict the worked-out one. A run quit

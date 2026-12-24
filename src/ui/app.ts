@@ -26,6 +26,9 @@ function qaInventory() {
   return parseOwn(location.search);
 }
 
+/** Of a ride: a whole number below 2^32. Drawn here, as the sim itself knows no chance. */
+const newSeed = () => Math.floor(Math.random() * 2 ** 32);
+
 export function startApp(): void {
   const stage = element<HTMLCanvasElement>('#stage');
   const ctx = stage.getContext('2d');
@@ -88,7 +91,7 @@ export function startApp(): void {
   const tracks = createTracksScreen(
     (track) => {
       show('race');
-      race.start(garage.blueprint(), track, game.computerCars);
+      race.start(garage.blueprint(), track, newSeed(), game.computerCars);
       redraw();
     },
     () => show('garage'),

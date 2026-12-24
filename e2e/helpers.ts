@@ -31,7 +31,10 @@ export interface Point {
 type Part = { id: string; x: number; y: number };
 export type Drag = (page: Page, from: Point, to: Point) => Promise<void>;
 
-/** Listens before navigating, so errors during load are caught. */
+/**
+ * Listens before navigating, so errors during load are caught. `Math.random` gives 0, also after a
+ * reload: every race is on the track as declared (seed 0), so distances and times stay the same.
+ */
 export async function open(page: Page, url = './'): Promise<string[]> {
   const problems: string[] = [];
   page.on('console', (m) => {
@@ -41,6 +44,9 @@ export async function open(page: Page, url = './'): Promise<string[]> {
   page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
   page.on('response', (r) => {
     if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
+  });
+  await page.addInitScript(() => {
+    Math.random = () => 0;
   });
   await page.goto(url, { waitUntil: 'networkidle' });
   return problems;
