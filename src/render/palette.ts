@@ -116,6 +116,7 @@ export const PALETTE = {
     cloud: { light: '#fffaf0', base: '#e6f2e6' },
     far: { light: '#f6cfb4', base: '#ebb596' },
     near: { light: '#ecaa88', base: '#db9270' },
+    haze: '#fdf0d8',
     landmark: { light: '#f9cfae', base: '#e3a07c', shade: '#cc8462' },
     turf: { light: '#f3a888', base: '#d4694c', shade: '#9e4230' },
     soil: '#a94a32',

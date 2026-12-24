@@ -4,7 +4,7 @@
  */
 import { PALETTE, type Tones } from '../render/palette';
 
-const { ink, paper, post, brick, seat, battery, wing, metal, rubber, gold, go, stop, skin, skinLine } = PALETTE;
+const { ink, paper, brick, seat, battery, wing, metal, rubber, gold, go, stop, skin, skinLine, canyon } = PALETTE;
 
 const svg = (body: string) =>
   '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linejoin="round" ' +
@@ -92,10 +92,10 @@ export const BROKEN_ICON = svg(
   path('M2 9h2V6h4v3h3l-2 4 2 2-1 4H2z', brick) + path('M15 8h1V5h4v3h2v11h-7l2-4-3-3z', brick),
 );
 
-/** A brick dropping between two ledges. */
+/** A brick dropping between two ledges, which run on past the edges of the picture. */
 export const FALL_ICON = svg(
-  path('M1 11h4v12H1zM19 11h4v12h-4z', post) +
-    `<g transform="translate(12 15.5) rotate(25)">${path('M-4-1.5h1v-2h2v2h2v-2h2v2h1v5h-8z', seat)}</g>` +
+  path('M-2 11h8v14h-8zM18 11h8v14h-8z', { base: canyon.turf.base, line: canyon.deep }) +
+    `<g transform="translate(12.3 17) rotate(25) scale(.7)">${path('M-4-1.5h1v-2h2v2h2v-2h2v2h1v5h-8z', seat)}</g>` +
     line('M9 3v4M12.5 2v5M16 4v4', ink),
 );
 

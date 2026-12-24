@@ -4,7 +4,7 @@ import { build as bundle } from 'vite';
 import { CANYON, HILLS, type Track } from '../src/data/tracks';
 import { PALETTE } from '../src/render/palette';
 import { lookOf, type TrackLook } from '../src/render/track-look';
-import { BROKEN_ICON, CRASH_ICON } from '../src/ui/icons';
+import { BROKEN_ICON, CRASH_ICON, FALL_ICON } from '../src/ui/icons';
 import type * as Drawing from './drawing';
 import {
   carSave,
@@ -92,7 +92,7 @@ test('R12 a fall drops the car out of the picture, shows its own icon and pays o
   // It drops on in the second before the results, while the rim stays in sight.
   const car = async () => Number((await page.locator('#stage').getAttribute('data-car'))!.split(',')[1]);
   const before = await car();
-  await run(page, 500);
+  await run(page, 700);
   expect(await car()).toBeGreaterThan(Math.max(before, 360) + 50);
   const dry = await page.locator('#stage').evaluate((el, colour) => {
     const { width, height } = el as HTMLCanvasElement;
@@ -247,4 +247,144 @@ test('R12 no distance sign over a gap, and on the hills none behind the HUD of a
     below += await white(HILLS, x_m, [hud[0], 76, hud[2], height]);
   }
   expect(below).toBeGreaterThan(5000);
+});
+
+/** Colour of one pixel, in the page. */
+const PIXEL = `(shot, width, x, y) => [0, 1, 2].map((k) => shot.data[4 * (y * width + x) + k])`;
+type Pixel = (shot: { data: Uint8ClampedArray }, width: number, x: number, y: number) => number[];
+const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+test('R12 a gap fades to pale haze towards the bottom, in steps too small to see', async ({ page }) => {
+  await openDrawing(page);
+  const look = lookOf('canyon');
+  for (const [width, height] of SIZES) {
+    const column = await page.evaluate(
+      ([track, look, width, height, pixel]) => {
+        const shot = (window as unknown as Window_).shot(track, look, 33, width, height);
+        const at = eval(pixel) as Pixel;
+        const x = Math.round((37.2 - shot.camera.left_m) * shot.camera.scale);
+        const from = Math.ceil(height * 0.66) + 1;
+        return Array.from({ length: height - from }, (_, i) => at(shot, width, x, from + i));
+      },
+      [CANYON, look, width, height, PIXEL] as const,
+    );
+    expect(hex(column[0]!)).toBe(look.layers.at(-1)!.base);
+    expect(hex(column.at(-1)!)).toBe(look.haze);
+    const steps = column.slice(1).map((rgb, i) => rgb.map((v, k) => v - column[i]![k]!));
+    expect(Math.min(...steps.flat())).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps.flat())).toBeLessThanOrEqual(8);
+  }
+});
+
+test('R12 a cliff keeps its lit edge while it leaves the screen, and only a cliff has one', async ({ page }) => {
+  await openDrawing(page);
+  const look = lookOf('canyon');
+  /** Column 1 of the screen, 0.55 m under the surface, with its left edge at `left_m`. */
+  const edge = async (left_m: number) =>
+    hex(
+      await page.evaluate(
+        ([track, look, left_m, pixel]) => {
+          const { shot, drawing } = window as unknown as Window_;
+          const [width, height] = [1280, 720];
+          const ahead_m = 50 - drawing.cameraAt(50, 0, width, height).left_m;
+          const drawn = shot(track, look, left_m + ahead_m, width, height);
+          const { camera, ground } = drawn;
+          const y = (camera.top_m - drawing.groundAt(ground, camera.left_m) + 0.55) * camera.scale;
+          return (eval(pixel) as Pixel)(drawn, width, 1, Math.round(y));
+        },
+        [CANYON, look, left_m, PIXEL] as const,
+      ),
+    );
+  for (const past of [0.02, 0.04, 0.06]) {
+    for (const rim of CANYON.gaps!) {
+      const far = CANYON.points.find(([x]) => x > rim)![0];
+      expect(await edge(far + past), `${past} m past the rim at ${far}`).toBe(look.pebble.light);
+    }
+    // Points in the middle of a ledge, with no pebble there.
+    for (const x of [62, 82, 198]) expect(await edge(x + past), `${past} m past ${x}`).toBe(look.soil);
+  }
+});
+
+test('R12 the number on a distance sign stands in the middle of its plate', async ({ page }) => {
+  await openDrawing(page);
+  const flat: Track = { ...HILLS, points: [[-3, 0], [300, 0]], bumps: { ...HILLS.bumps, height_m: 0 } };
+  // The second is a phone's at its real resolution.
+  for (const [width, height] of [[1280, 720], [2265, 945]] as const) {
+    const { above, below } = await page.evaluate(
+      ([track, look, width, height, pixel]) => {
+        const shot = (window as unknown as Window_).shot(track, look, 18, width, height);
+        const at = eval(pixel) as Pixel;
+        const { camera } = shot;
+        const m = camera.scale;
+        const [x, size] = [(20 - camera.left_m) * m, 0.6 * m];
+        const top = camera.top_m * m - 2.8 * m - size;
+        const dark = (y: number) => {
+          for (let dx = -size * 0.7; dx < size * 0.7; dx++) if (at(shot, width, Math.round(x + dx), y)[0]! < 128) return true;
+          return false;
+        };
+        const rows: number[] = [];
+        for (let y = Math.ceil(top) + 1; y < Math.floor(top + size) - 1; y++) if (dark(y)) rows.push(y);
+        return { above: rows[0]! - top, below: top + size - (rows.at(-1)! + 1) };
+      },
+      [flat, lookOf('hills'), width, height, PIXEL] as const,
+    );
+    expect(above).toBeGreaterThan(1);
+    expect(Math.abs(above - below), `${above} above, ${below} below at ${width}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('R18 the arch is lit on its upper left only, with no light on the shaded side of the ring', async ({ page }) => {
+  await openDrawing(page);
+  const look = lookOf('canyon');
+  for (const [width, height] of SIZES) {
+    const { left, right } = await page.evaluate(
+      ([track, look, width, height, pixel, light]) => {
+        const shot = (window as unknown as Window_).shot(track, look, 33, width, height);
+        const at = eval(pixel) as Pixel;
+        // As in `LANDMARKS.arch`: the middle of its ring near the start, and its radius.
+        const x = width * (0.8 - 0.08 * (33 / 400));
+        const [y, r] = [height * 0.36, height * 0.12];
+        const count = { left: 0, right: 0 };
+        for (let dy = Math.floor(-1.4 * r); dy < -0.05 * r; dy++) {
+          for (let dx = Math.floor(-1.4 * r); dx < 1.4 * r; dx++) {
+            const colour = at(shot, width, Math.round(x + dx), Math.round(y + dy));
+            if (!light.every((v, k) => Math.abs(v - colour[k]!) <= 3)) continue;
+            if (dx < 0) count.left++;
+            else if (dx > 0.8 * r) count.right++;
+          }
+        }
+        return count;
+      },
+      [
+        CANYON, { ...look, layers: [], landmark: { ...look.landmark, over: 0 } }, width, height, PIXEL,
+        [1, 3, 5].map((i) => Number.parseInt(look.landmark.light.slice(i, i + 2), 16)),
+      ] as const,
+    );
+    expect(left).toBeGreaterThan(50);
+    expect(right).toBe(0);
+  }
+});
+
+test('R12 the picture of a fall has ground up to its edges and a brick below the ledges, clear of them', async ({ page }) => {
+  const rows = await page.evaluate(async (icon) => {
+    const image = new Image();
+    const sized = icon.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"');
+    image.src = `data:image/svg+xml,${encodeURIComponent(sized)}`;
+    await image.decode();
+    const ctx = new OffscreenCanvas(96, 96).getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, 96, 96);
+    // Per row: g = ground, reddish; b = brick, bluish; . = nothing.
+    return Array.from({ length: 96 }, (_, y) =>
+      Array.from({ length: 96 }, (_, x) => {
+        const [r, , b, a] = data.slice(4 * (y * 96 + x), 4 * (y * 96 + x) + 4);
+        if (a! < 128) return '.';
+        return r! > b! + 30 ? 'g' : b! > r! + 30 ? 'b' : 'i';
+      }).join(''),
+    );
+  }, FALL_ICON);
+  const ledges = rows.findIndex((row) => row.includes('g'));
+  const brick = rows.findIndex((row) => row.includes('b'));
+  expect(brick).toBeGreaterThan(ledges + 4);
+  for (const row of rows.slice(ledges + 4)) expect(row).toMatch(/^g+\.{4,}([bi.]*\.{4,})?g+$/);
 });

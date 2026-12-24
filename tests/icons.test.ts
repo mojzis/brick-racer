@@ -10,9 +10,8 @@ const ALL: [string, string][] = [
   ['medalIcon(2)', medalIcon(2)],
 ];
 
-const colours = new Set(
-  Object.values(PALETTE).flatMap((c): string[] => (typeof c === 'string' ? [c] : Object.values(c))),
-);
+const flat = (c: string | object): string[] => (typeof c === 'string' ? [c] : Object.values(c).flatMap(flat));
+const colours = new Set(flat(PALETTE));
 const values = (picture: string, attribute: string) =>
   [...picture.matchAll(new RegExp(`\\s${attribute}="([^"]*)"`, 'g'))].map((m) => m[1]!);
 

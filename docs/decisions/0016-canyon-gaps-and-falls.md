@@ -1,7 +1,7 @@
 ---
 title: "0016: Gaps are cuts in the ground line, a fall ends the run, gravity is the track's"
 tags: [domain, physics, ui]
-code: [src/data/tracks.ts, src/data/computer-cars.ts, src/sim/terrain.ts, src/sim/race.ts, src/sim/run-end.ts, src/render/camera.ts, src/render/ground-line.ts, src/render/draw-ground.ts, src/render/effects.ts, src/ui/race-screen.ts, src/ui/tracks-screen.ts, src/style.css, playwright.config.ts]
+code: [src/data/tracks.ts, src/data/computer-cars.ts, src/sim/terrain.ts, src/sim/race.ts, src/sim/run-end.ts, src/render/camera.ts, src/render/ground-line.ts, src/render/draw-ground.ts, src/render/draw-backdrop.ts, src/render/track-look.ts, src/render/effects.ts, src/ui/race-screen.ts, src/ui/tracks-screen.ts, src/style.css, playwright.config.ts]
 status: accepted
 date: 2026-12-24
 ---
@@ -27,13 +27,15 @@ gravity per track. Extends [0006](0006-sim-rules.md) (run ends), [0011](0011-tra
   cars) and the chips.
 - **Camera floor** (`stayAtGround`): never lower than 1 m below the ground line under the seat, across a gap the
   straight line between the rims. The rim stays in sight and the car drops out of the picture.
-- **Drawing:** through a gap the backdrop shows. No sign stands over one, no dust starts there, chips
+- **Drawing:** through a gap the backdrop shows. Under its nearest layer it fades to `TrackLook.haze` in 24 plain bands, so that
+  the gap reads as deep air and not as a clay column; only the canyon has a haze. No sign stands over one, no dust starts there, chips
   fall on and vanish when they hit a side. Signs slide down their post to stay below the HUD.
 - **Picker:** 3 x 2 cards, 2 x 3 in a window up to 500 px wide; room for six tracks. A gap is at least 12 of 480 px
   wide on a card: true to scale it is a hair.
 - `e2e/canyon.spec.ts` and `e2e/race-look.spec.ts` run in the `desktop` project only; the latter ran on both in
   [0013](0013-race-effects.md). It draws on canvases of its own at sizes of its own, and with a fourth track
-  the suite took 293 of its 300 s.
+  the suite took 293 of its 300 s. The tests `computer cars race:` and `computer cars off:` also run on `desktop` only: they
+  check outcomes of the sim. The toggle tests still run on the phone, with touch.
 
 **Ladder,** bot, wheels / motor / battery on the `UPGRADED` layout of `tests/cars.ts`:
 

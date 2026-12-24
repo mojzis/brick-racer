@@ -25,6 +25,8 @@ export interface TrackLook {
   sky: { top: string; low: string };
   /** From the farthest to the nearest. */
   layers: readonly Layer[];
+  /** Below the nearest layer it fades to this, so that a gap looks deep; absent = one tone. */
+  haze?: string;
   landmark: Lit & {
     kind: 'sun' | 'castle' | 'crane' | 'arch';
     shade: string;

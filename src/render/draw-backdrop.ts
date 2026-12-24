@@ -18,6 +18,8 @@ const FOOT = 0.66;
 
 /** One tone per band: the steps are too small to see. */
 const SKY_BANDS = 40;
+/** The same for the haze under the nearest layer. */
+const HAZE_BANDS = 24;
 
 /** Between two `#rrggbb` colours. */
 function mix(from: string, to: string, share: number): string {
@@ -50,6 +52,16 @@ export function fillSky(
   }
 }
 
+/** From the nearest layer's tone at its foot to the haze at the bottom, in bands like the sky. */
+function fillHaze(ctx: Ctx, width: number, height: number, from: string, haze: string): void {
+  const top = height * FOOT;
+  const band = (height - top) / HAZE_BANDS;
+  for (let i = 0; i < HAZE_BANDS; i++) {
+    ctx.fillStyle = from.startsWith('#') ? mix(from, haze, i / (HAZE_BANDS - 1)) : from;
+    ctx.fillRect(0, top + i * band, width, band + 1);
+  }
+}
+
 /** `progress` is the share of the track that lies behind the car. */
 export function drawBackdrop(
   ctx: Ctx,
@@ -72,7 +84,10 @@ export function drawBackdrop(
   for (let i = 0; i <= layers.length; i++) {
     if (i === landmark.over) LANDMARKS[landmark.kind](ctx, x, height, landmark);
     if (i < layers.length) drawLayer(ctx, width, height, camera, layers[i]!);
-    if (nearest && layers[i] === nearest) ctx.fillRect(0, height * FOOT, width, height);
+    if (nearest && layers[i] === nearest) {
+      if (look.haze) fillHaze(ctx, width, height, nearest.base, look.haze);
+      else ctx.fillRect(0, height * FOOT, width, height);
+    }
   }
 }
 
@@ -324,11 +339,11 @@ const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
     const foot = u * (FOOT + 0.02);
     const [y, r, thick] = [u * 0.36, u * 0.12, u * 0.07];
     // A half ring on two legs: the sky shows through. The light first, the shade to the lower right.
-    const arch = (colour: string, shift: number, thin: number) => {
+    const arch = (colour: string, shift: number, thin: number, end = 2 * Math.PI) => {
       ctx.strokeStyle = ctx.fillStyle = colour;
       ctx.lineWidth = thin;
       ctx.beginPath();
-      ctx.arc(x + shift, y + shift, r, Math.PI, 0);
+      ctx.arc(x + shift, y + shift, r, Math.PI, end);
       ctx.stroke();
       for (const side of [-1, 1]) {
         const leg = x + side * r + shift;
@@ -336,7 +351,8 @@ const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
       }
     };
     arch(shade, u * 0.006, thick);
-    arch(light, -u * 0.006, thick * 0.86);
+    // Only on the upper left: past that it would peep out on the shaded side.
+    arch(light, -u * 0.006, thick * 0.86, 1.7 * Math.PI);
     arch(base, u * 0.002, thick * 0.78);
     // Layers of rock across the legs.
     ctx.fillStyle = shade;

@@ -45,14 +45,15 @@ export function drawGround(
 ): void {
   // Only what is on the screen, and one point more on each side.
   const [left_m, right_m] = [camera.left_m, toWorld(camera, width, 0).x_m];
-  const seen = ground.slice(Math.max(0, firstFrom(ground, left_m) - 1), firstFrom(ground, right_m) + 1);
+  const from = Math.max(0, firstFrom(ground, left_m) - 1);
+  const seen = ground.slice(from, firstFrom(ground, right_m) + 1);
   // A ledge of which only a rim is left lies beside the screen.
   const ledges = ledgesOf(seen)
     .filter((ledge) => ledge.length > 1)
     .map((ledge) => ({
       points: ledge.map((p) => toScreen(camera, p.x, p.y)),
       // Where the soil ends in a cliff.
-      cliffs: { left: ledge[0] !== seen[0], right: ledge.at(-1)!.gap === true },
+      cliffs: { left: ledge[0] !== seen[0] || ground[from - 1]?.gap === true, right: ledge.at(-1)!.gap === true },
     }));
   const start = toScreen(camera, ground[0]!.x, ground[0]!.y);
 
@@ -197,7 +198,7 @@ export function drawMarks(
   const edge = edgeOf(m);
   ctx.font = `bold ${size}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'alphabetic';
   for (let at = from; at < length_m; at += MARK_EVERY_M) {
     const x_m = start_x_m + at;
     const foot = toScreen(camera, x_m, groundAt(ground, x_m));
@@ -216,7 +217,9 @@ export function drawMarks(
     ctx.fillStyle = PALETTE.paper;
     ctx.fillRect(left, top, size * 2 - edge, size - edge);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(String(at), foot.x, top + size / 2);
+    // By the digits themselves: the middle of the font lies below theirs.
+    const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(String(at));
+    ctx.fillText(String(at), foot.x, top + (size + up - down) / 2);
   }
 }
 
