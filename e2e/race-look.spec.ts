@@ -201,6 +201,27 @@ for (const track of TRACKS) {
     expect(right).toBeLessThan(width - 1);
   });
 
+  test(`R18 race: the soil of ${track.id} starts in the middle of the surface`, async ({ page }) => {
+    for (const [width, height] of SIZES) {
+      const [upper, lower] = await page.evaluate(
+        ([track, look, width, height]) => {
+          const { shot, drawing } = window as unknown as Window_;
+          const { data, ground, camera } = shot(track, look, 65, width, height);
+          const x = Math.floor(width / 2);
+          const line = (camera.top_m - drawing.groundAt(ground, (x + 0.5) / camera.scale + camera.left_m)) * camera.scale;
+          return [0.07, 0.23].map((deep_m) => data[(Math.floor(line + deep_m * camera.scale) * width + x) * 4 + 3]);
+        },
+        // Nothing else is painted, so the soil under the surface shows.
+        [track, {
+          ...bare(look), soil: look.soil, layers: [], sky: { top: NONE, low: NONE },
+          landmark: { ...look.landmark, ...CLEAR },
+        }, width, height] as const,
+      );
+      expect(upper, `${width}`).toBe(0);
+      expect(lower, `${width}`).toBe(255);
+    }
+  });
+
   test(`R18 race: the ground of ${track.id} has its surface on the line, soil and a dark bottom`, async ({
     page,
   }) => {
