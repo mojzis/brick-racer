@@ -34,6 +34,7 @@ cars from old saves drive as before (C15, C16).
   the wheel once per notch or swipe. A second finger takes over from a part moved less than 8 px.
 - **Race camera:** metres across the screen from the car's reach around its seat at the start, at
   least 24. Fixed for the race: far layers scroll by the scale and would jump.
+  Extended by [0017](0017-cliffs-moon-and-rolled-back.md): a track can ask for more metres, or for room for a leaning car.
 - The drawn ground goes on 100 m past the sim's, which ends on the screen of a big car.
 
 **Consequences:** an older open page drops the field when it writes: the car is moved once more, and

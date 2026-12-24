@@ -8,7 +8,7 @@ code: [src/, public/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** garage, shop, four tracks (the fourth with gaps to fall into) that unlock in turn, races with breaking parts and
+**State:** garage, shop, six tracks (the fourth with gaps to fall into, the sixth with a third of the gravity) that unlock in turn, races with breaking parts and
 optional computer cars, results and coins, settings. The game is saved in the browser.
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|---|
 | data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity and the features that differ per ride, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground (one chain per ledge between gaps), blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m; never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m, or what the track's look asks for ([0017](decisions/0017-cliffs-moon-and-rolled-back.md)); never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
 | ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
@@ -160,7 +160,7 @@ type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number;
                    rocket: { fuel: number /* 0..1 */; burning: boolean } | null; time_s: number }
 type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
                    finished: boolean; airtime_s: number; flips: number;
-                   end: 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit' }
+                   end: 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'slope' | 'timeout' | 'quit' }
 type RunResult = SimResult & { place: 1 | 2 | 3 | 4 | null /* null without computer cars */; coins: number }
 type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, number>>;
                    best_s: Partial<Record<string /* track id */, number>> /* finished runs */ }
@@ -178,7 +178,7 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - The view never leaves the grid and 0.65 cell around it, room for the largest wheel. A press counts
   only in the visible area, a drop places or keeps a part only there.
 - A build's place on the grid never changes its run.
-- The race camera's scale is fixed for a race, but for a resize (`#stage[data-across]`, metres).
+- The race camera's scale follows from the car at the start and `TrackLook.view`, and is fixed for a race, but for a resize (`#stage[data-across]`, metres).
 - `looseParts` is non-empty exactly when `checkCar` reports `disconnected`.
 - Race is enabled exactly when `checkCar(...).ok`.
 - Only `src/render/camera.ts` converts between race screen and world.
@@ -197,7 +197,8 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Every run ends: finish, head (on the ground, not the start wall or the side of a gap), fall (only on a track with gaps: the seat
   6 m below the lowest ground, or a part down in a gap and the seat within 0.5 m for 2 s), battery (empty) or broken
   (no motor, battery or wheel left), both once at rest or making no progress with no rocket
-  burning, the run cap, or quit.
+  burning, slope (the seat more than 20 m behind its farthest point, with charge and able to drive; else battery or
+  broken), the run cap, or quit.
 - The attached parts are those reaching the seat through welds, plus their wheels. They only
   shrink, and only they ground, drive, tilt, damp, burn or store charge.
 - The seat is never lost: camera, distance, speed and stall follow it.

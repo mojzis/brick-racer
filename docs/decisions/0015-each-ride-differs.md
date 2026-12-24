@@ -15,7 +15,7 @@ computer cars on the same ride, and the ladder holds on every ride (C12, C13).
 - **`rideTrack(track, seed)`** (`src/sim/ride.ts`) returns the track with moved points and the seed for
   its bumps. The rest of the sim just gets another track.
 - Two random numbers per feature, always, in the order of the list: a new range on one leaves the
-  others alone. Extended by [0016](0016-canyon-gaps-and-falls.md): `gaps` move with their points. Reordering the list changes every ride. Their stream starts at another number than the
+  others alone. Extended by [0016](0016-canyon-gaps-and-falls.md): `gaps` move with their points; by [0017](0017-cliffs-moon-and-rolled-back.md): features of cliffs and moon. Reordering the list changes every ride. Their stream starts at another number than the
   bumps', else the first feature moves in step with the first bumps.
 - **Seed 0 is the declared track**, for tests and the picker. Play draws it once in 4 billion rides.
 - **The seed is drawn in `src/ui/app.ts`** when a card is picked. Not saved, not shown to the player;

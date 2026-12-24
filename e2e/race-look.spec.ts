@@ -136,7 +136,7 @@ for (const track of TRACKS) {
         for (const { shift, differ, solid } of seen.wrong) {
           const note = `layer ${i} at ${width}, ${shift} px on`;
           expect(differ, note).toBeLessThan(20);
-          if (layer.shape !== 'clouds') expect(solid, note).toBe(width);
+          if (layer.shape !== 'clouds' && layer.shape !== 'stars') expect(solid, note).toBe(width);
         }
       }
     }
@@ -245,7 +245,8 @@ for (const track of TRACKS) {
         [track, look, x_m, width, height] as const,
       );
     for (const [width, height] of SIZES) {
-      for (const x_m of [16, 65, 125]) {
+      // On the cliffs the ground drops 2.5 m at 125 m: what is sampled as soil lies in the dark band there.
+      for (const x_m of [16, 65, track.id === 'cliffs' ? 155 : 125]) {
         for (const { over, under, surface, soil, bottom } of await lookAt(width, height, x_m)) {
           const note = `${x_m} m at ${width}`;
           expect(over, note).not.toEqual(rgb(look.turf.light));

@@ -8,7 +8,7 @@ date: 2026-12-24
 
 **Context:** R12 of the [pitch](../pitch.md) wants a canyon with real gaps, a run that ends in them and
 gravity per track. Extends [0006](0006-sim-rules.md) (run ends), [0011](0011-tracks-and-computer-cars.md)
-(ladder, picker) and [0015](0015-each-ride-differs.md) (features).
+(ladder, picker) and [0015](0015-each-ride-differs.md) (features). Extended by [0017](0017-cliffs-moon-and-rolled-back.md): the end `slope`, a track with its own gravity.
 
 **Decision:**
 - **`Track.gaps?`** lists the x of left rims: no ground from there to the next point. `points` stays one

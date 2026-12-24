@@ -25,3 +25,4 @@ one: supersede it and link both ways.
 - [0014](0014-bigger-grid-and-view.md) 24 x 12 grid, save field `grid`, zoom and pan, race camera per car
 - [0015](0015-each-ride-differs.md) each ride moves declared features, seed drawn per pick, one ride for all cars
 - [0016](0016-canyon-gaps-and-falls.md) canyon: gaps in the ground line, end `fall`, gravity per track, picker for six
+- [0017](0017-cliffs-moon-and-rolled-back.md) cliffs and moon, end `slope` after rolling back 20 m, view per track

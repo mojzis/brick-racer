@@ -11,6 +11,7 @@ import {
   centre,
   distance,
   freeze,
+  iconsApart,
   openSaved,
   result,
   results,
@@ -54,32 +55,6 @@ async function driveIntoGap(page: Page): Promise<void> {
   await expect(results(page)).toBeHidden();
 }
 
-/** The share of an icon's pixels that differ from those of another one, at the size of the results. */
-const apart = (page: Page, icons: string[]) =>
-  page.evaluate(async (icons) => {
-    const drawn = await Promise.all(
-      icons.map(async (icon) => {
-        const image = new Image();
-        const sized = icon.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"');
-        image.src = `data:image/svg+xml,${encodeURIComponent(sized)}`;
-        await image.decode();
-        const ctx = new OffscreenCanvas(48, 48).getContext('2d')!;
-        ctx.drawImage(image, 0, 0);
-        return ctx.getImageData(0, 0, 48, 48).data;
-      }),
-    );
-    const [first, ...others] = drawn;
-    return others.map((other) => {
-      let [differ, painted] = [0, 0];
-      for (let i = 0; i < other.length; i += 4) {
-        if (!first![i + 3] && !other[i + 3]) continue;
-        painted++;
-        if ([0, 1, 2, 3].some((k) => Math.abs(first![i + k]! - other[i + k]!) > 60)) differ++;
-      }
-      return differ / painted;
-    });
-  }, icons);
-
 test('R12 a fall drops the car out of the picture, shows its own icon and pays once', async ({ page }) => {
   await page.setViewportSize({ width: 863, height: 360 });
   const problems = await openSaved(page, carSave(STARTER, records(350)));
@@ -110,7 +85,7 @@ test('R12 a fall drops the car out of the picture, shows its own icon and pays o
   await expect(results(page)).toHaveAttribute('data-end', 'fall');
   const picture = page.locator('#end-picture');
   await expect(picture).toHaveAttribute('aria-label', 'Fell in');
-  for (const share of await apart(page, [await picture.innerHTML(), CRASH_ICON, BROKEN_ICON])) {
+  for (const share of await iconsApart(page, [await picture.innerHTML(), CRASH_ICON, BROKEN_ICON])) {
     expect(share).toBeGreaterThan(0.5);
   }
   expect(await result(page, 'coins')).toBe(30);

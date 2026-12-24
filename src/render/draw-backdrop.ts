@@ -434,7 +434,8 @@ const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
   },
 
   cliff(ctx, x, u, { light, base, shade }) {
-    const [top, foot] = [u * 0.2, u * (FOOT + 0.02)];
+    // High enough to look over the big climb.
+    const [top, foot] = [u * 0.1, u * (FOOT + 0.02)];
     const face = (colour: string, points: readonly (readonly [number, number])[]) => {
       ctx.fillStyle = colour;
       ctx.beginPath();

@@ -29,7 +29,7 @@ import {
   type Box,
 } from './helpers';
 
-const IDS = ['meadow', 'hills', 'junkyard', 'canyon'];
+const IDS = ['meadow', 'hills', 'junkyard', 'canyon', 'cliffs', 'moon'];
 const UPGRADE: [string, string, string] = ['wheel-t1', 'motor-t1', 'battery-small'];
 
 const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`);
@@ -40,16 +40,16 @@ const locked = (page: Page) =>
 const opacity = (page: Page, id: string) =>
   page.locator(`${trackCard(id)} canvas`).evaluate((el) => Number(getComputedStyle(el).opacity));
 
-test('track picker: a new game has four cards and only the meadow open', async ({
+test('track picker: a new game has six cards and only the meadow open', async ({
   page,
   isMobile,
 }) => {
   const problems = await open(page);
   await build(page, dragFor(isMobile));
   await press(page, '#race', isMobile);
-  await expect(page.locator('[data-track]')).toHaveCount(4);
-  expect(await locked(page)).toEqual(['hills', 'junkyard', 'canyon']);
-  for (const id of ['hills', 'junkyard', 'canyon']) {
+  await expect(page.locator('[data-track]')).toHaveCount(6);
+  expect(await locked(page)).toEqual(IDS.slice(1));
+  for (const id of IDS.slice(1)) {
     await expect(page.locator(trackCard(id))).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator(`${trackCard(id)} .lock`)).toBeVisible();
     expect(await opacity(page, id)).toBeLessThan(await opacity(page, 'meadow'));
@@ -118,7 +118,7 @@ test('track unlock: finishing the meadow opens the hills, also after a quick rel
   test.setTimeout(120_000);
   const problems = await openSaved(page, carSave(UPGRADE, { best_m: { meadow: 199 } }));
   await press(page, '#race', isMobile);
-  expect(await locked(page)).toEqual(['hills', 'junkyard', 'canyon']);
+  expect(await locked(page)).toEqual(IDS.slice(1));
   await waitForCards(page);
   await press(page, trackCard('meadow'), isMobile);
   await page.keyboard.down('ArrowRight');
@@ -133,7 +133,7 @@ test('track unlock: finishing the meadow opens the hills, also after a quick rel
   await freeze(page);
   await expect(page.locator('#to-shop')).toHaveAttribute('data-value', String(saved.coins));
   await press(page, '#race', isMobile);
-  expect(await locked(page)).toEqual(['junkyard', 'canyon']);
+  expect(await locked(page)).toEqual(IDS.slice(2));
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute(
     'data-best-s',
     String(saved.best_s.meadow),
@@ -154,7 +154,7 @@ test('track unlock: an older save with a finished meadow opens the hills without
 }) => {
   const problems = await openSaved(page, carSave(UPGRADE, { best_m: { meadow: 200 } }));
   await press(page, '#race', isMobile);
-  expect(await locked(page)).toEqual(['junkyard', 'canyon']);
+  expect(await locked(page)).toEqual(IDS.slice(2));
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute('data-best-m', '200');
   await expect(page.locator(trackCard('meadow'))).toHaveAttribute('data-best-s', '');
   await expect(page.locator(trackCard('meadow'))).toContainText('–');
@@ -278,21 +278,12 @@ test('track screens layout: the picker', async ({ page, browser, baseURL }) => {
   );
 });
 
-/** Two more cards than there are tracks, and the longest numbers on each. */
+/** The longest numbers on each card. */
 async function fillPicker(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const grid = document.querySelector('#track-cards')!;
-    const cards = () => [...grid.querySelectorAll<HTMLElement>('[data-track]')];
-    for (let i = cards().length; i < 6; i++) {
-      const copy = cards()[0]!.cloneNode(true) as HTMLElement;
-      copy.dataset.track = `copy-${i}`;
-      const [from, to] = [cards()[0]!, copy].map((card) => card.querySelector('canvas')!);
-      to!.getContext('2d')!.drawImage(from!, 0, 0);
-      grid.append(copy);
-    }
-    for (const card of cards()) {
+    for (const card of document.querySelectorAll('#track-cards [data-track]')) {
       const [far, fast] = card.querySelectorAll('.record span');
-      [far!.textContent, fast!.textContent] = ['400 m', '144.8 s'];
+      [far!.textContent, fast!.textContent] = ['500 m', '144.8 s'];
     }
   });
 }

@@ -9,6 +9,7 @@ const FRAME_TIME = 'frame-time.spec.ts';
 // The same on every screen, or at a size of their own: once is enough (same document).
 const ONCE = [
   'canyon.spec.ts',
+  'cliffs-moon.spec.ts',
   'effects.spec.ts',
   'race-look.spec.ts',
   'results.spec.ts',

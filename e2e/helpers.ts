@@ -368,3 +368,29 @@ export async function openSaved(page: Page, text: string, url = './'): Promise<s
   await freeze(page);
   return problems;
 }
+
+/** The share of the first icon's pixels that differ from those of each other one, at the size of the results. */
+export const iconsApart = (page: Page, icons: string[]) =>
+  page.evaluate(async (icons) => {
+    const drawn = await Promise.all(
+      icons.map(async (icon) => {
+        const image = new Image();
+        const sized = icon.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"');
+        image.src = `data:image/svg+xml,${encodeURIComponent(sized)}`;
+        await image.decode();
+        const ctx = new OffscreenCanvas(48, 48).getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        return ctx.getImageData(0, 0, 48, 48).data;
+      }),
+    );
+    const [first, ...others] = drawn;
+    return others.map((other) => {
+      let [differ, painted] = [0, 0];
+      for (let i = 0; i < other.length; i += 4) {
+        if (!first![i + 3] && !other[i + 3]) continue;
+        painted++;
+        if ([0, 1, 2, 3].some((k) => Math.abs(first![i + k]! - other[i + k]!) > 60)) differ++;
+      }
+      return differ / painted;
+    });
+  }, icons);

@@ -146,7 +146,7 @@ export const PALETTE = {
     soil: '#86808f',
     deep: '#56505f',
     pebble: { light: '#aaa4b3', base: '#665f70' },
-    dust: { light: '#ffffff', shade: '#8a8396' },
+    dust: { light: '#ffffff', shade: '#787085' },
   },
 } as const;
 
