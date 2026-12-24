@@ -51,3 +51,12 @@ export function nearestGround(
   }
   return nearest;
 }
+
+/** More than any camera sees past the finish. */
+const BEYOND_M = 100;
+
+/** The sim's ground, drawn on level past its end: the wide view of a big car reaches farther. */
+export function groundToDraw(ground: readonly Point[]): Point[] {
+  const last = ground.at(-1)!;
+  return [...ground, { x: last.x + BEYOND_M, y: last.y }];
+}

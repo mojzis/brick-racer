@@ -3,7 +3,9 @@ import { MEADOW, TRACKS } from '../src/data/tracks';
 import { findPart } from '../src/sim/geometry';
 import { cameraAt, followed, followHeight, metresAcross, toScreen, toWorld } from '../src/render/camera';
 import { markSize } from '../src/render/draw-ground';
+import { groundToDraw } from '../src/render/ground-line';
 import { reachOf, seatOf } from '../src/render/race-view';
+import { buildGround } from '../src/sim/terrain';
 import { botControls } from '../src/sim/bot';
 import { createRace } from '../src/sim/race';
 import { blockCar } from './big-cars';
@@ -146,6 +148,19 @@ describe('R14 the race camera and big cars', () => {
     expect(across(CARS[2][1])).toBeCloseTo(3 * 12.55);
     expect(across(blockCar(24, 12, 23, 10))).toBeGreaterThan(36);
     expect(across(blockCar(24, 12, 23, 10))).toBeLessThan(45);
+  });
+
+  it.each(TRACKS)('R14 the ground drawn on $id reaches past the widest view of the finish', (track) => {
+    const race = createRace({ blueprint: blockCar(24, 12, 23, 10), track });
+    const finish_m = seatOf(race.view()).x_m + track.length_m;
+    const ground = buildGround(track);
+    const drawn = groundToDraw(ground);
+    expect(drawn.slice(0, -1)).toEqual(ground);
+    for (const [width, height] of SIZES) {
+      const across_m = metresAcross(reachOf(race.view()), width, height);
+      const camera = cameraAt(finish_m, 0, width, height, across_m);
+      expect(drawn.at(-1)!.x).toBeGreaterThan(toWorld(camera, width, 0).x_m + 5);
+    }
   });
 
   it('R14 the number of a distance sign is at least 11 px high', () => {

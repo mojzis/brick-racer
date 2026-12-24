@@ -10,6 +10,8 @@ import { PALETTE } from './palette';
 
 /** How solid a dragged part is at the place it comes from. */
 const ORIGIN_ALPHA = 0.25;
+/** Radius of the round signs, at least: they have to be told apart on the smallest cells too. */
+const MIN_SIGN_PX = 7;
 
 export interface GarageView {
   blueprint: Blueprint;
@@ -139,7 +141,7 @@ function markLoose(ctx: CanvasRenderingContext2D, r: Rect, cell: number): void {
   ctx.fillStyle = PALETTE.veil;
   ctx.fillRect(r.left, r.top, r.width, r.height);
   stroke(ctx, r, PALETTE.stop.base, 3, [cell * 0.2, cell * 0.12]);
-  badge(ctx, r.left + r.width / 2, r.top + r.height / 2, cell * 0.24, PALETTE.stop.base, '!');
+  badge(ctx, r.left + r.width / 2, r.top + r.height / 2, Math.max(cell * 0.24, MIN_SIGN_PX), PALETTE.stop.base, '!');
 }
 
 /** Allowed: solid outline and a tick. Refused: dashed outline and a cross. */
@@ -155,7 +157,7 @@ export function markTarget(
   const colour = allowed ? PALETTE.go.base : PALETTE.stop.base;
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
   // On the corner, but never cut by the edge of what is visible.
-  const size = cell * 0.3;
+  const size = Math.max(cell * 0.3, MIN_SIGN_PX);
   const x = Math.min(r.left + r.width, visible.left + visible.width - size);
   const y = Math.max(r.top, visible.top + size);
   badge(ctx, x, y, size, colour, allowed ? '✓' : '✗');

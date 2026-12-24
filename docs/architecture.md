@@ -30,10 +30,10 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, build grid, tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
+| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry, race camera (screen ↔ world), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid and its motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
-| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid and its motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up. `public/`
@@ -92,14 +92,28 @@ flowchart LR
   A -- "storeSave after a drop that changed the build, a run ending (before the results), a purchase, the toggle, a start over" --> L
 ```
 
-**Garage drag** ([0007](decisions/0007-garage-rules.md))
+A save without `grid` is from the 12 x 8 grid: `readSave` moves its build to the bottom middle, in
+memory, until something is saved ([0014](decisions/0014-bigger-grid-and-view.md)).
+
+**Garage gestures** ([0007](decisions/0007-garage-rules.md), [0014](decisions/0014-bigger-grid-and-view.md))
 
 ```mermaid
 stateDiagram-v2
   idle --> dragging: pointerdown on tray slot or part
   dragging --> idle: pointerup (place, move or remove)
   dragging --> idle: pointercancel, resize, rotation, blur, screen change (no change)
+  idle --> panning: pointerdown on empty grid
+  panning --> idle: pointerup, or as above
+  dragging --> pinching: second finger on the stage, part moved less than 8 px (no change)
+  panning --> pinching: second finger on the stage
+  pinching --> waiting: one finger lifts
+  waiting --> idle: the other lifts
+  pinching --> idle: as above
 ```
+
+Three zoom steps, `#stage[data-zoom]` 0 (whole grid) to 2: pinch, wheel (`wheel.ts`), `#zoom-out` and
+`#zoom-in`. The garage fits the view to the build on load, when shown and after a start over.
+`#grid-view` is the visible area; the stage goes on under the tray and the zoom buttons.
 
 After a drop on the grid that changed the build the part snaps; after a refused one it wobbles
 (`#stage[data-motion]`, at most 250 ms). Only the drawing moves: build and save change at the drop.
@@ -146,7 +160,8 @@ type Progress  = { coins: number; best_m: Partial<Record<string /* track id */, 
                    best_s: Partial<Record<string /* track id */, number>> /* finished runs */ }
 type Wallet    = { coins: number; owned: GarageState['owned'] }
 type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['best_m'];
-                            best_s: Progress['best_s']; computerCars: boolean }
+                            best_s: Progress['best_s']; computerCars: boolean;
+                            grid: { width: number; height: number } /* absent: from the 12 x 8 grid */ }
                  // localStorage key 'brick-racer:save'
 ```
 
@@ -154,6 +169,10 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Seat, wheels, bumpers and springs carrying a wheel are never hit off; all but the seat still fall
   with what they hang on. A wheel on a spring has its frequency and `springDampingRatio`.
 - Garage: for every part, on the grid + remaining = owned; parts never overlap or leave the grid.
+- The view never leaves the grid. A press counts only in the visible area, a drop places or keeps a
+  part only there.
+- A build's place on the grid never changes its run.
+- The race camera's scale is fixed for a race, but for a resize.
 - `looseParts` is non-empty exactly when `checkCar` reports `disconnected`.
 - Race is enabled exactly when `checkCar(...).ok`.
 - Only `src/render/camera.ts` converts between race screen and world.

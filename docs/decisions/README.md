@@ -22,3 +22,4 @@ one: supersede it and link both ways.
 - [0011](0011-tracks-and-computer-cars.md) track picker and unlock, computer cars, place and bonus
 - [0012](0012-palette.md) every colour in one palette module, mirrored in CSS
 - [0013](0013-race-effects.md) race effects read off the views, 150 particles, frame time measured alone
+- [0014](0014-bigger-grid-and-view.md) 24 x 12 grid, save field `grid`, zoom and pan, race camera per car

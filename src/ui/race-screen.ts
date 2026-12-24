@@ -8,7 +8,7 @@ import { drawOrder } from '../render/draw-order';
 import { FLAG_M, type Course } from '../render/draw-ground';
 import { drawRace } from '../render/draw-race';
 import { createEffects, type Effects } from '../render/effects';
-import { groundAt } from '../render/ground-line';
+import { groundAt, groundToDraw } from '../render/ground-line';
 import { interpolate, reachOf, seatOf } from '../render/race-view';
 import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
@@ -230,7 +230,7 @@ export function createRaceScreen(
       const race = createRace({ blueprint, track });
       const view = race.view();
       const seat = seatOf(view);
-      const ground = buildGround(track);
+      const ground = groundToDraw(buildGround(track));
       const look = lookOf(track.id);
       run = {
         race,
