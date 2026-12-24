@@ -124,7 +124,7 @@ describe('R12 the fall', () => {
     expect(result.distance_m).toBeGreaterThanOrEqual(15);
     expect(result.distance_m).toBeLessThan(16.5);
     expect(steps).toBeLessThanOrEqual(110);
-    expect(coinsFor(result).total).toBe(10);
+    expect(coinsFor(result).total).toBe(5);
     expect(seatOf(race.view()).y_m).toBeLessThan(-PHYSICS.fallDepth_m);
   });
 

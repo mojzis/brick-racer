@@ -64,7 +64,7 @@ function heldTiltEnds(car: Blueprint, note: string): number {
     }
     expect(without * PHYSICS.step_s, `tilt ${tilt} ${note}`).toBeLessThanOrEqual(60);
     const coins = coinsFor(race.result);
-    expect(coins.flips, `tilt ${tilt} ${note}`).toBeLessThanOrEqual(150);
+    expect(coins.flips, `tilt ${tilt} ${note}`).toBeLessThanOrEqual(75);
     most = Math.max(most, coins.total);
   }
   return most;
@@ -115,7 +115,7 @@ it('special parts sweep: every random car ends normally', { timeout: 120_000 }, 
     if (race.result.end === 'broken') broken++;
     if (burnt) burning++;
     const coins = coinsFor(race.result);
-    expect(coins.flips, note).toBeLessThanOrEqual(150);
+    expect(coins.flips, note).toBeLessThanOrEqual(75);
     most = Math.max(most, coins.total);
   }
   // Reported, not asserted: two t3 rockets can pass 500 with the cap.
@@ -172,6 +172,6 @@ it('flip cap: a car that farms flips is paid for three', () => {
     const race = createRace({ blueprint: car, track: MEADOW });
     while (!race.result) race.step({ gas: true, brake: false, tilt, rocket: true });
     expect(race.result.flips, layout).toBeGreaterThan(3);
-    expect(coinsFor(race.result).flips, layout).toBe(150);
+    expect(coinsFor(race.result).flips, layout).toBe(75);
   }
 });

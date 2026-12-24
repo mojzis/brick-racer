@@ -36,7 +36,7 @@ export function sweepTrack(track: Track, reached: (seen: { finished: number; bes
           }
           expect(race.result.end, note).not.toBe('timeout');
           const coins = coinsFor(race.result);
-          expect(coins.flips, note).toBeLessThanOrEqual(150);
+          expect(coins.flips, note).toBeLessThanOrEqual(75);
           most = Math.max(most, coins.total);
           best_m = Math.max(best_m, race.result.distance_m);
           if (race.result.finished) finished++;

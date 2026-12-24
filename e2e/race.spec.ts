@@ -274,8 +274,8 @@ test('results after a crash, then a run stopped at once', async ({ page, isMobil
   const best = await result(page, 'best');
   expect(best).toBeGreaterThan(10);
   expect(await result(page, 'distance')).toBe(best);
-  expect(await result(page, 'coins')).toBe(10);
-  expect(await result(page, 'total')).toBe(10);
+  expect(await result(page, 'coins')).toBe(5);
+  expect(await result(page, 'total')).toBe(5);
   await expect(page.locator('#new-best')).toBeVisible();
   await expect(page.locator('#split [data-source]')).toHaveCount(1);
 
@@ -292,7 +292,7 @@ test('results after a crash, then a run stopped at once', async ({ page, isMobil
   await expect(results(page)).toHaveAttribute('data-end', 'quit');
   expect(await result(page, 'distance')).toBe(0);
   expect(await result(page, 'coins')).toBe(0);
-  expect(await result(page, 'total')).toBe(10);
+  expect(await result(page, 'total')).toBe(5);
   expect(await result(page, 'best')).toBe(best);
   await expect(page.locator('#new-best')).toBeHidden();
   await expect(page.locator('#split [data-source]')).toHaveCount(0);
@@ -312,7 +312,7 @@ test('results of a second run add up, with one loop at a time', async ({ page, i
   };
   const first = await drive(8);
   const won = await result(page, 'coins');
-  expect(won).toBe(Math.floor(first / 10) * 10);
+  expect(won).toBe(Math.floor(first / 10) * 5);
   await run(page, 500);
   await page.locator('#to-garage').click();
   await startRace(page);
@@ -320,7 +320,7 @@ test('results of a second run add up, with one loop at a time', async ({ page, i
   const second = await drive(4);
   expect(second).toBeLessThan(first);
   expect(await result(page, 'best')).toBe(first);
-  expect(await result(page, 'total')).toBe(won + Math.floor(second / 10) * 10);
+  expect(await result(page, 'total')).toBe(won + Math.floor(second / 10) * 5);
   expect(problems).toEqual([]);
 });
 
@@ -336,9 +336,9 @@ test('results count a run once, and back skips the wait', async ({ page, isMobil
     back.click();
   });
   await expect(results(page)).toHaveAttribute('data-end', 'head');
-  expect(await result(page, 'total')).toBe(10);
+  expect(await result(page, 'total')).toBe(5);
   await run(page, 3000);
-  expect(await result(page, 'total')).toBe(10);
+  expect(await result(page, 'total')).toBe(5);
   expect(problems).toEqual([]);
 });
 

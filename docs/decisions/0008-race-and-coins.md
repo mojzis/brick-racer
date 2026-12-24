@@ -22,7 +22,7 @@ run pays, how tilt feels and what happens when the game can't draw.
 - **Pause** while the tab is hidden or the turn hint shows. A frame catches up at most 6
   steps and drops the rest: a slow device plays slower and never jumps.
 
-The flip rate is superseded by [0010](0010-shop-save-and-flip-cap.md).
+The flip rate is superseded by [0010](0010-shop-save-and-flip-cap.md), all coin rates by [0019](0019-slower-coins.md).
 
 **Consequences:** progress is in memory until saving exists. → [architecture](../architecture.md).
 

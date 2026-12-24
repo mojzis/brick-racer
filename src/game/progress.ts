@@ -29,12 +29,17 @@ export const newProgress = (): Progress => ({ coins: 0, best_m: {}, best_s: {} }
 export const recordOf = (records: Progress['best_m'], trackId: string): number | undefined =>
   Object.hasOwn(records, trackId) ? records[trackId] : undefined;
 
+/** Whether a track was ever driven to its end. Not from `best_s`: older saves lack the time. */
+export function isFinished(best_m: Progress['best_m'], trackId: string): boolean {
+  const track = TRACKS.find(({ id }) => id === trackId);
+  return !!track && (recordOf(best_m, trackId) ?? 0) >= track.length_m;
+}
+
 /** The first track is open; each other one once the track before it was driven to its end. */
 export function isOpen(best_m: Progress['best_m'], trackId: string): boolean {
   const at = TRACKS.findIndex((track) => track.id === trackId);
   if (at <= 0) return at === 0;
-  const before = TRACKS[at - 1]!;
-  return (recordOf(best_m, before.id) ?? 0) >= before.length_m;
+  return isFinished(best_m, TRACKS[at - 1]!.id);
 }
 
 export function applyResult(
@@ -43,7 +48,7 @@ export function applyResult(
   result: SimResult,
   place: number | null = null,
 ): Applied {
-  const split = coinsFor(result, place);
+  const split = coinsFor(result, place, isFinished(progress.best_m, trackId));
   const best = progress.best_m[trackId] ?? 0;
   // A car settling on its wheels can creep a few millimetres.
   const newBest = result.distance_m > best && result.distance_m >= 1;

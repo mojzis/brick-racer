@@ -1,12 +1,12 @@
 /** R13: whoever finishes a track finishes every ride on it, and nobody else (bot driver). */
 import { describe, expect, it } from 'vitest';
-import { PRICES } from '../src/data/economy';
 import { MEADOW, TRACKS, type Track } from '../src/data/tracks';
 import { coinsFor } from '../src/game/coins';
 import { runBot } from '../src/sim/bot';
 import type { SimResult } from '../src/sim/race';
 import { REF, UPGRADED } from './cars';
 import { finishedOf, ridesOn, upgradedWith } from './drive';
+import { expectC6Coins } from './economy-bounds';
 
 const [, HILLS, JUNKYARD] = TRACKS as [Track, Track, Track];
 const TIMEOUT = { timeout: 60_000 };
@@ -31,14 +31,9 @@ describe('C12 R13 starter car on 20 meadow rides', () => {
     expect(finishedOf(UPGRADED, ridesOn(MEADOW))).toEqual(ALL);
   });
 
-  it('C6 R13 three runs on any of them buy the tier-1 motor and wheels', TIMEOUT, () => {
-    const cheapest = (tier: 0 | 2) => Math.min(...Object.values(PRICES).map((p) => p[tier]));
-    for (const result of ends()) {
-      const coins = coinsFor(result).total;
-      expect(coins).toBeGreaterThanOrEqual(cheapest(0));
-      expect(coins).toBeLessThan(cheapest(2));
-      expect(3 * coins).toBeGreaterThanOrEqual(PRICES.motor[0] + 2 * PRICES.wheel[0]);
-    }
+  it('C6 R13 one run on any of them is short of a tier-1 motor, six buy it and both wheels', TIMEOUT, () => {
+    expect(ends()).toHaveLength(20);
+    for (const result of ends()) expectC6Coins(coinsFor(result).total);
   });
 });
 

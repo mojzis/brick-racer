@@ -2,12 +2,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   boxes,
+  freeze,
   openSaved,
   REF,
   result,
   results,
   run,
   saveText,
+  seed,
   startRace,
   storedSave,
 } from './helpers';
@@ -66,7 +68,7 @@ test('R18 results: coins count up to numbers that are there at once, and the car
   for (let i = 0; i < 80 && !(await results(page).isVisible()); i++) await run(page, 16);
   const { coins } = await storedSave(page);
   const won = coins - 98000;
-  expect(won).toBeGreaterThan(300);
+  expect(won).toBeGreaterThan(200);
   await expect(page.locator('#split [data-source]')).toHaveCount(5);
 
   const frame = async () => ({
@@ -150,6 +152,28 @@ test('R18 results: a run without coins has nothing to count', async ({ page }) =
     expect(await text(page, 'coins')).toBe('+0');
     expect(await text(page, 'total')).toBe('70');
     await run(page, 100);
+  }
+  expect(problems).toEqual([]);
+});
+
+test('R15 results: a finished track pays 2 per 10 m, one that is not pays 5', async ({ page }) => {
+  // Finished in an older save: no time with it.
+  const save = (best_m: Record<string, number>) => saveText(70, {}, REF, best_m);
+  const problems = await openSaved(page, save({}));
+  for (const [best_m, rate] of [[{}, 5], [{ meadow: 200 }, 2]] as const) {
+    if (rate === 2) {
+      await seed(page, save(best_m));
+      await freeze(page);
+    }
+    await startRace(page);
+    await stopAfter(page, 6);
+    const tens = Math.floor((await result(page, 'distance')) / 10);
+    expect(tens).toBeGreaterThanOrEqual(1);
+    const paid = tens * rate;
+    expect(await result(page, 'coins')).toBe(paid);
+    await expect(page.locator('#split [data-source]')).toHaveText([`+${paid}`]);
+    expect(await result(page, 'total')).toBe(70 + paid);
+    expect((await storedSave(page)).coins).toBe(70 + paid);
   }
   expect(problems).toEqual([]);
 });

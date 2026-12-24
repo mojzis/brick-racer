@@ -289,7 +289,7 @@ it('a wreck with tilt held does not tumble on to the cap', () => {
       const run = start(wreck);
       finish(run, { ...GAS, tilt, rocket: true });
       expect(run.result!.end, `tilt ${tilt}`).not.toBe('timeout');
-      if (tilt === 1) expect(coinsFor(run.result!).total).toBeLessThan(500);
+      if (tilt === 1) expect(coinsFor(run.result!).total).toBeLessThan(250);
     }
   }
 });

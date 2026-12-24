@@ -186,10 +186,10 @@ async function emptyBattery(page: Page, isMobile: boolean): Promise<string[]> {
   return problems;
 }
 
-/** 5 coins from before and 130 for the run. */
+/** 5 coins from before and 65 for the run. */
 async function expectCredited(page: Page): Promise<void> {
   const save = JSON.parse((await stored(page))!);
-  expect(save.coins).toBe(135);
+  expect(save.coins).toBe(70);
   expect(Math.floor(save.best_m.meadow)).toBe(130);
 }
 
@@ -209,7 +209,7 @@ for (const [name, leave] of [
     await leave(page);
     await page.reload({ waitUntil: 'networkidle' });
     await expectCredited(page);
-    await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '135');
+    await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '70');
     expect(problems).toEqual([]);
   });
 }
@@ -222,8 +222,8 @@ for (const [name, finish] of [
     const problems = await emptyBattery(page, isMobile);
     await finish(page, isMobile);
     await expect(results(page)).toBeVisible();
-    expect(await result(page, 'coins')).toBe(130);
-    expect(await result(page, 'total')).toBe(135);
+    expect(await result(page, 'coins')).toBe(65);
+    expect(await result(page, 'total')).toBe(70);
     expect(await result(page, 'best')).toBe(130);
     await expect(page.locator('#new-best')).toBeVisible();
     await expectCredited(page);

@@ -62,7 +62,7 @@ test('R12 a fall drops the car out of the picture, shows its own icon and pays o
   const { coins, best_m } = await storedSave(page);
   expect(best_m.canyon).toBeGreaterThan(35);
   expect(best_m.canyon).toBeLessThan(38);
-  expect(coins).toBe(30);
+  expect(coins).toBe(15);
 
   // It drops on in the second before the results, while the rim stays in sight.
   const car = async () => Number((await page.locator('#stage').getAttribute('data-car'))!.split(',')[1]);
@@ -88,9 +88,9 @@ test('R12 a fall drops the car out of the picture, shows its own icon and pays o
   for (const share of await iconsApart(page, [await picture.innerHTML(), CRASH_ICON, BROKEN_ICON])) {
     expect(share).toBeGreaterThan(0.5);
   }
-  expect(await result(page, 'coins')).toBe(30);
+  expect(await result(page, 'coins')).toBe(15);
   await expect(page.locator('#split [data-source]')).toHaveCount(1);
-  expect((await storedSave(page)).coins).toBe(30);
+  expect((await storedSave(page)).coins).toBe(15);
 
   // Again, and away before the results are there.
   await run(page, 600);
@@ -98,7 +98,7 @@ test('R12 a fall drops the car out of the picture, shows its own icon and pays o
   await driveIntoGapAgain(page);
   await page.reload({ waitUntil: 'networkidle' });
   await freeze(page);
-  expect(await value(page, '#to-shop')).toBe(60);
+  expect(await value(page, '#to-shop')).toBe(30);
   await page.locator('#race').click();
   await waitForCards(page);
   await expect(page.locator(trackCard('canyon'))).toHaveAttribute('data-best-m', String(best_m.canyon));

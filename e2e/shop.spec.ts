@@ -316,7 +316,8 @@ test('shop cards: the picture of a selected card stays in place and clear of buy
 test('whole loop: build, race, buy, build in, reload and race again', async ({ page, isMobile }) => {
   test.setTimeout(180_000);
   const drag = dragFor(isMobile);
-  const problems = await openSaved(page, saveText(0));
+  // With what one starter run pays, just enough for a wheel.
+  const problems = await openSaved(page, saveText(30));
   await build(page, drag);
   const raceUntilEmpty = async () => {
     await startRace(page, (selector) => press(page, selector, isMobile));
@@ -331,7 +332,7 @@ test('whole loop: build, race, buy, build in, reload and race again', async ({ p
   };
 
   const won = await raceUntilEmpty();
-  expect(won).toBeGreaterThanOrEqual(90);
+  expect(won).toBeGreaterThanOrEqual(60);
   await press(page, '#to-shop', isMobile);
   await purchase(page, 'wheel-t1', isMobile);
   await press(page, '#shop-back', isMobile);
@@ -344,9 +345,9 @@ test('whole loop: build, race, buy, build in, reload and race again', async ({ p
   await page.reload({ waitUntil: 'networkidle' });
   await freeze(page);
   expect(await blueprint(page)).toEqual(built);
-  await expect(page.locator('#to-shop')).toHaveAttribute('data-value', String(won - 90));
+  await expect(page.locator('#to-shop')).toHaveAttribute('data-value', String(30 + won - 90));
   await raceUntilEmpty();
-  expect(await value(page, '#to-shop')).toBeGreaterThan(won - 90);
+  expect(await value(page, '#to-shop')).toBeGreaterThan(30 + won - 90);
   expect(problems).toEqual([]);
 });
 

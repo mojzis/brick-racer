@@ -123,21 +123,21 @@ describe('place bonus', () => {
   };
 
   it.each([
-    [1, 100],
-    [2, 60],
-    [3, 30],
+    [1, 50],
+    [2, 30],
+    [3, 15],
     [4, 0],
     [null, 0],
   ])('place bonus: place %s pays %i', (place, bonus) => {
     const split = coinsFor(run, place);
     expect(split.place).toBe(bonus);
     expect(split.total).toBe(split.distance + split.air + split.flips + split.finish + bonus);
-    expect(split.total).toBe(370 + bonus);
+    expect(split.total).toBe(185 + bonus);
   });
 
   it('place bonus: it is credited with the run', () => {
     const applied = applyResult(newProgress(), 'meadow', run, 2);
-    expect(applied.run).toMatchObject({ place: 2, coins: 430 });
-    expect(applied.progress.coins).toBe(430);
+    expect(applied.run).toMatchObject({ place: 2, coins: 215 });
+    expect(applied.progress.coins).toBe(215);
   });
 });

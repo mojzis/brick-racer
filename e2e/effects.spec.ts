@@ -325,7 +325,7 @@ test('C20 R18: reduced motion has no particles, dip, count or pop through a land
   for (const { end, problems, coins } of [calm, lively]) {
     expect(end).toBe('finish');
     expect(problems).toEqual([]);
-    expect(Number(coins)).toBeGreaterThan(200);
+    expect(Number(coins)).toBeGreaterThan(100);
   }
   expect(calm.most + calm.after).toBe(0);
   expect(calm.text).toBe(`+${calm.coins}`);

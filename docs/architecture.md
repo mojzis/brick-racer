@@ -30,7 +30,7 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity and the features that differ per ride, computer-car builds, sim tunables, coin rates and prices | read by all |
+| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity and the features that differ per ride, computer-car builds, sim tunables, coin rates, replay share and prices | read by all |
 | sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground (one chain per ledge between gaps), blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m, or what the track's look asks for ([0017](decisions/0017-cliffs-moon-and-rolled-back.md)); never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
 | ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop with its panel `#shop-info` (`shop-info.ts`, [0018](decisions/0018-shop-captions.md)), settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
@@ -221,6 +221,8 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Computer cars never change the player's run: separate worlds, no shared state.
 - Coins come only from runs; a purchase never takes them below 0. At most 99 of a part.
 - A run pays at most 3 flips.
+- A run on a track finished before it pays `replayPercent` of every rate, always whole coins; the first finish pays in full
+  ([0019](decisions/0019-slower-coins.md)). Finished is derived from `best_m` (`isFinished`, which `isOpen` uses too), never stored.
 - A tray slot of another page stays in the DOM, hidden.
 - A run is credited and saved exactly once, in the frame its result appears, and the race never writes the garage's blueprint.
 - Tilt torque is `airTiltTorque_nm` while no part is on the ground, else `tiltTorque_nm`.

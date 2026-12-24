@@ -27,3 +27,4 @@ one: supersede it and link both ways.
 - [0016](0016-canyon-gaps-and-falls.md) canyon: gaps in the ground line, end `fall`, gravity per track, picker for six
 - [0017](0017-cliffs-moon-and-rolled-back.md) cliffs and moon, end `slope` after rolling back 20 m, view per track
 - [0018](0018-shop-captions.md) shop names, stat bars from the part data, dear cards can be looked at
+- [0019](0019-slower-coins.md) coin rates halved, a finished track pays 40 % of them
