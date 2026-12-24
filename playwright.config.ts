@@ -33,6 +33,8 @@ export default defineConfig({
     {
       name: 'phone',
       testIgnore: [FRAME_TIME, ...ONCE],
+      // Only outcomes of the sim, the same on every screen; the toggle is still tried with a finger.
+      grepInvert: /computer cars (race|off): /,
       use: { ...devices['Pixel 7 landscape'] },
     },
     {
