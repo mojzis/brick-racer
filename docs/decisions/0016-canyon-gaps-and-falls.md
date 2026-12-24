@@ -18,7 +18,9 @@ gravity per track. Extends [0006](0006-sim-rules.md) (run ends), [0011](0011-tra
 - **Sim:** one planck `Chain` per ledge. Each side of a gap is an `Edge` down to 60 m below the lowest
   ground, with friction 0 and the tag of the start wall. So it is no ground: no head hit, no landing, no
   grip to climb out.
-- **End `fall`:** the seat is `PHYSICS.fallDepth_m` (6 m) below the lowest ground of a track with gaps. Within a step:
+- **End `fall`:** on a track with gaps, the seat is `PHYSICS.fallDepth_m` (6 m) below the lowest ground, or the car is
+  caught: an attached part has its centre between two rims and below the line from rim to rim, and the seat stays
+  within `PHYSICS.stall.distance_m` (0.5 m) for `PHYSICS.caught_s` (2 s), whatever the charge or controls. Within a step:
   head, fall, finish, then the rest. A car that hits its head on the far rim ends with `head`, the most common
   end here. `coast()` plays on after `fall` as after `head`.
 - **`Track.gravity_m_s2?`**, else `PHYSICS.gravity_m_s2`; read through `gravityOf` by `createRace` (player and computer
@@ -50,17 +52,19 @@ gravity per track. Extends [0006](0006-sim-rules.md) (run ends), [0011](0011-tra
 | what | why |
 |---|---|
 | a feature on 198 + 204 | reference build 99 of 100 |
-| the landing rim at 380.4 at 1.75 m, not 1.8 | the ladder car got through on 1 ride in 100 |
+| the landing rim at 240.4 at 1.75 m, not 1.8 | the ladder car got through on 1 ride in 100 (ride 15), on the official Node build only; 0 on the distro build |
 | bumps up to the rims at 235 and 316 | the reference build missed 1 ride in 100; points 1.4 m apart keep them off |
 
 **Consequences:** the order of `features` decides the rides, so it is part of the numbers above. A car longer than a gap
-rolls across: a legal solution. A car can wedge between the rims and wait there for its battery to
-empty (1 of 2004 random runs, 30 s); Back ends it. → [architecture](../architecture.md).
+rolls across: a legal solution. A car wedged between the rims, or held by its rear wheel with the seat past the gap, ends
+with `fall` after 2 s; before that rule the starter hung about 16 s for its battery on 61 of 600 rides. One that is
+already empty or broken comes to rest there and ends with `battery` or `broken` after 1 s. → [architecture](../architecture.md).
 
 **Alternatives:**
 | option | why not |
 |---|---|
 | a list of ledges instead of `points` | every reader of the line changes, and the three old tracks with it |
 | a gap as a deep ditch | wheels climb it, and its floor is ground: heads, landings, coins |
+| only the seat decides whether a car is caught | it hangs above the rims, or past the far one: 14 of 600 rides still hung |
 | end the run at the rim | the kid doesn't see why |
 | camera follows the fall | the rim, the reason for the end, leaves the picture |

@@ -194,8 +194,8 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Same blueprint + same track + same seed + same input sequence → same result, in one **build** of a JS
   engine: builds of one version differ in `Math.sin`, `cos` and `atan2`. Part order in the
   blueprint doesn't matter.
-- Every run ends: finish, head (on the ground, not the start wall or the side of a gap), fall (6 m below
-  the lowest ground, only on a track with gaps), battery (empty) or broken
+- Every run ends: finish, head (on the ground, not the start wall or the side of a gap), fall (only on a track with gaps: the seat
+  6 m below the lowest ground, or a part down in a gap and the seat within 0.5 m for 2 s), battery (empty) or broken
   (no motor, battery or wheel left), both once at rest or making no progress with no rocket
   burning, the run cap, or quit.
 - The attached parts are those reaching the seat through welds, plus their wheels. They only

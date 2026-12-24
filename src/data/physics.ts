@@ -31,6 +31,8 @@ export const PHYSICS = {
   breakImpulse_ns: 70,
   /** On a track with gaps: a seat this far below its lowest ground has fallen in. */
   fallDepth_m: 6,
+  /** So has a car with a part down in a gap that gets nowhere (`stall.distance_m`) for this long. */
+  caught_s: 2,
   /** Guards against endless runs. */
   runCap_s: 400,
   /** Shorter airborne stretches don't count. */

@@ -6,9 +6,9 @@ import { assembleCar, HEAD, type Car } from './assembly';
 import { watchHits } from './breaking';
 import { applyRockets, applyTilt, applyWheels, applyWings } from './forces';
 import type { Blueprint } from './geometry';
-import { isStalled, playsOn, runEnd, startStall, stepStall, type RunEnd } from './run-end';
+import { isCaught, isStalled, playsOn, runEnd, startStall, stepStall, type RunEnd } from './run-end';
 import { land, NO_STUNTS, stepStunts } from './stunts';
-import { buildGround, ledgesOf, type Point } from './terrain';
+import { buildGround, inGap, ledgesOf, type Point } from './terrain';
 
 /** Tags the wall behind the start and the sides of the gaps: they stop a car, but are not the ground. */
 const WALL = 'wall';
@@ -79,8 +79,9 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   const world = new World({ gravity: new Vec2(0, -gravityOf(track)), allowSleep: false });
   const ground = buildGround(track);
   addGround(world, ground, track.wall_height_m);
+  const hasGaps = ground.some((p) => p.gap);
   /** A seat below this has fallen into a gap; nothing to fall into without one. */
-  const abyss_m = ground.some((p) => p.gap) ? lowestOf(ground) - PHYSICS.fallDepth_m : -Infinity;
+  const abyss_m = hasGaps ? lowestOf(ground) - PHYSICS.fallDepth_m : -Infinity;
   const car = assembleCar(world, blueprint);
   const breakHit = watchHits(world, car);
 
@@ -91,6 +92,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   let steps = 0;
   let rest_s = 0;
   let stall = startStall(start_x);
+  let caught = startStall(start_x);
   let distance_m = 0;
   let stunts = NO_STUNTS;
   let result: SimResult | null = null;
@@ -122,12 +124,13 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     const dead = (cannotDrive(car) || charge_j <= 0) && !car.rockets.some((r) => r.burning);
     const stopped = dead && speed() < PHYSICS.rest.speed_m_s;
     rest_s = stopped ? rest_s + dt : 0;
-    stall = stepStall(stall, { x_m: x, empty: dead, dt_s: dt });
+    stall = stepStall(stall, { x_m: x, stuck: dead, dt_s: dt });
+    caught = stepStall(caught, { x_m: x, stuck: hasGaps && isDownInGap(car, ground), dt_s: dt });
 
     const headOnGround = isTouching(car.seat.body, HEAD);
     const end = runEnd({
       headOnGround,
-      fallen: y < abyss_m,
+      fallen: y < abyss_m || isCaught(caught),
       atFinish: progress >= track.length_m,
       stopped: rest_s >= PHYSICS.rest.duration_s || isStalled(stall),
       broken: cannotDrive(car),
@@ -259,6 +262,14 @@ function cannotDrive(car: Car): boolean {
   return (['motor', 'battery', 'wheel'] as const).some(
     (kind) => !car.parts.some((p) => p.attached && p.part.kind === kind),
   );
+}
+
+/** Any part still on the car; the seat itself often stays above the rims. */
+function isDownInGap(car: Car, ground: readonly Point[]): boolean {
+  return car.parts.some((p) => {
+    const { x, y } = p.body.getPosition();
+    return p.attached && inGap(ground, x, y);
+  });
 }
 
 /** No part of the car is on the ground; the wall and lost parts don't count. */

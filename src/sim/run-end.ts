@@ -7,7 +7,7 @@ export const playsOn = (end: RunEnd | undefined): boolean => end === 'head' || e
 
 export interface RunState {
   headOnGround: boolean;
-  /** Deep in a gap. */
+  /** Deep in a gap, or caught in one. */
   fallen?: boolean;
   atFinish: boolean;
   /** Battery empty and the car at rest, or getting nowhere. */
@@ -27,7 +27,7 @@ export function runEnd(state: RunState): RunEnd | null {
   return atRunCap ? 'timeout' : null;
 }
 
-/** Where an empty car last made progress, and how long ago. */
+/** Where an empty or caught car last made progress, and how long ago. */
 export interface Stall {
   anchor_x_m: number;
   still_s: number;
@@ -35,14 +35,17 @@ export interface Stall {
 
 export const startStall = (x_m: number): Stall => ({ anchor_x_m: x_m, still_s: 0 });
 
-/** A car rocking on the spot is never slow for long, but it gets nowhere. */
+/** A car rocking on the spot is never slow for long, but it gets nowhere. The clock runs only while `stuck`. */
 export function stepStall(
   stall: Stall,
-  { x_m, empty, dt_s }: { x_m: number; empty: boolean; dt_s: number },
+  { x_m, stuck, dt_s }: { x_m: number; stuck: boolean; dt_s: number },
 ): Stall {
   const moved = Math.abs(x_m - stall.anchor_x_m) > PHYSICS.stall.distance_m;
-  if (!empty || moved) return startStall(x_m);
+  if (!stuck || moved) return startStall(x_m);
   return { ...stall, still_s: stall.still_s + dt_s };
 }
 
 export const isStalled = (stall: Stall): boolean => stall.still_s >= PHYSICS.stall.duration_s;
+
+/** Held in a gap, by one wheel or between the rims: it neither falls nor gets out. */
+export const isCaught = (stall: Stall): boolean => stall.still_s >= PHYSICS.caught_s;

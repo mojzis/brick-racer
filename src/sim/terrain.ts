@@ -43,3 +43,34 @@ export function ledgesOf(ground: readonly Point[]): Point[][] {
   });
   return ledges;
 }
+
+/** Index of the first point at or right of `x_m`; the length if there is none. */
+export function firstFrom(ground: readonly Point[], x_m: number): number {
+  let [low, high] = [0, ground.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (ground[middle]!.x < x_m) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Height of the ground under `x_m`; level beyond both ends, and straight from rim to rim over a gap. */
+export function groundAt(ground: readonly Point[], x_m: number): number {
+  const next = firstFrom(ground, x_m);
+  if (next === 0) return ground[0]!.y;
+  if (next === ground.length) return ground.at(-1)!.y;
+  const a = ground[next - 1]!;
+  const b = ground[next]!;
+  return a.y + ((b.y - a.y) * (x_m - a.x)) / (b.x - a.x);
+}
+
+/** Between the rims of a gap; both rims themselves are ground. */
+export function overGap(ground: readonly Point[], x_m: number): boolean {
+  const next = firstFrom(ground, x_m);
+  return ground[next - 1]?.gap === true && next < ground.length && x_m < ground[next]!.x;
+}
+
+/** Down in a gap: between its rims and below the straight line from rim to rim. */
+export const inGap = (ground: readonly Point[], x_m: number, y_m: number): boolean =>
+  overGap(ground, x_m) && y_m < groundAt(ground, x_m);

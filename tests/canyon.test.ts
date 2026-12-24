@@ -10,12 +10,12 @@ import { groundAt, groundToDraw, overGap } from '../src/render/ground-line';
 import { seatOf } from '../src/render/race-view';
 import { botControls, runBot } from '../src/sim/bot';
 import type { Blueprint } from '../src/sim/geometry';
-import { createRace, type Race } from '../src/sim/race';
+import { createRace, type Controls, type Race } from '../src/sim/race';
 import { rideTrack } from '../src/sim/ride';
 import { runEnd } from '../src/sim/run-end';
-import { buildGround, ledgesOf } from '../src/sim/terrain';
+import { buildGround, inGap, ledgesOf } from '../src/sim/terrain';
 import { REF, UPGRADED } from './cars';
-import { finish, GAS, swap, track } from './drive';
+import { drive, finish, GAS, IDLE, swap, track } from './drive';
 
 const WIDTH_M = { least: 2, most: 6 };
 
@@ -185,6 +185,70 @@ describe('R12 the fall', () => {
       if (highest > -Infinity) expect(y_m).toBeLessThanOrEqual(-1 + 1e-6);
     }
     expect(race.result).toMatchObject({ end: 'fall', airtime_s: 0 });
+  });
+});
+
+describe('R12 a car caught in a gap', () => {
+  /** Runs to the end; `down_s` = how long a part had been down in a gap by then. */
+  function caught(seed: number, controls: (race: Race) => Controls) {
+    const on = rideTrack(CANYON, seed);
+    const ground = buildGround(on);
+    const race = createRace({ blueprint: REF, track: on });
+    let clear_s = 0;
+    while (!race.result) {
+      race.step(controls(race));
+      const { parts, time_s } = race.view();
+      if (!parts.some((p) => p.attached && inGap(ground, p.x_m, p.y_m))) clear_s = time_s;
+    }
+    const { time_s, battery } = race.view();
+    return { end: race.result.end, down_s: time_s - clear_s, x_m: seatX(race), battery };
+  }
+
+  // Each of them hung for 16 s until its battery was empty.
+  it.each([4, 12, 52, 62, 100, 152, 157, 214, 259])(
+    'R12 between the rims, the seat above them: ride %i ends with fall after 2 s', (seed) => {
+      const { end, down_s, x_m, battery } = caught(seed, () => GAS);
+      expect(end).toBe('fall');
+      expect(down_s).toBeGreaterThan(PHYSICS.caught_s - 0.05);
+      expect(down_s).toBeLessThan(3);
+      expect(battery).toBeGreaterThan(0.2);
+      expect(x_m).toBeLessThan(38.4);
+    },
+  );
+
+  it.each([22, 65, 68, 278])('R12 only by the rear wheel, the seat past the gap: ride %i too', (seed) => {
+    const { end, down_s, x_m } = caught(seed, () => GAS);
+    expect(end).toBe('fall');
+    expect(down_s).toBeLessThan(3);
+    expect(x_m).toBeGreaterThan(38.7);
+  });
+
+  it('R12 also with the bot, and with the brake held once the car hangs', () => {
+    expect(caught(12, (race) => botControls(race.view())).end).toBe('fall');
+    const braking = caught(4, (race) => (seatX(race) < 36.8 ? GAS : { ...IDLE, brake: true }));
+    expect(braking.end).toBe('fall');
+    expect(braking.down_s).toBeLessThan(3);
+  });
+
+  // The wheels stand on 0.25 and 2.75 m.
+  it('R12 a car that stands with the brake across a gap, with no part down in it, is left alone', () => {
+    const on = withGap([[1.35, 0], [1.65, 0], [260, 0]], 1.35);
+    const ground = buildGround(on);
+    const race = createRace({ blueprint: REF, track: on });
+    drive(race, { ...IDLE, brake: true }, 10);
+    const { parts } = race.view();
+    expect(parts.filter((p) => overGap(ground, p.x_m)).length).toBeGreaterThan(0);
+    expect(parts.filter((p) => inGap(ground, p.x_m, p.y_m))).toEqual([]);
+    expect(race.result).toBeNull();
+    // It can still drive off.
+    drive(race, GAS, 3);
+    expect(race.view().distance_m).toBeGreaterThan(5);
+  });
+
+  it('R12 only between the rims and below the line from one to the other is down in a gap', () => {
+    const ground = buildGround(withGap([[12, 0], [15, 1], [30, 1]], 12));
+    const at: [number, number][] = [[13.5, 0.4], [13.5, 0.6], [11.9, -1], [12, -1], [15, -1], [12.1, -20]];
+    expect(at.map(([x, y]) => inGap(ground, x, y))).toEqual([true, false, false, false, false, true]);
   });
 });
 

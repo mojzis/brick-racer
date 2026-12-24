@@ -115,12 +115,12 @@ describe('run end', () => {
 
   it('run end: no progress, for an empty car that stays near one spot', () => {
     // Rocks 0.2 m either side at 1 m/s and more: never slow enough to count as at rest.
-    const rock = (empty: boolean) => {
+    const rock = (stuck: boolean) => {
       let stall = startStall(0);
       let seconds = 0;
       while (!isStalled(stall) && seconds < 20) {
         seconds += 0.1;
-        stall = stepStall(stall, { x_m: 0.2 * Math.sin(seconds * 8), empty, dt_s: 0.1 });
+        stall = stepStall(stall, { x_m: 0.2 * Math.sin(seconds * 8), stuck, dt_s: 0.1 });
       }
       return seconds;
     };
@@ -132,7 +132,7 @@ describe('run end', () => {
     let stall = startStall(0);
     // 0.6 m every 4 s is slow, but it is progress.
     for (let i = 1; i <= 10; i++) {
-      stall = stepStall(stall, { x_m: 0.6 * i, empty: true, dt_s: 4 });
+      stall = stepStall(stall, { x_m: 0.6 * i, stuck: true, dt_s: 4 });
       expect(isStalled(stall)).toBe(false);
     }
   });
