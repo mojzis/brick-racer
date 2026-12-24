@@ -18,6 +18,14 @@ export interface Reach {
   below_m: number;
 }
 
+/** What a track asks of the camera. */
+export interface View {
+  /** Metres across the screen, at least; absent = 24. */
+  least_m?: number;
+  /** The whole car stays on the screen while it leans this far either way; absent = upright. */
+  lean_rad?: number;
+}
+
 /** Metres of track across the screen, at least. */
 const WIDTH_M = 24;
 /** Where the followed point sits, as shares of the screen from the left and the top. */
@@ -45,11 +53,35 @@ export function followHeight(previous_m: number, car_m: number): number {
 export const stayAtGround = (height_m: number, ground_m: number): number =>
   Math.max(height_m, ground_m - BAND_M);
 
-/** Metres across the screen with which the whole upright car is on it: 24, or more for a big car. */
-export function metresAcross(reach: Reach, width: number, height: number): number {
+/** How far a car reaches at most while it leans up to `lean_rad` either way. */
+function leaning(reach: Reach, lean_rad: number): Reach {
+  const most = { ...reach };
+  for (const angle of [-lean_rad, lean_rad]) {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    for (const x of [-reach.behind_m, reach.ahead_m]) {
+      for (const y of [-reach.below_m, reach.above_m]) {
+        const [right, up] = [x * cos - y * sin, x * sin + y * cos];
+        most.behind_m = Math.max(most.behind_m, -right);
+        most.ahead_m = Math.max(most.ahead_m, right);
+        most.above_m = Math.max(most.above_m, up);
+        most.below_m = Math.max(most.below_m, -up);
+      }
+    }
+  }
+  return most;
+}
+
+/** Metres across the screen with which the whole car is on it: what the track asks for, or more for a big car. */
+export function metresAcross(
+  upright: Reach,
+  width: number,
+  height: number,
+  { least_m = WIDTH_M, lean_rad = 0 }: View = {},
+): number {
   const ratio = width / height;
+  const reach = leaning(upright, lean_rad);
   return Math.max(
-    WIDTH_M,
+    least_m,
     (reach.behind_m + ROOM_M.side) / AT.x,
     (reach.ahead_m + ROOM_M.side) / (1 - AT.x),
     ((reach.above_m + ROOM_M.above) * ratio) / AT.y,

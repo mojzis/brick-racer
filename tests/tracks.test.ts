@@ -28,6 +28,14 @@ describe('track data', () => {
       ['hills', 250],
       ['junkyard', 350],
       ['canyon', 400],
+      ['cliffs', 420],
+      ['moon', 500],
+    ]);
+  });
+
+  it('track data: R12 only the moon has a gravity of its own, a third of the usual', () => {
+    expect(TRACKS.filter((t) => t.gravity_m_s2 !== undefined).map((t) => [t.id, t.gravity_m_s2])).toEqual([
+      ['moon', 3.3],
     ]);
   });
 

@@ -1,4 +1,4 @@
-/** R12: who gets through the canyon (C9, C10). */
+/** R12: who gets through the canyon (C9, C10); cliffs and moon are in `cliffs-moon-sweep.test.ts`. */
 import { describe, expect, it } from 'vitest';
 import { CANYON } from '../src/data/tracks';
 import { REF } from './cars';
@@ -14,11 +14,11 @@ describe('R12 canyon ladder', () => {
     expect(finishedOf(upgradedWith('wheel-t2', 'motor-t1', 'battery-t2'), RIDES)).toEqual(ALL);
   });
 
-  it('C9 R12 the canyon share, C9 also needs tracks 5 and 6: the ladder car finishes none', TIMEOUT, () => {
+  it('C9 R12 the ladder car finishes no ride of the canyon', TIMEOUT, () => {
     expect(finishedOf(upgradedWith('wheel-t1', 'motor-t1', 'battery-t2'), RIDES)).toEqual([]);
   });
 
-  it('C9 R12 the canyon share: the starter car finishes none', TIMEOUT, () => {
+  it('C9 R12 the starter car finishes no ride of the canyon', TIMEOUT, () => {
     expect(finishedOf(REF, RIDES)).toEqual([]);
   });
 });

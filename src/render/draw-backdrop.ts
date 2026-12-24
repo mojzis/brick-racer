@@ -10,7 +10,7 @@ type Ctx = CanvasRenderingContext2D;
 /** Where the landmark stands at the start and at the finish, as shares of the width: right of the HUD. */
 const LANDMARK_X = { start: 0.8, finish: 0.72 };
 /** How far each reaches to the right of its middle, of the castle without its peak. */
-const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35, arch: 0.2 } as const;
+const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35, arch: 0.2, cliff: 0.2, planet: 0.18 } as const;
 /** Width of the lit rim. */
 const RIM = 0.01;
 /** Below this the nearest layer is solid. */
@@ -106,6 +106,8 @@ type Shape = {
   reach: number;
   /** Stands on the ground: nothing shows under it. */
   solid: boolean;
+  /** Too small for a rim: only in the light tone. */
+  flat?: true;
   fill(ctx: Ctx, i: number, x: number, top: number, u: number): void;
 };
 
@@ -234,7 +236,76 @@ const SHAPES: Record<Layer['shape'], Shape> = {
       slab(ctx, x, shelf, half * 1.2, foot, half * 1.2 + (foot - shelf) * 1.1);
     },
   },
+  crags: {
+    gap: 0.5,
+    reach: 0.4,
+    solid: true,
+    fill(ctx, i, x, top, u) {
+      const foot = u * (FOOT + 0.02);
+      const y = top + u * vary([0, 0.11, 0.05, 0.14, 0.02], i);
+      const half = u * vary([0.09, 0.07, 0.1], i);
+      const side = vary([1, -1, 1, 1, -1], i);
+      // A tall rock with a slanting top, a lower one leaning on it, and rubble at their feet.
+      const rock = (at: number, crest: number, wide: number) => {
+        ctx.beginPath();
+        ctx.moveTo(at - side * wide * 0.7, crest);
+        ctx.lineTo(at + side * wide * 0.45, crest + wide * 0.5);
+        ctx.lineTo(at + side * wide * 0.95, crest + (foot - crest) * 0.45);
+        ctx.lineTo(at + side * wide * 1.15, foot);
+        ctx.lineTo(at - side * wide * 1.15, foot);
+        ctx.fill();
+      };
+      rock(x, y, half);
+      rock(x + side * half * 1.5, y + (foot - y) * 0.42, half * 0.85);
+      slab(ctx, x, y + (foot - y) * 0.8, half * 1.5, foot, half * 3);
+    },
+  },
+  stars: {
+    gap: 0.45,
+    reach: 0.24,
+    solid: false,
+    flat: true,
+    fill(ctx, i, x, top, u) {
+      const y = top + u * vary([0.12, 0.05, 0.2, 0.09, 0.16], i);
+      const r = u * vary([0.026, 0.018, 0.022], i);
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const [at, far] = [(k * Math.PI) / 4, k % 2 ? r * 0.3 : r];
+        ctx.lineTo(x + Math.sin(at) * far, y - Math.cos(at) * far);
+      }
+      ctx.fill();
+      for (const [dx, dy, size] of SMALL_STARS) disc(ctx, x + dx * u, top + dy * u, size * u);
+    },
+  },
+  craters: {
+    gap: 0.86,
+    reach: 0.55,
+    solid: true,
+    fill(ctx, i, x, top, u) {
+      const foot = u * (FOOT + 0.02);
+      const y = top + u * vary([0, 0.05, 0.02, 0.06], i);
+      const half = u * vary([0.25, 0.16, 0.21], i);
+      const tall = foot - y;
+      // The two sides of the rim, steep inside, and the floor between them.
+      for (const [side, crest] of [[-1, y], [1, y + tall * 0.12]] as const) {
+        ctx.beginPath();
+        ctx.moveTo(x + side * half, crest);
+        ctx.lineTo(x + side * half * 0.88, crest);
+        ctx.lineTo(x + side * half * 0.68, y + tall * 0.42);
+        ctx.lineTo(x + side * half * 0.68, foot);
+        ctx.lineTo(x + side * (half + tall * 1.15), foot);
+        ctx.fill();
+      }
+      ctx.fillRect(x - half * 0.7, y + tall * 0.42, half * 1.4, tall * 0.58);
+    },
+  },
 };
+
+/** Places and sizes of the small stars around a big one. */
+const SMALL_STARS = [
+  [-0.17, 0.02, 0.006], [-0.08, 0.16, 0.0045], [0.07, 0.07, 0.0045], [0.13, 0.2, 0.006], [0.2, 0.1, 0.0045],
+  [-0.2, 0.25, 0.0045], [0.02, 0.27, 0.006],
+] as const;
 
 /** Middles and heights over the crest of the trees on one hill. */
 const TREES = {
@@ -243,13 +314,14 @@ const TREES = {
 } as const;
 
 function drawLayer(ctx: Ctx, width: number, height: number, camera: Camera, layer: Layer): void {
-  const { gap, reach, fill } = SHAPES[layer.shape];
+  const { gap, reach, flat, fill } = SHAPES[layer.shape];
   const [step, around] = [gap * height, (reach + RIM) * height];
   const scroll = camera.left_m * camera.scale * layer.speed;
   const first = Math.ceil((scroll - around) / step);
   const last = Math.floor((scroll + width + around) / step);
   // All in the light tone, then all once more a little to the lower right.
   for (const [colour, shift] of [[layer.light, 0], [layer.base, RIM * height]] as const) {
+    if (flat && shift) return;
     ctx.fillStyle = colour;
     for (let i = first; i <= last; i++) {
       fill(ctx, i, i * step - scroll + shift, layer.top * height + shift, height);
@@ -359,6 +431,54 @@ const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
     for (const [side, down] of [[-1, 0.05], [1, 0.09], [-1, 0.15], [1, 0.19]] as const) {
       ctx.fillRect(x + side * r - thick * 0.38, y + down * u, thick * 0.8, u * 0.008);
     }
+  },
+
+  cliff(ctx, x, u, { light, base, shade }) {
+    const [top, foot] = [u * 0.2, u * (FOOT + 0.02)];
+    const face = (colour: string, points: readonly (readonly [number, number])[]) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      for (const [dx, y] of points) ctx.lineTo(x + dx * u, y);
+      ctx.fill();
+    };
+    // One big rock: its front in the light, its right side in the shade, a lower step on the left.
+    face(shade, [[-0.1, top], [0.1, top + u * 0.02], [0.15, top + u * 0.16], [0.19, foot], [-0.12, foot]]);
+    face(base, [[-0.11, top], [0.06, top + u * 0.012], [0.085, top + u * 0.15], [0.11, foot], [-0.14, foot]]);
+    face(shade, [[-0.17, top + u * 0.2], [-0.09, top + u * 0.21], [-0.075, foot], [-0.19, foot]]);
+    face(base, [[-0.175, top + u * 0.2], [-0.105, top + u * 0.21], [-0.095, foot], [-0.195, foot]]);
+    // The lit upper edges.
+    face(light, [[-0.112, top], [0.06, top + u * 0.012], [0.062, top + u * 0.026], [-0.113, top + u * 0.014]]);
+    face(light, [[-0.176, top + u * 0.2], [-0.105, top + u * 0.21], [-0.104, top + u * 0.222], [-0.177, top + u * 0.212]]);
+    // The waterfall, widening on its way down, with a darker strand in it and spray at its foot.
+    face(light, [[-0.045, top + u * 0.004], [0.012, top + u * 0.008], [0.03, foot], [-0.06, foot]]);
+    face(base, [[-0.022, top + u * 0.05], [-0.014, top + u * 0.05], [-0.012, top + u * 0.24], [-0.026, top + u * 0.24]]);
+    face(base, [[-0.002, top + u * 0.13], [0.005, top + u * 0.13], [0.012, foot], [0.001, foot]]);
+    ctx.fillStyle = light;
+    for (const [dx, up, r] of [[-0.075, 0.13, 0.026], [-0.03, 0.145, 0.034], [0.025, 0.135, 0.03], [0.06, 0.12, 0.022]] as const) {
+      disc(ctx, x + dx * u, foot - up * u, r * u);
+    }
+  },
+
+  planet(ctx, x, u, { light, base, shade }) {
+    const [y, r] = [u * 0.23, u * 0.165];
+    ctx.fillStyle = shade;
+    disc(ctx, x, y, r);
+    // Lit from the upper left: the shade stays as a sickle on the lower right.
+    ctx.fillStyle = base;
+    disc(ctx, x - r * 0.08, y - r * 0.08, r * 0.885);
+    // Clouds and land, all well inside.
+    ctx.fillStyle = light;
+    const patch = (dx: number, dy: number, wide: number, tall: number, turn: number) => {
+      ctx.beginPath();
+      ctx.ellipse(x + dx * r, y + dy * r, wide * r, tall * r, turn, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    patch(-0.4, -0.42, 0.3, 0.15, -0.5);
+    patch(-0.18, -0.3, 0.2, 0.11, 0.2);
+    patch(0.24, 0.08, 0.32, 0.13, -0.25);
+    patch(0.02, 0.18, 0.2, 0.1, 0.1);
+    patch(-0.5, 0.3, 0.17, 0.09, 0.35);
+    patch(0.05, 0.62, 0.24, 0.08, -0.1);
   },
 
   crane(ctx, x, u, { light, base, shade }) {

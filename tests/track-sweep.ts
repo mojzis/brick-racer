@@ -50,4 +50,7 @@ export function sweepTrack(track: Track, reached: (seen: { finished: number; bes
   });
 }
 
+/** Where no random car, or hardly one, finishes. */
+export const farAlong = ({ best_m }: { best_m: number }) => expect(best_m).toBeGreaterThan(300);
+
 export const someFinish = ({ finished }: { finished: number }) => expect(finished).toBeGreaterThan(0);

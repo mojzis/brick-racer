@@ -1,11 +1,12 @@
 /** R12: a car that rolls back far down a slope ends its run, whatever is held. */
 import { describe, expect, it } from 'vitest';
 import { PHYSICS } from '../src/data/physics';
+import { CLIFFS } from '../src/data/tracks';
 import { seatOf } from '../src/render/race-view';
 import { createRace, type Controls, type Race } from '../src/sim/race';
 import { runEnd } from '../src/sim/run-end';
 import { REF, UPGRADED } from './cars';
-import { drive, GAS, IDLE, track } from './drive';
+import { drive, finish, GAS, IDLE, ridesOn, track, upgradedWith } from './drive';
 
 const hill = track([[8, 0], [68, 24], [260, 24]]);
 
@@ -22,6 +23,45 @@ function upAndBack(race: Race, seconds: number, then: Controls) {
   }
   return back_m;
 }
+
+/** `run` with another distance to roll back before the run ends. */
+function withRollBack<T>(metres: number, run: () => T): T {
+  const physics = PHYSICS as { rollBack_m: number };
+  const before = physics.rollBack_m;
+  physics.rollBack_m = metres;
+  try {
+    return run();
+  } finally {
+    physics.rollBack_m = before;
+  }
+}
+
+describe('R12 stuck on the big climb of the cliffs', () => {
+  /** The canyon's reference build: its motor is too weak here. */
+  const runs = () =>
+    ridesOn(CLIFFS).slice(0, 3).map((ride) => {
+      const race = createRace({ blueprint: upgradedWith('wheel-t2', 'motor-t1', 'battery-t2'), track: ride });
+      const { battery, time_s } = finish(race, GAS);
+      return { ...race.result!, battery, ended_s: time_s };
+    });
+
+  it('R12 the run ends with slope soon after the car has rolled back', () => {
+    for (const run of runs()) {
+      expect(run).toMatchObject({ end: 'slope', finished: false });
+      expect(run.distance_m).toBeGreaterThan(195);
+      expect(run.distance_m).toBeLessThan(212);
+      expect(run.ended_s).toBeLessThan(35);
+      expect(run.battery).toBeGreaterThan(0);
+    }
+  });
+
+  it('R12 can fail: without that end the car rolls to and fro until its battery is empty', () => {
+    for (const run of withRollBack(Infinity, runs)) {
+      expect(run.end).toBe('battery');
+      expect(run.ended_s).toBeGreaterThan(45);
+    }
+  });
+});
 
 describe('R12 rolled back', () => {
   it('R12 a car that rolls back 20 m ends with slope at once, with charge left', () => {

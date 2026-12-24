@@ -90,7 +90,7 @@ export function createRaceScreen(
     run.height_m = stayAtGround(followHeight(run.height_m, seat.y_m), under_m);
     // The dip is only added here: `followHeight` must not hold on to it.
     const { particles, dip_m } = run.effects;
-    const across_m = metresAcross(run.reach, width, height);
+    const across_m = metresAcross(run.reach, width, height, run.course.look.view);
     const camera = cameraAt(seat.x_m, run.height_m - dip_m, width, height, across_m);
     const rivals = run.rivals?.cars(run.share) ?? [];
     const player = { view, order: run.order };

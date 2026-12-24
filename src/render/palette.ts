@@ -124,6 +124,30 @@ export const PALETTE = {
     pebble: { light: '#d47a58', base: '#7f3322' },
     dust: { light: '#fff1e2', shade: '#cf8f6c' },
   },
+  cliffs: {
+    sky: { top: '#93b9dc', low: '#eef5f0' },
+    cloud: { light: '#ffffff', base: '#e2ecf2' },
+    far: { light: '#d6e2ea', base: '#bccdd9' },
+    near: { light: '#b9cad6', base: '#9db2c1' },
+    landmark: { light: '#f4fafc', base: '#a9bdca', shade: '#8ca3b4' },
+    turf: { light: '#8fd08a', base: '#55a873', shade: '#357a54' },
+    soil: '#71879b',
+    deep: '#43566b',
+    pebble: { light: '#a3b6c4', base: '#566b80' },
+    dust: { light: '#f7fbfb', shade: '#9fb0bb' },
+  },
+  moon: {
+    sky: { top: '#9691d6', low: '#ecdcec' },
+    star: { light: '#ffffff', base: '#ffffff' },
+    far: { light: '#dcd4e6', base: '#c5bcd6' },
+    near: { light: '#c6bfd2', base: '#aea6c0' },
+    landmark: { light: '#d2ecfb', base: '#7fb6ea', shade: '#6d9ad4' },
+    turf: { light: '#f1eef2', base: '#cbc7d1', shade: '#98929f' },
+    soil: '#86808f',
+    deep: '#56505f',
+    pebble: { light: '#aaa4b3', base: '#665f70' },
+    dust: { light: '#ffffff', shade: '#8a8396' },
+  },
 } as const;
 
 const KIND: Record<PartKind, Tones> = {

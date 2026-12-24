@@ -8,9 +8,12 @@ import { ridesOn } from './drive';
 export function sweepRivals(
   track: Track,
   title = `R11 R13 slow, middle and fast finish 20 of 20 rides of the ${track.id} track, 3 s apart`,
+  /** Checked before the rides. */
+  first = () => {},
 ): void {
   describe('R11 R13 computer cars', () => {
     it(title, { timeout: 60_000 }, () => {
+      first();
       const rides = ridesOn(track);
       expect(rides).toHaveLength(20);
       for (const ride of rides) {

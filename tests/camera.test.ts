@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MEADOW, TRACKS } from '../src/data/tracks';
+import { CLIFFS, MEADOW, MOON, TRACKS } from '../src/data/tracks';
 import { findPart } from '../src/sim/geometry';
-import { cameraAt, followed, followHeight, metresAcross, toScreen, toWorld } from '../src/render/camera';
+import { cameraAt, followed, followHeight, metresAcross, stayAtGround, toScreen, toWorld, type View } from '../src/render/camera';
 import { markSize } from '../src/render/draw-ground';
-import { groundToDraw } from '../src/render/ground-line';
+import { groundAt, groundToDraw } from '../src/render/ground-line';
 import { reachOf, seatOf } from '../src/render/race-view';
+import { lookOf } from '../src/render/track-look';
 import { buildGround } from '../src/sim/terrain';
 import { botControls } from '../src/sim/bot';
 import { createRace } from '../src/sim/race';
 import { blockCar } from './big-cars';
-import { REF, UPGRADED } from './cars';
+import { MOON_REF, REF, UPGRADED } from './cars';
+import { ridesOn } from './drive';
 
 const SIZES = [[1280, 720], [863, 360], [568, 320]] as const;
 
@@ -95,7 +97,7 @@ describe('R14 the race camera and big cars', () => {
   ] as const;
 
   /** Steps of the bot's run in which some of an attached part is off the screen. */
-  function outside(car: typeof REF, track: typeof MEADOW, across?: number) {
+  function outside(car: typeof REF, track: typeof MEADOW, across?: number, asked: View | undefined = lookOf(track.id).view) {
     const race = createRace({ blueprint: car, track });
     const reach = reachOf(race.view());
     let height_m = seatOf(race.view()).y_m;
@@ -109,7 +111,7 @@ describe('R14 the race camera and big cars', () => {
       SIZES.forEach(([width, height], i) => {
         // With the deepest dip and without.
         const off = [0, 0.25].some((dip_m) => {
-          const across_m = across ?? metresAcross(reach, width, height);
+          const across_m = across ?? metresAcross(reach, width, height, asked);
           const camera = cameraAt(seat.x_m, height_m - dip_m, width, height, across_m);
           return view.parts.some((p) => {
             if (!p.attached) return false;
@@ -138,6 +140,20 @@ describe('R14 the race camera and big cars', () => {
     expect(out).toEqual([steps, steps, steps]);
   });
 
+  it('R14 can fail: with room for the upright car only, a long car on the cliffs is cut off', { timeout: 60_000 }, () => {
+    const { out } = outside(CARS[3][1], CLIFFS, undefined, {});
+    expect(Math.min(...out)).toBeGreaterThan(100);
+  });
+
+  it.each(TRACKS)('R14 the first cars see as much of the $id as that track asks for', (track) => {
+    for (const blueprint of [REF, UPGRADED]) {
+      const reach = reachOf(createRace({ blueprint, track }).view());
+      for (const [width, height] of SIZES) {
+        expect(metresAcross(reach, width, height, lookOf(track.id).view)).toBe(track === MOON ? 36 : 24);
+      }
+    }
+  });
+
   it.each(SIZES)('R14 at %i x %i the first cars keep 24 m, big ones get more', (width, height) => {
     const across = (car: typeof REF) =>
       metresAcross(reachOf(createRace({ blueprint: car, track: MEADOW }).view()), width, height);
@@ -157,7 +173,7 @@ describe('R14 the race camera and big cars', () => {
     const drawn = groundToDraw(ground);
     expect(drawn.slice(0, -1)).toEqual(ground);
     for (const [width, height] of SIZES) {
-      const across_m = metresAcross(reachOf(race.view()), width, height);
+      const across_m = metresAcross(reachOf(race.view()), width, height, lookOf(track.id).view);
       const camera = cameraAt(finish_m, 0, width, height, across_m);
       expect(drawn.at(-1)!.x).toBeGreaterThan(toWorld(camera, width, 0).x_m + 5);
     }
@@ -167,5 +183,40 @@ describe('R14 the race camera and big cars', () => {
     expect(markSize(cameraAt(0, 0, 568, 320, 40).scale)).toBeGreaterThanOrEqual(11);
     // As before for a small car.
     expect(markSize(1280 / 24)).toBeCloseTo(32);
+  });
+});
+
+/** The share of the steps, over moon rides 1 to 6, in which no ground from the car to the right edge is on the screen. */
+function groundOutOfSight(asked: View): number {
+  const [width, height] = [863, 360];
+  let steps = 0;
+  let unseen = 0;
+  for (const track of ridesOn(MOON).slice(0, 6)) {
+    const race = createRace({ blueprint: MOON_REF, track });
+    const ground = buildGround(track);
+    const across_m = metresAcross(reachOf(race.view()), width, height, asked);
+    let height_m = seatOf(race.view()).y_m;
+    while (!race.result) {
+      race.step(botControls(race.view()));
+      steps++;
+      const { x_m, y_m } = seatOf(race.view());
+      height_m = stayAtGround(followHeight(height_m, y_m), groundAt(ground, x_m));
+      const { x_m: right_m, y_m: bottom_m } = toWorld(cameraAt(x_m, height_m, width, height, across_m), width, height);
+      let seen = false;
+      for (let at = x_m; at <= right_m && !seen; at += 0.5) seen = groundAt(ground, at) > bottom_m;
+      if (!seen) unseen++;
+    }
+    expect(race.result.finished).toBe(true);
+  }
+  return unseen / steps;
+}
+
+describe('R12 the view on the moon', () => {
+  it('R12 the ground ahead stays in sight during the long jumps', () => {
+    expect(groundOutOfSight(lookOf('moon').view!)).toBeLessThanOrEqual(0.03);
+  });
+
+  it('R12 can fail: with 24 m it is often out of sight', () => {
+    expect(groundOutOfSight({ least_m: 24 })).toBeGreaterThan(0.15);
   });
 });
