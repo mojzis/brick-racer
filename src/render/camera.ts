@@ -10,12 +10,25 @@ export interface Camera {
   scale: number;
 }
 
-/** Metres of track across the screen. */
+/** How far a car reaches from the point the camera follows, metres. */
+export interface Reach {
+  behind_m: number;
+  ahead_m: number;
+  above_m: number;
+  below_m: number;
+}
+
+/** Metres of track across the screen, at least. */
 const WIDTH_M = 24;
 /** Where the followed point sits, as shares of the screen from the left and the top. */
 const AT = { x: 1 / 3, y: 0.55 };
 /** How far the car may rise or sink before the camera follows: bumps don't shake it. */
 const BAND_M = 1;
+/**
+ * Room around the car. Up and down it has to hold the band too, and below also the deepest dip of
+ * the camera (`effects.ts`).
+ */
+const ROOM_M = { side: 0.5, above: 1.5, below: 1.75 };
 
 /**
  * The height the camera looks at, given where it looked before: it moves only when the car
@@ -25,8 +38,26 @@ export function followHeight(previous_m: number, car_m: number): number {
   return Math.min(Math.max(previous_m, car_m - BAND_M), car_m + BAND_M);
 }
 
-export function cameraAt(x_m: number, height_m: number, width: number, height: number): Camera {
-  const scale = width / WIDTH_M;
+/** Metres across the screen with which the whole upright car is on it: 24, or more for a big car. */
+export function metresAcross(reach: Reach, width: number, height: number): number {
+  const ratio = width / height;
+  return Math.max(
+    WIDTH_M,
+    (reach.behind_m + ROOM_M.side) / AT.x,
+    (reach.ahead_m + ROOM_M.side) / (1 - AT.x),
+    ((reach.above_m + ROOM_M.above) * ratio) / AT.y,
+    ((reach.below_m + ROOM_M.below) * ratio) / (1 - AT.y),
+  );
+}
+
+export function cameraAt(
+  x_m: number,
+  height_m: number,
+  width: number,
+  height: number,
+  across_m = WIDTH_M,
+): Camera {
+  const scale = width / across_m;
   return {
     scale,
     left_m: x_m - (width * AT.x) / scale,

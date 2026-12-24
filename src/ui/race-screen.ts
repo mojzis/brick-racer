@@ -3,13 +3,13 @@ import { PHYSICS } from '../data/physics';
 import type { Track } from '../data/tracks';
 import { frameSteps } from '../game/fixed-step';
 import { placeOf } from '../game/place';
-import { cameraAt, followHeight, toScreen } from '../render/camera';
+import { cameraAt, followHeight, metresAcross, toScreen, type Reach } from '../render/camera';
 import { drawOrder } from '../render/draw-order';
 import { FLAG_M, type Course } from '../render/draw-ground';
 import { drawRace } from '../render/draw-race';
 import { createEffects, type Effects } from '../render/effects';
 import { groundAt } from '../render/ground-line';
-import { interpolate, seatOf } from '../render/race-view';
+import { interpolate, reachOf, seatOf } from '../render/race-view';
 import { lookOf } from '../render/track-look';
 import type { Blueprint } from '../sim/geometry';
 import { createRace, type Race, type RaceView, type SimResult } from '../sim/race';
@@ -42,6 +42,8 @@ interface Run {
   /** In which its parts are drawn. */
   order: readonly number[];
   effects: Effects;
+  /** Of the whole car at the start: a scale that changed on the way would make far layers jump. */
+  reach: Reach;
   previous: RaceView;
   current: RaceView;
   /** How far the frame is between the two views. */
@@ -84,7 +86,8 @@ export function createRaceScreen(
     run.height_m = followHeight(run.height_m, seat.y_m);
     // The dip is only added here: `followHeight` must not hold on to it.
     const { particles, dip_m } = run.effects;
-    const camera = cameraAt(seat.x_m, run.height_m - dip_m, width, height);
+    const across_m = metresAcross(run.reach, width, height);
+    const camera = cameraAt(seat.x_m, run.height_m - dip_m, width, height, across_m);
     const rivals = run.rivals?.cars(run.share) ?? [];
     const player = { view, order: run.order };
     const startedAt = performance.now();
@@ -242,6 +245,7 @@ export function createRaceScreen(
         },
         order: drawOrder(blueprint),
         effects: createEffects(view, ground, look.dust, () => calm.matches),
+        reach: reachOf(view),
         previous: view,
         current: view,
         share: 1,

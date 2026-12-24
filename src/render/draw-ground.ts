@@ -18,6 +18,10 @@ export interface Course {
 }
 
 const MARK_EVERY_M = 10;
+/** How high over the ground a mark's sign begins: over most cars that pass it. */
+const SIGN_M = 2.8;
+/** The number stays readable behind the zoomed-out camera of a big car, CSS px. */
+const MIN_NUMBER_PX = 11;
 /** Thickness of the surface, and of its lit top and dark lower edge. */
 const TURF_M = { all: 0.3, light: 0.08, shade: 0.06 };
 /** The dark band, as a share of the screen's height. */
@@ -133,6 +137,9 @@ function drawWall(
   ctx.fillRect(foot.x - joint, top, joint, height - top);
 }
 
+/** Height of a mark's number and sign, CSS px. */
+export const markSize = (scale: number): number => Math.max(scale * 0.6, MIN_NUMBER_PX);
+
 /** A post with the distance on it every 10 m, standing on the ground. */
 export function drawMarks(
   ctx: Ctx,
@@ -142,7 +149,7 @@ export function drawMarks(
 ): void {
   const m = camera.scale;
   const from = Math.max(0, Math.floor((camera.left_m - start_x_m) / MARK_EVERY_M)) * MARK_EVERY_M;
-  const size = m * 0.6;
+  const size = markSize(m);
   const edge = Math.max(1.5, m * 0.04);
   ctx.font = `bold ${size}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
@@ -151,8 +158,8 @@ export function drawMarks(
     const x_m = start_x_m + at;
     const foot = toScreen(camera, x_m, groundAt(ground, x_m));
     if (foot.x > width + size * 2) return;
-    block(ctx, foot.x - m * 0.08, foot.y - m * 2.1, m * 0.16, m * 2.2, m / 2, PALETTE.post);
-    const [left, top] = [foot.x - size, foot.y - m * 2.6];
+    block(ctx, foot.x - m * 0.08, foot.y - m * (SIGN_M + 0.1), m * 0.16, m * (SIGN_M + 0.2), m / 2, PALETTE.post);
+    const [left, top] = [foot.x - size, foot.y - m * SIGN_M - size];
     ctx.fillStyle = PALETTE.ink;
     ctx.beginPath();
     ctx.roundRect(left - edge, top - edge, 2 * (size + edge), size + 2 * edge, m * 0.1);
