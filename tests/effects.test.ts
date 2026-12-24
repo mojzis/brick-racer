@@ -12,7 +12,7 @@ import { REF, UPGRADED } from './cars';
 import { GAS, IDLE, start } from './drive';
 
 const DT = PHYSICS.step_s;
-const DUST = '#ffffff';
+const DUST = { light: '#ffffff', shade: '#888888' };
 
 /** Counts what starts: a particle is new while its age is 0. */
 const fresh = (effects: Effects, kind: Particle['kind']) =>
@@ -119,6 +119,21 @@ describe('effects: dust', () => {
     expect(dustOf(0, 5)).toBeGreaterThanOrEqual(2 * rolling);
   });
 
+  it('effects: a rolling wheel makes a big and a small puff side by side, in two tones', () => {
+    const effects = createEffects(pose(), FLAT, DUST);
+    for (let i = 1; effects.particles.length === 0; i++) {
+      effects.step(pose({ x_m: 5 * i * DT, angle_rad: (-5 * i * DT) / R }), true);
+    }
+    expect(effects.particles.length).toBe(2);
+    const [big, small] = effects.particles as [Particle, Particle];
+    expect(big.size_m).toBeGreaterThanOrEqual(0.18);
+    expect(big.size_m).toBeLessThanOrEqual(0.28);
+    expect(small.size_m).toBeCloseTo(0.7 * big.size_m);
+    // 0.12 m, and up to 0.08 m of chance for each.
+    expect(Math.abs(big.x_m - small.x_m)).toBeLessThan(0.29);
+    for (const { colour, line } of [big, small]) expect([colour, line]).toEqual([DUST.light, DUST.shade]);
+  });
+
   it('effects: no dust in the air, without gas, charge, motor or the wheel itself', () => {
     expect(dustOf(5, 3, { up_m: 0.1 })).toBe(0);
     expect(dustOf(5, 3, {}, false)).toBe(0);
@@ -180,6 +195,47 @@ describe('effects: landing', () => {
     expect(fresh(fall(0.3, 1.3), 'puff')).toBe(0);
     // Lost wheels don't land.
     expect(fresh(fall(0.3, 2, { lost: ['wheel-t1'] }), 'puff')).toBe(0);
+  });
+
+  it('effects: a landing throws dust to both sides, with the pace of the car', () => {
+    /** The puffs' speeds along the ground, of a car that lands at `speed`. */
+    const thrown = (speed: number) => {
+      const effects = createEffects(pose(), FLAT, DUST);
+      for (let i = 20; i >= 0; i--) {
+        effects.step(pose({ x_m: speed * (20 - i) * DT, up_m: 0.001 + i * 2.5 * DT }), false);
+      }
+      return effects.particles.filter((p) => p.kind === 'puff').map((p) => p.vx - speed);
+    };
+    for (const speed of [0, 8]) {
+      const sides = thrown(speed);
+      expect(sides.filter((vx) => vx > 0).length).toBeGreaterThan(5);
+      expect(sides.filter((vx) => vx < 0).length).toBeGreaterThan(5);
+      for (const vx of sides) {
+        expect(Math.abs(vx)).toBeGreaterThanOrEqual(1.499);
+        expect(Math.abs(vx)).toBeLessThanOrEqual(4.501);
+      }
+    }
+  });
+
+  it('effects: after UPGRADED lands, dust shows on both sides of the wheel', () => {
+    const race = start(UPGRADED);
+    const effects = createEffects(race.view(), buildGround(MEADOW), DUST);
+    const puffs = () => effects.particles.filter((p) => p.kind === 'puff');
+    const step = () => {
+      effects.age(DT);
+      race.step(GAS);
+      effects.step(race.view(), true);
+    };
+    while (puffs().length === 0) step();
+    const front = () =>
+      race.view().parts.filter((p) => p.id === 'wheel-t1').sort((a, b) => b.x_m - a.x_m)[0]!.x_m;
+    for (let i = 0; i < 9; i++) {
+      step();
+      const at = front();
+      // Clear of the wheel, which covers what lies behind it.
+      expect(puffs().filter((p) => p.x_m > at + R).length).toBeGreaterThan(1);
+      expect(puffs().filter((p) => p.x_m < at - R).length).toBeGreaterThan(1);
+    }
   });
 
   it('effects: the dip starts and ends at 0, within 0.25 m and 250 ms', () => {
@@ -253,10 +309,30 @@ describe('effects: all particles', () => {
     const effects = createEffects(pose(), FLAT, DUST);
     effects.celebrate(200, 4);
     expect(fresh(effects, 'confetti')).toBeGreaterThan(30);
-    for (const { x_m, y_m } of effects.particles) expect(Math.hypot(x_m - 200, y_m - 4)).toBeLessThan(1);
+    const atFlag = effects.particles.filter((p) => Math.hypot(p.x_m - 200, p.y_m - 4) < 0.3);
+    expect(atFlag.length).toBeGreaterThanOrEqual(50);
+    for (const { x_m, y_m } of effects.particles) {
+      expect(Math.abs(x_m - 200)).toBeLessThanOrEqual(3);
+      expect(Math.abs(y_m - 4)).toBeLessThanOrEqual(1);
+    }
     effects.clear();
     expect(effects.particles).toEqual([]);
     expect(effects.dip_m).toBe(0);
+  });
+
+  it('effects: some confetti falls past the car, none into the ground', () => {
+    const effects = createEffects(pose(), FLAT, DUST);
+    effects.celebrate(200, 4);
+    expect(effects.particles.length).toBe(80);
+    const low = new Set<Particle>();
+    for (let i = 0; i < 60; i++) {
+      effects.age(DT);
+      for (const p of effects.particles) {
+        expect(p.y_m).toBeGreaterThan(0);
+        if (p.y_m < 1.5) low.add(p);
+      }
+    }
+    expect(low.size).toBeGreaterThanOrEqual(8);
   });
 
   it('effects: the same run gives the same particles', () => {

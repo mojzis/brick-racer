@@ -11,6 +11,7 @@ import { toScreen, type Camera } from './camera';
 import { groundAt, nearestGround } from './ground-line';
 import { PALETTE, tonesOf } from './palette';
 import { seatOf } from './race-view';
+import type { Dust } from './track-look';
 
 export const MAX_PARTICLES = 150;
 /** Dust alone never takes the room of the rarer ones. */
@@ -18,11 +19,14 @@ const MAX_DUST = 80;
 
 /** A wheel this close to the ground stands on it. */
 const TOUCH_M = 0.03;
-/** Puffs per second and wheel. */
-const DUST = { rolling_hz: 10, slipping_hz: 32, slip_m_s: 1, full_m_s: 3 };
-const LANDING = { air_s: 0.25, fall_m_s: 1.5, puffs: 14 };
+/** Times per second and wheel: a rolling one makes a big and a small puff, a slipping one a single one. */
+const DUST = { rolling_hz: 10, slipping_hz: 45, slip_m_s: 1, full_m_s: 3, apart_m: 0.12, small: 0.7 };
+const LANDING = { air_s: 0.25, fall_m_s: 1.5, puffs: 14, aside_m: 0.45 };
+/** How fast the air stops things, per second, and how fast paper sinks. */
+const DRAG = { dust: 4, puff: 2, confetti: 3 };
+const PAPER_FALL_M_S2 = 10;
 const DIP = { ms: 230, least_m: 0.12, most_m: 0.25, hard_m_s: 6 };
-const CONFETTI = 80;
+const CONFETTI = { flag: 50, falling: 30 };
 
 export interface Particle {
   kind: 'dust' | 'puff' | 'chip' | 'confetti';
@@ -32,7 +36,7 @@ export interface Particle {
   vy: number;
   size_m: number;
   colour: string;
-  /** Of a chip. */
+  /** The darker tone: a chip's outline, the disc under a puff. */
   line: string;
   angle: number;
   spin: number;
@@ -43,7 +47,7 @@ export interface Particle {
 export interface Effects {
   /** After every sim step; `gas` is what the step was given. */
   step(view: RaceView, gas: boolean): void;
-  /** Throws the confetti, at the top of the flag. */
+  /** Throws the confetti: most at the top of the flag, the rest falls around it. */
   celebrate(x_m: number, y_m: number): void;
   /** Time on the screen passes, also while the sim stands still. */
   age(elapsed_s: number): void;
@@ -57,7 +61,7 @@ export interface Effects {
 export function createEffects(
   start: RaceView,
   ground: readonly Point[],
-  dustColour: string,
+  dust: Dust,
   /** Asked whenever an effect would start. */
   calm: () => boolean = () => false,
 ): Effects {
@@ -88,8 +92,8 @@ export function createEffects(
       vx,
       vy,
       size_m,
-      colour: dustColour,
-      line: dustColour,
+      colour: dust.light,
+      line: dust.shade,
       angle: 0,
       spin: 0,
       life_s: kind === 'dust' ? spread(0.3, 0.5) : spread(0.35, 0.55),
@@ -157,8 +161,12 @@ export function createEffects(
           // Thrown back along the ground, farther by a wheel that spins.
           const back = slipping ? spread(-3.5, -1.5) : spread(-1, -0.2);
           const up = slipping ? spread(0.6, 2) : spread(0.3, 0.9);
-          const size = slipping ? spread(0.2, 0.34) : spread(0.13, 0.22);
-          puff('dust', at, along.x * back, along.y * back + up, size);
+          const size = slipping ? spread(0.2, 0.34) : spread(0.18, 0.28);
+          const [vx, vy] = [along.x * back, along.y * back + up];
+          puff('dust', at, vx, vy, size);
+          if (slipping) continue;
+          const behind = { x: at.x - along.x * DUST.apart_m, y: at.y - along.y * DUST.apart_m };
+          puff('dust', behind, vx, vy, size * DUST.small);
         }
       }
 
@@ -169,10 +177,19 @@ export function createEffects(
         // Summed steps may fall a rounding error short.
         if (air_s >= LANDING.air_s - dt / 2 && fall >= LANDING.fall_m_s && !quiet) {
           const each = Math.ceil(LANDING.puffs / down.length);
-          for (const { at } of down.slice(0, LANDING.puffs)) {
+          const [seat, before] = [seatOf(view), seatOf(previous)];
+          for (const { at, along } of down.slice(0, LANDING.puffs)) {
+            // The car's pace and not the wheel's, which the ground brakes for a moment.
+            const pace =
+              ((seat.x_m - before.x_m) * along.x + (seat.y_m - before.y_m) * along.y) / dt;
             for (let n = 0; n < each; n++) {
               const side = n % 2 === 0 ? 1 : -1;
-              puff('puff', at, side * spread(0.8, 3.2), spread(0.3, 1.6), spread(0.22, 0.4));
+              // From beside the wheel and with the car: else all of it trails behind.
+              const aside = side * LANDING.aside_m;
+              const from = { x: at.x + along.x * aside, y: at.y + along.y * aside };
+              const v = pace + side * spread(1.5, 4.5);
+              const vy = along.y * v + spread(0.3, 1.6);
+              puff('puff', from, along.x * v, vy, spread(0.22, 0.4));
             }
           }
           const hard = Math.min(1, (fall - LANDING.fall_m_s) / (DIP.hard_m_s - LANDING.fall_m_s));
@@ -192,19 +209,21 @@ export function createEffects(
     celebrate(x_m, y_m) {
       if (calm()) return;
       const colours = Object.values(PALETTE.confetti);
-      for (let i = 0; i < CONFETTI; i++) {
+      for (let i = 0; i < CONFETTI.flag + CONFETTI.falling; i++) {
+        const falls = i >= CONFETTI.flag;
+        const x = x_m + (falls ? spread(-3, 3) : spread(-0.2, 0.2));
         add({
           kind: 'confetti',
-          x_m: x_m + spread(-0.2, 0.2),
-          y_m: y_m + spread(-0.2, 0.2),
-          vx: spread(-12, 14),
-          vy: spread(-1, 8),
+          x_m: x,
+          y_m: falls ? groundAt(ground, x) + spread(3, 5) : y_m + spread(-0.2, 0.2),
+          vx: falls ? spread(-1, 1) : spread(-12, 14),
+          vy: falls ? spread(-5, -3) : spread(-1, 8),
           size_m: spread(0.18, 0.3),
           colour: colours[i % colours.length]!,
           line: '',
           angle: spread(0, Math.PI),
           spin: spread(-12, 12),
-          life_s: spread(0.75, 0.98),
+          life_s: falls ? spread(0.9, 0.98) : spread(0.75, 0.98),
         });
       }
     },
@@ -234,22 +253,26 @@ export function createEffects(
 }
 
 function move(p: Particle, t: number, ground: readonly Point[]): void {
-  const heavy = p.kind === 'chip';
-  if (heavy) p.vy -= PHYSICS.gravity_m_s2 * t;
+  if (p.kind === 'chip') p.vy -= PHYSICS.gravity_m_s2 * t;
   else {
     // The air slows it; paper then sinks.
-    const kept = Math.exp(-(p.kind === 'confetti' ? 3 : 4) * t);
+    const kept = Math.exp(-DRAG[p.kind] * t);
     p.vx *= kept;
     p.vy *= kept;
-    if (p.kind === 'confetti') p.vy -= 5 * t;
+    if (p.kind === 'confetti') p.vy -= PAPER_FALL_M_S2 * t;
   }
   p.x_m += p.vx * t;
   p.y_m += p.vy * t;
   p.angle += p.spin * t;
-  if (!heavy) return;
+  if (p.kind === 'dust' || p.kind === 'puff') return;
   const floor_m = groundAt(ground, p.x_m) + p.size_m / 2;
   if (p.y_m >= floor_m) return;
   p.y_m = floor_m;
+  if (p.kind === 'confetti') {
+    // Paper stays where it falls.
+    p.vx = p.vy = p.spin = 0;
+    return;
+  }
   p.vx *= 0.6;
   p.vy = Math.abs(p.vy) * 0.4;
   p.spin *= 0.6;
@@ -271,10 +294,14 @@ export function drawParticles(
     ctx.fillStyle = p.colour;
     if (p.kind === 'dust' || p.kind === 'puff') {
       // Grows and thins out.
-      ctx.globalAlpha = 0.9 * (1 - share);
-      ctx.beginPath();
-      ctx.arc(x, y, size * (0.5 + share * 0.7), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = 0.95 * (1 - share ** 2);
+      const r = size * (0.5 + share * 0.7);
+      for (const [colour, part, shift] of [[p.line, 1, 0], [p.colour, 0.8, 0.15]] as const) {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.arc(x - shift * r, y - shift * r, part * r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       continue;
     }
     ctx.globalAlpha = 1;

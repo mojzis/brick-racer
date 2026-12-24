@@ -84,7 +84,7 @@ export const PALETTE = {
     soil: '#a9713f',
     deep: '#7a4d28',
     pebble: { light: '#c8935f', base: '#875930' },
-    dust: '#f7e6c4',
+    dust: { light: '#fff6e0', shade: '#c9a06a' },
   },
   hills: {
     sky: { top: '#f4c48c', low: '#fdebcf' },
@@ -96,7 +96,7 @@ export const PALETTE = {
     soil: '#8d6a55',
     deep: '#64483a',
     pebble: { light: '#b3917b', base: '#644a3b' },
-    dust: '#fbeed3',
+    dust: { light: '#fff6e6', shade: '#cfa874' },
   },
   junkyard: {
     sky: { top: '#abb8c4', low: '#e6e4dc' },
@@ -107,7 +107,7 @@ export const PALETTE = {
     soil: '#55565c',
     deep: '#393a40',
     pebble: { light: '#c9ced8', base: '#8b919d' },
-    dust: '#f3e6d2',
+    dust: { light: '#fbf1e2', shade: '#b98f6a' },
   },
 } as const;
 

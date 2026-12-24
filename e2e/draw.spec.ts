@@ -59,7 +59,7 @@ const raceAlphas = (page: Page, ratio: number) =>
           sky: { top: none, low: none },
           layers: [{ shape: 'round', speed: 0.3, top: 0.4, ...lit }],
           landmark: { kind: 'sun', over: 0, ...lit },
-          turf: lit, soil: none, deep: none, pebble: lit, dust: none,
+          turf: lit, soil: none, deep: none, pebble: lit, dust: lit,
         },
       } as never;
       const alphas = (player: unknown[], rivals: unknown[][]) => {

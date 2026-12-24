@@ -15,6 +15,12 @@ export interface Layer extends Lit {
   top: number;
 }
 
+/** A puff: a light disc on a darker one. */
+export interface Dust {
+  light: string;
+  shade: string;
+}
+
 export interface TrackLook {
   sky: { top: string; low: string };
   /** From the farthest to the nearest. */
@@ -30,7 +36,7 @@ export interface TrackLook {
   /** The band at the bottom of the screen. */
   deep: string;
   pebble: Lit;
-  dust: string;
+  dust: Dust;
 }
 
 const { meadow, hills, junkyard } = PALETTE;
