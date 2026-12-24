@@ -213,7 +213,7 @@ test('R18 buttons: held ones go down 2 px and darken, by mouse and by finger', a
   await page.locator('#to-shop').click();
   await check(`${card('bumper-t1')} .pick`);
   // Too dear to buy, but it can be looked at.
-  await expect(page.locator(card('motor-t3'))).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(card('motor-t3'))).toHaveAttribute('data-refused', 'true');
   await check(`${card('motor-t3')} .pick`);
   await expect(page.locator('[data-selected]')).toHaveCount(0);
   // Let go on it: back up and selected.

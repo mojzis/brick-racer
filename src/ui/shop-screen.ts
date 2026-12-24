@@ -128,9 +128,13 @@ export function createShopScreen(onBuy: (id: PartId) => void, onBack: () => void
       const count = wallet.owned[id] ?? 0;
       const refused = !canBuy(wallet, id);
       card.dataset.owned = String(count);
-      card.setAttribute('aria-disabled', String(refused));
+      // Not `aria-disabled`: that would call the working button inside disabled too.
+      card.dataset.refused = String(refused);
       card.toggleAttribute('data-selected', selected === id);
-      pick.setAttribute('aria-label', `${NAMES[id]}, ${priceOf(id)} coins, ${count} owned`);
+      pick.setAttribute(
+        'aria-label',
+        `${NAMES[id]}, ${priceOf(id)} coins, ${count} owned${refused ? ", can't be bought now" : ''}`,
+      );
       owned.textContent = String(count);
       buy.hidden = selected !== id || refused;
     }

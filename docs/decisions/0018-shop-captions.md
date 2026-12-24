@@ -31,8 +31,9 @@ date: 2026-12-24
 - **No grip bar,** though the pitch names grip: all wheels share `PHYSICS.friction.wheel`, so it would be made up.
 - **Colours:** green for what is better long, orange for costs (battery use, weight), grey for the best owned; each at least
   3:1 to the white track.
-- **Dear cards can be looked at** (too dear, or 99 owned): selected with a blue border, no buy button. So their `.pick`
-  has no `aria-disabled` and goes down when pressed.
+- **Dear cards can be looked at** (too dear, or 99 owned): selected with a blue border, no buy button. The state is
+  `data-refused` on the card and "can't be bought now" in the name of its `.pick`, never `aria-disabled`: the button works.
+  It goes down when pressed.
 
 **Consequences:** a new stat needs an icon, a label and a share. The longest line has to fit 259 px at 13 px
 bold (568 x 320 with safe-area insets), less with a wider system font. After a purchase that uses up the

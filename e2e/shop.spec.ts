@@ -84,7 +84,7 @@ test('shop cards: 22 parts with their prices, dimmed above the coins', async ({ 
   for (const [id, price] of Object.entries(PRICES)) {
     const dear = price > 200;
     await expect(page.locator(card(id))).toHaveAttribute('data-price', String(price));
-    await expect(page.locator(card(id))).toHaveAttribute('aria-disabled', String(dear));
+    await expect(page.locator(card(id))).toHaveAttribute('data-refused', String(dear));
     await expect(page.locator(`${card(id)} .pick .price`)).toHaveText(String(price));
     expect(await opacity(page, `${card(id)} .picture`), id).toBeCloseTo(dear ? 0.35 : 1);
     expect(await opacity(page, `${card(id)} .pick .price`), id).toBe(1);
@@ -201,7 +201,7 @@ test('shop cards: Enter buys once however long it is held, down to 0 coins', asy
   expect(await coins(page)).toBe(0);
   expect(await owned(page, 'wheel-t1')).toBe(3);
   await expect(page.locator('[data-buy]:visible')).toHaveCount(0);
-  await expect(page.locator(card('wheel-t1'))).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(card('wheel-t1'))).toHaveAttribute('data-refused', 'true');
   expect(problems).toEqual([]);
 });
 
@@ -433,9 +433,13 @@ test('C17 R16 shop captions: a dear card can be looked at but not bought', async
   const problems = await shop(page, 0, isMobile);
   const dear = page.locator(card('motor-t3'));
   const box = (await dear.boundingBox())!;
-  await tapAt(page, await centre(page, card('motor-t3')), isMobile);
+  const pick = page.locator(`${card('motor-t3')} .pick`);
+  // It works, so nothing may call it disabled; its name tells the state.
+  await expect(pick).toBeEnabled();
+  await expect(pick).toHaveAccessibleName("Super motor, 1000 coins, 0 owned, can't be bought now");
+  await press(page, `${card('motor-t3')} .pick`, isMobile);
   await expect(dear).toHaveAttribute('data-selected');
-  await expect(dear).toHaveAttribute('aria-disabled', 'true');
+  await expect(dear).toHaveAttribute('data-refused', 'true');
   expect((await info(page)).part).toBe('motor-t3');
   await expect(page.locator(`${card('motor-t3')} .pick .price`)).toBeVisible();
   await expect(page.locator(`${card('motor-t3')} .pick .name`)).toBeVisible();

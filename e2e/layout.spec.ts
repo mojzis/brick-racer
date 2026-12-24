@@ -247,7 +247,7 @@ test('new screens layout: the shop with a card selected', async ({ page }) => {
   const problems = await openSaved(page, saveText(99999, { 'motor-t3': 99, 'wheel-t1': 98 }));
   await page.locator('#to-shop').click();
   // 99 is the most that can be owned.
-  await expect(page.locator(card('motor-t3'))).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(card('motor-t3'))).toHaveAttribute('data-refused', 'true');
   await openSaved_(page, saveText(99999));
   await page.locator('#to-shop').click();
   await page.locator(`${card('motor-t3')} .pick`).click();

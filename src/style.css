@@ -203,7 +203,7 @@ button[data-pressed] {
 
 /* Grey: closed or off. */
 #race:disabled,
-.card[aria-disabled='true'] .pick,
+.card[data-refused='true'] .pick,
 [data-track][data-locked],
 #computer-cars {
   --rest: var(--off);
@@ -902,7 +902,7 @@ button[data-pressed] {
 }
 
 /* Only the picture is dimmed: the price stays readable. */
-.card[aria-disabled='true'] .picture {
+.card[data-refused='true'] .picture {
   opacity: 0.35;
 }
 
@@ -914,11 +914,11 @@ button[data-pressed] {
 }
 
 /* Can be bought: the button shows the price now. */
-.card[data-selected]:not([aria-disabled='true']) .pick {
+.card[data-selected]:not([data-refused='true']) .pick {
   border-color: var(--go-base);
 }
 
-.card[data-selected]:not([aria-disabled='true']) .pick .price {
+.card[data-selected]:not([data-refused='true']) .pick .price {
   visibility: hidden;
 }
 
@@ -935,11 +935,11 @@ button[data-pressed] {
 
 /* Low or narrow cards: the button covers the lower part, so the picture moves up and the name down. */
 @media (max-height: 500px), (max-width: 500px) {
-  .card[data-selected]:not([aria-disabled='true']) .pick {
+  .card[data-selected]:not([data-refused='true']) .pick {
     justify-content: flex-start;
   }
 
-  .card[data-selected]:not([aria-disabled='true']) .pick .name {
+  .card[data-selected]:not([data-refused='true']) .pick .name {
     display: none;
   }
 
