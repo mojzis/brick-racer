@@ -1,7 +1,7 @@
 ---
 title: "0017: Cliffs, moon, and a run that ends when the car has rolled back"
 tags: [domain, physics, ui]
-code: [src/data/tracks.ts, src/data/computer-cars.ts, src/data/physics.ts, src/sim/run-end.ts, src/sim/race.ts, src/render/camera.ts, src/render/track-look.ts, src/render/draw-backdrop.ts, src/render/draw-ground.ts, src/ui/race-screen.ts, src/ui/results-screen.ts, src/ui/icons.ts, tests/track-sweep.ts, tests/ride-rivals-sweep.ts]
+code: [src/data/tracks.ts, src/data/computer-cars.ts, src/data/physics.ts, src/sim/run-end.ts, src/sim/race.ts, src/render/camera.ts, src/render/track-look.ts, src/render/draw-backdrop.ts, src/render/draw-ground.ts, src/ui/race-screen.ts, src/ui/tracks-screen.ts, src/ui/results-screen.ts, src/ui/icons.ts, tests/track-sweep.ts, tests/ride-rivals-sweep.ts]
 status: accepted
 date: 2026-12-24
 ---
@@ -19,6 +19,7 @@ date: 2026-12-24
   round may climb on after the rocket, until it rolls back again. In one step it comes after head, fall, finish and the
   stops, before the run cap. A car that
   can't drive ends with `broken` instead, one without charge with `battery`. `coast()` does nothing after it.
+- **Moon card:** `TrackLook.card_m` 16 m of height instead of 4, else its shallow craters look like shafts.
 - **Distance signs** pushed down by the HUD are left out while the plate is less than 0.3 m over the ground.
 - **View per track** (`TrackLook.view`): the moon shows at least 36 m; on the cliffs the view has room for the car
   leaning 0.7 rad either way. Fixed for a race, as before.

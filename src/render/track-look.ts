@@ -42,6 +42,8 @@ export interface TrackLook {
   dust: Dust;
   /** Absent = 24 m across, and room for the upright car. */
   view?: View;
+  /** Metres of height the picture on the track's card shows, at least; absent = 4. */
+  card_m?: number;
 }
 
 const { meadow, hills, junkyard, canyon, cliffs, moon } = PALETTE;
@@ -107,6 +109,8 @@ const MOON: TrackLook = {
   landmark: { kind: 'planet', over: 1, ...moon.landmark },
   // From the top of a jump the ground ahead is still in sight.
   view: { least_m: 36 },
+  // Its craters are wide and shallow; on a card that squeezes 500 m together they would be shafts.
+  card_m: 16,
 };
 
 const LOOKS: Readonly<Record<string, TrackLook>> = {

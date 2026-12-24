@@ -16,7 +16,7 @@ const GUARD_MS = 400;
 const PICTURE = { width: 480, height: 400 };
 /** True to scale a gap would be a hair on the smallest card: the picture never shows it narrower. */
 const MIN_GAP = 12;
-/** Flat tracks keep their bumps small: the picture never spans less height than this. */
+/** Flat tracks keep their bumps small: no picture spans less height than this, or what the track's look asks for. */
 const MIN_RANGE_M = 4;
 
 export interface TracksScreen {
@@ -36,7 +36,7 @@ function picture(track: Track): HTMLCanvasElement {
   const ground = buildGround(track).filter((p) => p.x >= 0 && p.x <= track.length_m + 10);
   const heights = ground.map((p) => p.y);
   const lowest = Math.min(...heights);
-  const range = Math.max(Math.max(...heights) - lowest, MIN_RANGE_M);
+  const range = Math.max(Math.max(...heights) - lowest, look.card_m ?? MIN_RANGE_M);
   const end = ground.at(-1)!.x;
   const x = (x_m: number) => (x_m / end) * width;
   const y = (y_m: number) => height * 0.8 - ((y_m - lowest) / range) * height * 0.55;

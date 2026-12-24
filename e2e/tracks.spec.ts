@@ -1,5 +1,6 @@
 /** R8 and R10: picking a track, opening the next one, and the records. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { PALETTE } from '../src/render/palette';
 import {
   boxes,
   build,
@@ -65,6 +66,35 @@ test('track picker: a new game has six cards and only the meadow open', async ({
   await expect(screen(page, 'tracks')).toBeVisible();
   await expect(screen(page, 'race')).toBeHidden();
   expect(problems).toEqual([]);
+});
+
+test('R12 track picker: the moon shows shallow craters, and the cliffs stay steep', async ({ page }) => {
+  await open(page);
+  /** Height between the highest and the lowest point of the drawn surface, as a share of the picture. */
+  const spans = (id: string, light: string) =>
+    page.locator(`${trackCard(id)} canvas`).evaluate((el, light) => {
+      const { width, height } = el as HTMLCanvasElement;
+      const { data } = (el as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height);
+      const rgb = [1, 3, 5].map((i) => parseInt(light.slice(i, i + 2), 16));
+      const tops: number[] = [];
+      for (let x = 0; x < width; x++) {
+        for (let y = 0; y < height; y++) {
+          const at = (y * width + x) * 4;
+          if (rgb.some((c, k) => c !== data[at + k])) continue;
+          tops.push(y);
+          break;
+        }
+      }
+      return { columns: tops.length / width, share: (Math.max(...tops) - Math.min(...tops)) / height };
+    }, light);
+  const moon = await spans('moon', PALETTE.moon.turf.light);
+  expect(moon.columns).toBeGreaterThan(0.8);
+  expect(moon.share).toBeGreaterThan(0.12);
+  expect(moon.share).toBeLessThan(0.25);
+  const cliffs = await spans('cliffs', PALETTE.cliffs.turf.light);
+  expect(cliffs.columns).toBeGreaterThan(0.8);
+  expect(cliffs.share).toBeGreaterThan(0.5);
+  expect(cliffs.share).toBeLessThan(0.6);
 });
 
 test('track picker: a quick double tap starts nothing, and back leaves the garage as it was', async ({
