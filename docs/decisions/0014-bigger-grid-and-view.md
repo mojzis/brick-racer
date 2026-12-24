@@ -1,7 +1,7 @@
 ---
 title: "0014: A 24 x 12 grid seen through three zoom steps, and a race camera as wide as the car needs"
 tags: [ui, domain, architecture]
-code: [src/data/grid.ts, src/game/save.ts, src/sim/assembly.ts, src/render/grid-geometry.ts, src/ui/garage-screen.ts, src/ui/drag.ts, src/ui/wheel.ts, src/render/camera.ts, src/render/race-view.ts]
+code: [src/data/grid.ts, src/game/save.ts, src/sim/assembly.ts, src/render/grid-geometry.ts, src/render/draw-garage.ts, src/ui/garage-screen.ts, src/ui/drag.ts, src/ui/wheel.ts, src/render/camera.ts, src/render/race-view.ts]
 status: accepted
 date: 2026-12-24
 ---
@@ -17,6 +17,11 @@ cars from old saves drive as before (C15, C16).
   three rows up got other last bits and another result.
 - **Three steps** with whole-pixel cells: *near* is the cell of the 12 x 8 grid, *far* shows all
   cells, *middle* is their geometric mean. Without animation.
+- **Room of 0.65 cell** around the grid on all sides, for the far cell size, the edges of a pan and the
+  opening view: `wheel-t3` hangs 0.6 out of its cell. It was 0.25, which cut big wheels flat. *Near*
+  keeps the 0.25 of the 12 x 8 grid in its formula, so its cells stay as large as they were.
+- **A floor** below the grid, a border, and a stronger line every 4 cells: zoomed in, they show where on
+  the grid one is.
 - The garage opens at the nearest step that holds the build and a free cell around it: on load, when
   shown from another screen, after a start over. A drop never moves the view.
 - **The wish for a middle is kept** (`GridView`) on an axis the whole grid shows on, and through the
@@ -24,7 +29,8 @@ cars from old saves drive as before (C15, C16).
 - **Visible area:** the stage runs on under the tray and the zoom buttons. `#grid-view` is what
   counts: drawing is clipped to it, presses outside it do nothing, drops need the pointer in it (a
   placed part 4 px of wobble more).
-- **Gestures:** a part drags, empty grid pans, two fingers on the stage step at every factor of 1.3,
+- **Gestures:** a part drags, empty grid pans, two fingers on the stage step at every factor of 1.3
+  (past the last step the distance they count from follows them, so turning back takes 1.3 too),
   the wheel once per notch or swipe. A second finger takes over from a part moved less than 8 px.
 - **Race camera:** metres across the screen from the car's reach around its seat at the start, at
   least 24. Fixed for the race: far layers scroll by the scale and would jump.

@@ -310,7 +310,7 @@ test('R14 dragging empty grid moves it as far as its edges and no part', async (
     expect(Math.abs(back.top - start.top)).toBeLessThanOrEqual(1);
 
     // Far more than there is.
-    const margin = 0.25 * start.side + 1;
+    const margin = 0.65 * start.side;
     const right = (g: Grid) => g.left + 24 * g.side;
     for (let i = 0; i < 4; i++) await drag(page, { x: view.x + 15, y: view.y + 15 }, { x: view.x + 600, y: view.y + 340 });
     let g = await grid(page);
@@ -322,6 +322,21 @@ test('R14 dragging empty grid moves it as far as its edges and no part', async (
     }
     g = await grid(page);
     expect(Math.abs(view.x + view.width - margin - right(g))).toBeLessThanOrEqual(1.5);
+
+    await zoomTo(page, 0);
+    // The first movement after a button counts whole, though the wished middle lay past the edge.
+    await seed(page, gridSave(500, {}, REF));
+    await press(page, '#zoom-out', page === mobile);
+    const out = await grid(page);
+    const free = await cell(page, 6, 6, 'motor-small');
+    const down = Math.min(40, view.y + 0.65 * out.side - out.top);
+    expect(down).toBeGreaterThan(20);
+    if (page === mobile) {
+      await touch(page, 'Start', free);
+      await touch(page, 'Move', { x: free.x, y: free.y + 40 });
+      await touch(page, 'End');
+    } else await mouseDrag(page, free, { x: free.x, y: free.y + 40 });
+    expect(Math.abs((await grid(page)).top - out.top - down)).toBeLessThanOrEqual(1);
 
     await zoomTo(page, 0);
     const whole = await grid(page);
@@ -484,7 +499,7 @@ test('R14 the garage opens on the car, again when it is shown again, not after a
   const view = await area(page);
   expect(g.step).toBe(2);
   expect(Math.abs(g.left + 12 * g.side - view.x - view.width / 2)).toBeLessThanOrEqual(1);
-  expect(Math.abs(view.y + view.height - g.top - 12.25 * g.side)).toBeLessThanOrEqual(1);
+  expect(Math.abs(view.y + view.height - g.top - 12.65 * g.side)).toBeLessThanOrEqual(1);
   expect(problems).toEqual([]);
 });
 

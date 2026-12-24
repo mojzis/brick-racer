@@ -29,10 +29,10 @@ const seat = { w: 1, h: 2 };
 
 describe('grid geometry', () => {
   it('fits whole-pixel cells inside the area with a margin', () => {
-    const area = { left: 0, top: 0, width: 980, height: 520 };
+    const area = { left: 0, top: 0, width: 1012, height: 532 };
     expect(layoutAt(gridFrame(area, area), { step: 0, x: 0, y: 0 })).toEqual({
-      left: 10,
-      top: 20,
+      left: 26,
+      top: 26,
       cell: 40,
     });
   });
@@ -140,10 +140,10 @@ describe('grid geometry', () => {
 
 /** `#grid-area` at each window size, and what the strip of zoom buttons takes of it. */
 const FRAMES = ([
-  ['1280x720', 1032, 712, 0, 52, [42, 59, 82]],
-  ['863x360', 682, 352, 52, 0, [25, 32, 41]],
-  ['568x320', 404, 312, 52, 0, [14, 21, 32]],
-  ['390x844', 226, 836, 0, 52, [9, 13, 18]],
+  ['1280x720', 1032, 712, 0, 52, [40, 57, 82]],
+  ['863x360', 682, 352, 52, 0, [24, 31, 41]],
+  ['568x320', 404, 312, 52, 0, [13, 20, 32]],
+  ['390x844', 226, 836, 0, 52, [8, 12, 18]],
 ] as const).map(([name, width, height, column, row, cells]) => {
   const area: Rect = { left: 4, top: 4, width, height };
   const visible = { left: 4 + column, top: 4 + row, width: width - column, height: height - row };
@@ -181,10 +181,10 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
   });
 
   it.each(BUILDS)('R14 opens on %s at the nearest step that holds it', (_name, parts) => {
-    const x0 = Math.max(0, Math.min(...parts.map((p) => p.x)) - 1);
-    const x1 = Math.min(24, Math.max(...parts.map((p) => p.x + p.w)) + 1);
-    const y0 = Math.min(...parts.map((p) => p.y));
-    const y1 = Math.min(12, Math.max(...parts.map((p) => p.y + p.h)) + 1);
+    const x0 = Math.max(-0.65, Math.min(...parts.map((p) => p.x)) - 1);
+    const x1 = Math.min(24.65, Math.max(...parts.map((p) => p.x + p.w)) + 1);
+    const y0 = Math.min(...parts.map((p) => p.y)) - 0.65;
+    const y1 = Math.min(12.65, Math.max(...parts.map((p) => p.y + p.h)) + 1);
     const view = fitView(frame, parts);
     // Half a pixel of rounding.
     const r = footprintRect(layoutAt(frame, view), block(x0, y0, x1 - x0, y1 - y0));
@@ -205,8 +205,8 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
     expect(Math.abs(l.left + 12 * l.cell - visible.left - visible.width / 2)).toBeLessThanOrEqual(0.5);
     const below = bottom - l.top - 12 * l.cell;
     // In a window higher than the grid that is the middle.
-    if (12.5 * l.cell < visible.height) expect(Math.abs(below - (l.top - visible.top))).toBeLessThanOrEqual(1);
-    else expect(Math.abs(below - 0.25 * l.cell)).toBeLessThanOrEqual(0.5);
+    if (13.3 * l.cell < visible.height) expect(Math.abs(below - (l.top - visible.top))).toBeLessThanOrEqual(1);
+    else expect(Math.abs(below - 0.65 * l.cell)).toBeLessThanOrEqual(0.5);
   });
 
   it('R14 a pan moves the grid by as much and stops at its edges', () => {
@@ -216,12 +216,12 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
       const from = layoutAt(frame, view);
       const [dx, dy] = [Math.round((random() - 0.5) * 200), Math.round((random() - 0.5) * 200)];
       const to = layoutAt(frame, panBy(frame, view, dx, dy));
-      const margin = 0.25 * from.cell + 0.5;
+      const margin = 0.65 * from.cell + 0.5;
       for (const [start, end, by, low, high, size] of [
         [from.left, to.left, dx, visible.left, right, 24 * from.cell],
         [from.top, to.top, dy, visible.top, bottom, 12 * from.cell],
       ] as const) {
-        if (size + 0.5 * from.cell <= high - low) {
+        if (size + 1.3 * from.cell <= high - low) {
           expect(end).toBe(start);
           continue;
         }
@@ -237,6 +237,19 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
     expect(moved).toBeGreaterThanOrEqual(50);
   });
 
+  it('R14 a big wheel in any edge cell can be brought into view whole', () => {
+    for (const step of STEPS) {
+      const far = 100 * cells[2];
+      // Panned to the bottom left, then to the top right corner; half a pixel of rounding.
+      const low = layoutAt(frame, panBy(frame, { step, x: 12, y: 6 }, far, -far));
+      expect(low.left - 0.6 * low.cell).toBeGreaterThanOrEqual(visible.left - 0.5);
+      expect(low.top + 12.6 * low.cell).toBeLessThanOrEqual(bottom + 0.5);
+      const high = layoutAt(frame, panBy(frame, { step, x: 12, y: 6 }, -far, far));
+      expect(high.left + 24.6 * high.cell).toBeLessThanOrEqual(right + 0.5);
+      expect(high.top - 0.6 * high.cell).toBeGreaterThanOrEqual(visible.top - 0.5);
+    }
+  });
+
   it('R14 a step keeps the cell under the fingers, unless the edge of the grid is in the way', () => {
     let kept = 0;
     for (let n = 0; n < 600; n++) {
@@ -247,7 +260,7 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
       const before = toCells(layoutAt(frame, view), px, py);
       const l = layoutAt(frame, zoomAt(frame, view, step, px, py));
       const after = toCells(l, px, py);
-      const margin = 0.25 * l.cell + 1;
+      const margin = 0.65 * l.cell + 1;
       const atEdge = (start: number, size: number, low: number, high: number) =>
         start >= low + margin - 2 || start + size <= high - margin + 2;
       for (const [a, b, edge] of [
@@ -313,4 +326,10 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
     // Cells of 48 px and more reach no farther than themselves.
     if (cells[1] < 40) expect(hidden).toBeGreaterThanOrEqual(5);
   });
+});
+
+it('R14 a pan after a step starts from what shows, not from a middle past the edge', () => {
+  const { frame } = FRAMES[0]!;
+  const view: GridView = { ...fitView(frame, [block(9, 0, 6, 4)]), step: 1 };
+  expect(layoutAt(frame, panBy(frame, view, 0, 60)).top - layoutAt(frame, view).top).toBe(60);
 });

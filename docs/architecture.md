@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|---|
 | data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid and its motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
 | ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
@@ -169,8 +169,8 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Seat, wheels, bumpers and springs carrying a wheel are never hit off; all but the seat still fall
   with what they hang on. A wheel on a spring has its frequency and `springDampingRatio`.
 - Garage: for every part, on the grid + remaining = owned; parts never overlap or leave the grid.
-- The view never leaves the grid. A press counts only in the visible area, a drop places or keeps a
-  part only there.
+- The view never leaves the grid and 0.65 cell around it, room for the largest wheel. A press counts
+  only in the visible area, a drop places or keeps a part only there.
 - A build's place on the grid never changes its run.
 - The race camera's scale is fixed for a race, but for a resize (`#stage[data-across]`, metres).
 - `looseParts` is non-empty exactly when `checkCar` reports `disconnected`.

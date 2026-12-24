@@ -36,8 +36,10 @@ export const MIN_TARGET = 48;
 /** How far a finger may wobble between pressing a placed part and letting go, CSS px. */
 export const WOBBLE = 4;
 
-/** Room in cells around the grid, for studs on top and big wheels below. */
-const MARGIN = 0.25;
+/** Room in cells around the grid: the largest wheel hangs 0.6 out of its cell, on every side. */
+const ROOM = 0.65;
+/** The room around the 12 x 8 grid, which gives the size of the near cells. */
+const ROOM_V1 = 0.25;
 
 /** Far, middle, near. */
 export type ZoomStep = 0 | 1 | 2;
@@ -62,9 +64,13 @@ export interface GridView {
   y: number;
 }
 
-/** The largest whole-pixel cell with which a grid and its margin fit. */
-function fitCell({ width, height }: Rect, grid: { width: number; height: number }): number {
-  const cell = Math.min(width / (grid.width + 2 * MARGIN), height / (grid.height + 2 * MARGIN));
+/** The largest whole-pixel cell with which a grid and the room around it fit. */
+function fitCell(
+  { width, height }: Rect,
+  grid: { width: number; height: number },
+  room: number,
+): number {
+  const cell = Math.min(width / (grid.width + 2 * room), height / (grid.height + 2 * room));
   return Math.max(1, Math.floor(cell));
 }
 
@@ -73,16 +79,16 @@ function fitCell({ width, height }: Rect, grid: { width: number; height: number 
  * the zoom buttons' strip, together `area`, to itself.
  */
 export function gridFrame(area: Rect, visible: Rect): GridFrame {
-  const far = fitCell(visible, GRID);
-  const near = Math.max(far, fitCell(area, GRID_V1));
+  const far = fitCell(visible, GRID, ROOM);
+  const near = Math.max(far, fitCell(area, GRID_V1, ROOM_V1));
   return { visible, cells: [far, Math.round(Math.sqrt(far * near)), near] };
 }
 
 /** The middle of a stretch of `px` along an axis of `size` cells; null when all of it shows. */
 function clampMiddle(middle: number, size: number, cell: number, px: number): number | null {
   const half = px / cell / 2;
-  if (2 * half >= size + 2 * MARGIN) return null;
-  return Math.min(Math.max(middle, half - MARGIN), size + MARGIN - half);
+  if (2 * half >= size + 2 * ROOM) return null;
+  return Math.min(Math.max(middle, half - ROOM), size + ROOM - half);
 }
 
 export function layoutAt({ visible, cells }: GridFrame, view: GridView): GridLayout {
@@ -106,10 +112,14 @@ function lookAt({ visible, cells }: GridFrame, view: GridView, x: number, y: num
   };
 }
 
-/** Moves the grid with a finger that moved by so many CSS px. */
+/**
+ * Moves the grid with a finger that moved by so many CSS px, from the middle that shows: the wished
+ * one may lie past the edge, and the first of the movement would be lost.
+ */
 export function panBy(frame: GridFrame, view: GridView, dx: number, dy: number): GridView {
   const cell = frame.cells[view.step];
-  return lookAt(frame, view, view.x - dx / cell, view.y + dy / cell);
+  const shown = lookAt(frame, view, view.x, view.y);
+  return lookAt(frame, shown, shown.x - dx / cell, shown.y + dy / cell);
 }
 
 /** Another step, with the cell under a screen point kept there. */
@@ -133,14 +143,14 @@ export function zoomAt(
 
 /**
  * The nearest view of the whole build with a free cell left, right and above, where the grid has
- * one. Without parts the bottom middle of the grid.
+ * one, and with the room for wheels below and at the grid's edges. Without parts the bottom middle of the grid.
  */
 export function fitView(frame: GridFrame, parts: readonly Footprint[]): GridView {
   if (parts.length === 0) return lookAt(frame, { step: NEAREST, x: GRID.width / 2, y: 0 }, GRID.width / 2, 0);
-  const left = Math.max(0, Math.min(...parts.map((p) => p.x)) - 1);
-  const right = Math.min(GRID.width, Math.max(...parts.map((p) => p.x + p.w)) + 1);
-  const bottom = Math.min(...parts.map((p) => p.y));
-  const top = Math.min(GRID.height, Math.max(...parts.map((p) => p.y + p.h)) + 1);
+  const left = Math.max(-ROOM, Math.min(...parts.map((p) => p.x)) - 1);
+  const right = Math.min(GRID.width + ROOM, Math.max(...parts.map((p) => p.x + p.w)) + 1);
+  const bottom = Math.min(...parts.map((p) => p.y)) - ROOM;
+  const top = Math.min(GRID.height + ROOM, Math.max(...parts.map((p) => p.y + p.h)) + 1);
   const { cells, visible } = frame;
   const fits = (step: ZoomStep) =>
     (right - left) * cells[step] <= visible.width && (top - bottom) * cells[step] <= visible.height;
@@ -215,7 +225,7 @@ function distance(r: Rect, px: number, py: number): number {
   );
 }
 
-const meets = (a: Rect, b: Rect): boolean =>
+export const meets = (a: Rect, b: Rect): boolean =>
   a.left < b.left + b.width &&
   b.left < a.left + a.width &&
   a.top < b.top + b.height &&
