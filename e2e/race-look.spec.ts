@@ -56,6 +56,8 @@ type Window_ = Window & {
 };
 
 const SIZES = [[1280, 720], [863, 360]] as const;
+/** Distance and battery as measured on the page: centred, down to 76 px, without a safe area. */
+const HUD = { width: 124, bottom: 76 };
 const NONE = 'transparent';
 const CLEAR = { light: NONE, base: NONE, shade: NONE };
 
@@ -140,32 +142,63 @@ for (const track of TRACKS) {
     }
   });
 
-  test(`R18 race: the ${look.landmark.kind} of ${track.id} is in sight from start to finish`, async ({
+  test(`R18 race: the ${look.landmark.kind} of ${track.id} is in sight and clear of the HUD from start to finish`, async ({
     page,
   }) => {
-    for (const [width, height] of SIZES) {
+    for (const [width, height] of [...SIZES, [568, 320]] as const) {
       for (const share of [0, 0.5, 1]) {
         const seen = await page.evaluate(
-          ([track, look, without, x_m, width, height]) => {
+          ([track, look, without, x_m, width, height, hud]) => {
             const { shot } = window as unknown as Window_;
             const a = shot(track, look, x_m, width, height).data;
             const b = shot(track, without, x_m, width, height).data;
             const xs: number[] = [];
+            let behindHud = 0;
             for (let i = 0; i < a.length; i += 4) {
               const apart = Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!);
-              if (apart > 30) xs.push((i / 4) % width);
+              if (apart <= 30) continue;
+              const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
+              xs.push(x);
+              if (y < hud.bottom && Math.abs(x + 0.5 - width / 2) < hud.width / 2) behindHud++;
             }
-            return { count: xs.length, left: xs.reduce((m, x) => Math.min(m, x), width), right: xs.reduce((m, x) => Math.max(m, x), 0) };
+            return { behindHud, count: xs.length, left: xs.reduce((m, x) => Math.min(m, x), width), right: xs.reduce((m, x) => Math.max(m, x), 0) };
           },
-          [track, look, { ...look, landmark: { ...look.landmark, ...CLEAR } }, share * track.length_m, width, height] as const,
+          [track, look, { ...look, landmark: { ...look.landmark, ...CLEAR } }, share * track.length_m, width, height, HUD] as const,
         );
         const note = `${share} of the way at ${width}`;
         // As much as a square of a tenth of the height, whole and right of the car.
         expect(seen.count, note).toBeGreaterThan((height * 0.1) ** 2);
         expect(seen.left, note).toBeGreaterThan(width / 3);
         expect(seen.right, note).toBeLessThan(width - 1);
+        expect(seen.behindHud, note).toBe(0);
       }
     }
+  });
+
+  test(`R18 race: the ${look.landmark.kind} of ${track.id} is not cut off at the right of a narrow window`, async ({
+    page,
+  }) => {
+    const [width, height] = [390, 844];
+    const only: TrackLook = {
+      ...bare(look),
+      sky: { top: NONE, low: NONE },
+      layers: [],
+      landmark: { ...look.landmark, over: 0 },
+    };
+    // Down to where a castle's own peak begins, which may run off the screen like any hill.
+    const right = await page.evaluate(
+      ([track, only, width, height]) => {
+        const { data } = (window as unknown as Window_).shot(track, only, 0, width, height);
+        let right = 0;
+        for (let i = 0; i < width * Math.floor(height * 0.36); i++) {
+          if (data[i * 4 + 3]! > 0) right = Math.max(right, i % width);
+        }
+        return right;
+      },
+      [track, only, width, height] as const,
+    );
+    expect(right).toBeGreaterThan(width / 2);
+    expect(right).toBeLessThan(width - 1);
   });
 
   test(`R18 race: the ground of ${track.id} has its surface on the line, soil and a dark bottom`, async ({

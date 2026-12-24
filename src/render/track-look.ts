@@ -42,7 +42,7 @@ const MEADOW: TrackLook = {
     { shape: 'round', speed: 0.14, top: 0.4, ...meadow.far },
     { shape: 'trees', speed: 0.32, top: 0.5, ...meadow.near },
   ],
-  landmark: { kind: 'sun', over: 0, ...meadow.landmark },
+  landmark: { kind: 'sun', over: 1, ...meadow.landmark },
 };
 
 const HILLS: TrackLook = {

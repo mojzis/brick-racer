@@ -7,8 +7,10 @@ import type { Layer, TrackLook } from './track-look';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Where the landmark stands at the start and at the finish, as shares of the width. */
-const LANDMARK_X = { start: 0.68, finish: 0.54 };
+/** Where the landmark stands at the start and at the finish, as shares of the width: right of the HUD. */
+const LANDMARK_X = { start: 0.8, finish: 0.72 };
+/** How far each reaches to the right of its middle, of the castle without its peak. */
+const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35 } as const;
 /** Width of the lit rim. */
 const RIM = 0.01;
 /** Below this the nearest layer is solid. */
@@ -62,7 +64,11 @@ export function drawBackdrop(
   const nearest = layers.findLast((layer) => SHAPES[layer.shape].solid);
   fillSky(ctx, width, height, look.sky, nearest ? height * FOOT + 1 : height);
   const share = Math.min(Math.max(progress, 0), 1);
-  const x = width * (LANDMARK_X.start + (LANDMARK_X.finish - LANDMARK_X.start) * share);
+  const x = Math.min(
+    width * (LANDMARK_X.start + (LANDMARK_X.finish - LANDMARK_X.start) * share),
+    // In a narrow window it stays whole and may lie behind the HUD.
+    width - LANDMARK_REACH[landmark.kind] * height,
+  );
   for (let i = 0; i <= layers.length; i++) {
     if (i === landmark.over) LANDMARKS[landmark.kind](ctx, x, height, landmark);
     if (i < layers.length) drawLayer(ctx, width, height, camera, layers[i]!);
