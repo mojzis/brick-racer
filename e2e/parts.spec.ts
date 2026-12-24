@@ -29,28 +29,28 @@ import {
 
 /** Sheds its front brick after about 4 s. */
 const SHEDS: typeof REF = [
-  ['wheel-small', 1, 0],
-  ['brick-2x1', 1, 1],
-  ['brick-2x1', 3, 1],
-  ['brick-2x1', 5, 1],
-  ['motor-small', 1, 2],
-  ['battery-small', 5, 2],
-  ['seat', 4, 2],
+  ['wheel-small', 8, 0],
+  ['brick-2x1', 8, 1],
+  ['brick-2x1', 10, 1],
+  ['brick-2x1', 12, 1],
+  ['motor-small', 8, 2],
+  ['battery-small', 12, 2],
+  ['seat', 11, 2],
 ];
 /** Loses five parts and hits its head half a second later. */
-const TUMBLES: typeof REF = [...SHEDS.slice(0, 6), ['seat', 5, 3]];
+const TUMBLES: typeof REF = [...SHEDS.slice(0, 6), ['seat', 12, 3]];
 /** Loses motor and battery, and rolls to a stop. */
 const STRANDED: typeof REF = [
-  ['wheel-small', 3, 0],
-  ['brick-2x1', 3, 1],
-  ['brick-2x1', 5, 1],
-  ['brick-2x1', 7, 1],
-  ['motor-small', 7, 2],
-  ['battery-small', 8, 2],
-  ['seat', 3, 2],
-  ['brick-2x1', 4, 2],
-  ['brick-2x1', 3, 4],
-  ['brick-2x1', 6, 3],
+  ['wheel-small', 10, 0],
+  ['brick-2x1', 10, 1],
+  ['brick-2x1', 12, 1],
+  ['brick-2x1', 14, 1],
+  ['motor-small', 14, 2],
+  ['battery-small', 15, 2],
+  ['seat', 10, 2],
+  ['brick-2x1', 11, 2],
+  ['brick-2x1', 10, 4],
+  ['brick-2x1', 13, 3],
 ];
 
 type Lost = Point & { index: number };
@@ -179,7 +179,7 @@ const fuel = (page: Page) => value(page, control('rocket'));
 /** REF with a rocket at the front, on the QA build. */
 function rocketRace(page: Page, drag: Drag, tier = 1): Promise<string[]> {
   const own = `brick-2x1:3,wheel-small:2,motor-small:1,battery-small:1,seat:1,rocket-t${tier}:1`;
-  return race(page, drag, [...REF, [`rocket-t${tier}`, 8, 1]], `${QA_URL}?own=${own}`);
+  return race(page, drag, [...REF, [`rocket-t${tier}`, 15, 1]], `${QA_URL}?own=${own}`);
 }
 
 test('rocket burns while a finger holds it, beside gas and tilt', async ({ page, isMobile }) => {

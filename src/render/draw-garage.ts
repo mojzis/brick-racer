@@ -28,10 +28,14 @@ export function drawGarage(
   width: number,
   height: number,
   layout: GridLayout,
+  /** Nothing but the sky is drawn outside it. */
+  visible: Rect,
   view: GarageView,
 ): void {
   ctx.fillStyle = PALETTE.sky;
   ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  clipTo(ctx, visible);
   drawGrid(ctx, layout);
 
   const draw = (index: number) => {
@@ -49,7 +53,14 @@ export function drawGarage(
   // Over its neighbours, while it is larger or beside its place.
   if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
 
-  if (view.target) markTarget(ctx, layout, view.target);
+  if (view.target) markTarget(ctx, layout, visible, view.target);
+  ctx.restore();
+}
+
+export function clipTo(ctx: CanvasRenderingContext2D, r: Rect): void {
+  ctx.beginPath();
+  ctx.rect(r.left, r.top, r.width, r.height);
+  ctx.clip();
 }
 
 /** With room for studs and big wheels around the footprint. */
@@ -135,6 +146,7 @@ function markLoose(ctx: CanvasRenderingContext2D, r: Rect, cell: number): void {
 export function markTarget(
   ctx: CanvasRenderingContext2D,
   layout: GridLayout,
+  visible: Rect,
   target: NonNullable<GarageView['target']>,
 ): void {
   const { cell } = layout;
@@ -142,5 +154,9 @@ export function markTarget(
   const r = footprintRect(layout, target);
   const colour = allowed ? PALETTE.go.base : PALETTE.stop.base;
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
-  badge(ctx, r.left + r.width, r.top, cell * 0.3, colour, allowed ? '✓' : '✗');
+  // On the corner, but never cut by the edge of what is visible.
+  const size = cell * 0.3;
+  const x = Math.min(r.left + r.width, visible.left + visible.width - size);
+  const y = Math.max(r.top, visible.top + size);
+  badge(ctx, x, y, size, colour, allowed ? '✓' : '✗');
 }

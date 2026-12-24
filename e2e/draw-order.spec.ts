@@ -3,10 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { QA_URL } from '../playwright.config';
 import { blueprint, build, dragFor, freeze, open, REF, run, startRace } from './helpers';
 
-const BRICKS: typeof REF = [['brick-2x1', 2, 1], ['brick-2x1', 4, 1], ['brick-2x1', 6, 1]];
+const BRICKS: typeof REF = [['brick-2x1', 9, 1], ['brick-2x1', 11, 1], ['brick-2x1', 13, 1]];
 /** In a row on the bricks, each beside the next. */
-const TOP: typeof REF = [['motor-t1', 3, 2], ['battery-t2', 4, 2], ['seat', 5, 2]];
-const WHEELS: typeof REF = [['wheel-small', 2, 0], ['wheel-small', 7, 0]];
+const TOP: typeof REF = [['motor-t1', 10, 2], ['battery-t2', 11, 2], ['seat', 12, 2]];
+const WHEELS: typeof REF = [['wheel-small', 9, 0], ['wheel-small', 14, 0]];
 const BOTTOM_UP: typeof REF = [...BRICKS, ...TOP, ...WHEELS];
 /** Wheels under a brick that is there first, bricks under parts that are. */
 const MIXED: typeof REF = [...TOP, BRICKS[1]!, BRICKS[0]!, ...WHEELS.slice(0, 1), BRICKS[2]!, WHEELS[1]!];

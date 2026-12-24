@@ -58,7 +58,7 @@ describe('checkCar', () => {
 
   it.each([
     { id: 'brick-2x1', x: 0, y: -1 },
-    { id: 'brick-2x1', x: 11, y: 1 },
+    { id: 'brick-2x1', x: 23, y: 1 },
     { id: 'brick-2x1', x: 2.5, y: 2 },
     { id: 'brick-2x1', x: Number.NaN, y: 1 },
   ] as const)('reports $x,$y as out of bounds', (part) => {
@@ -69,11 +69,9 @@ describe('checkCar', () => {
   });
 
   it('reports only out-of-bounds for a connected part past the grid edge', () => {
-    // A row of bricks running right from the battery: the last one covers cells 12 and 13.
+    // A row of bricks running right from the battery: the last one covers cells 24 and 25.
     const car = plus(
-      { id: 'brick-2x1', x: 8, y: 2 },
-      { id: 'brick-2x1', x: 10, y: 2 },
-      { id: 'brick-2x1', x: 12, y: 2 },
+      ...Array.from({ length: 9 }, (_, i) => ({ id: 'brick-2x1', x: 8 + 2 * i, y: 2 }) as const),
     );
     expect(checkCar(car)).toEqual(fails([], ['out-of-bounds']));
   });

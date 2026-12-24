@@ -40,11 +40,23 @@ describe('garage', () => {
     expect(remaining(state, 'brick-2x1')).toBe(5);
   });
 
+  it('R14 a part fits in each corner of the 24 x 12 grid and not past it', () => {
+    const empty = newGarage();
+    for (const [x, y] of [[0, 0], [23, 0], [0, 11], [23, 11]] as const) {
+      expect(canPlace(empty, 'motor-small', x, y), `${x},${y}`).toBe(true);
+    }
+    for (const [x, y] of [[24, 0], [0, 12], [-1, 0], [0, -1]] as const) {
+      expect(canPlace(empty, 'motor-small', x, y), `${x},${y}`).toBe(false);
+    }
+    expect(canPlace(empty, 'brick-2x1', 23, 0)).toBe(false);
+    expect(canPlace(empty, 'seat', 0, 11)).toBe(false);
+  });
+
   it.each([
     { why: 'left of the grid', x: -1, y: 1 },
-    { why: 'right of the grid', x: 11, y: 1 },
+    { why: 'right of the grid', x: 23, y: 1 },
     { why: 'below the grid', x: 4, y: -1 },
-    { why: 'above the grid', x: 4, y: 8 },
+    { why: 'above the grid', x: 4, y: 12 },
     { why: 'between cells', x: 4.5, y: 2 },
     { why: 'overlapping', x: 4, y: 1 },
     { why: 'partly overlapping', x: 5, y: 1 },

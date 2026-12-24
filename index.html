@@ -10,7 +10,13 @@
   <body>
     <canvas id="stage"></canvas>
     <main class="screen" data-screen="garage">
-      <div id="grid-area"></div>
+      <div id="grid-area">
+        <div id="zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out"></button>
+          <button id="zoom-in" type="button" aria-label="Zoom in"></button>
+        </div>
+        <div id="grid-view"></div>
+      </div>
       <div class="side">
         <div class="side-top">
           <button id="to-shop" type="button" aria-label="Shop"></button>

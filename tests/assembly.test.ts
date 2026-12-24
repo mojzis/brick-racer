@@ -2,7 +2,10 @@ import { World } from 'planck';
 import { describe, expect, it } from 'vitest';
 import { assembleCar, type CarPart } from '../src/sim/assembly';
 import type { Blueprint } from '../src/sim/geometry';
+import { TRACKS } from '../src/data/tracks';
+import { SHEDS, TUMBLES } from './breaking-cars';
 import { REF, UPGRADED } from './cars';
+import { finish, start } from './drive';
 
 const name = (p: CarPart) => `${p.part.kind}@${p.x},${p.y}`;
 const count = <T>(first: T | null, next: (item: T) => T | null): number => {
@@ -77,5 +80,30 @@ describe('assembly', () => {
   it('throws for an invalid car and names the problems', () => {
     const car: Blueprint = { parts: [...REF.parts, { id: 'brick-2x1', x: Number.NaN, y: 0 }] };
     expect(() => assembleCar(new World(), car)).toThrow('problems out-of-bounds');
+  });
+});
+
+describe('C15 the place on the grid', () => {
+  // All fit the grid: the cars are at most 7 cells wide and 5 high and start left of column 3.
+  const SHIFTS = [[0, 1], [0, 3], [0, 4], [7, 0], [7, 4], [1, 2], [13, 3], [15, 7]] as const;
+
+  it.each([
+    ['REF', REF],
+    ['UPGRADED', UPGRADED],
+    ['SHEDS', SHEDS],
+    ['TUMBLES', TUMBLES],
+  ])('C15 %s runs the same wherever it stands', { timeout: 60_000 }, (_name, car) => {
+    for (const track of TRACKS) {
+      const run = (dx: number, dy: number) => {
+        const parts = car.parts.map(({ id, x, y }) => ({ id, x: x + dx, y: y + dy }));
+        const race = start({ parts }, track);
+        const { parts: last, time_s } = finish(race);
+        return { result: race.result, last, time_s };
+      };
+      const home = run(0, 0);
+      for (const [dx, dy] of SHIFTS) {
+        expect(run(dx, dy), `${track.id} moved by ${dx},${dy}`).toEqual(home);
+      }
+    }
   });
 });

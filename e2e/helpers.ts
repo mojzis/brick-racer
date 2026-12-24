@@ -1,16 +1,19 @@
 /** Shared by the browser tests: opening the app, building a car, mouse and touch. */
 import { expect, type CDPSession, type Page } from '@playwright/test';
 
-/** The starter car, in an order the garage accepts; literals, like `tests/cars.ts`. */
+/**
+ * The starter car, in an order the garage accepts; literals, like `tests/cars.ts`. It stands where a
+ * v1 save of it lands, and in view when the garage opens.
+ */
 export const REF: [string, number, number][] = [
-  ['brick-2x1', 2, 1],
-  ['brick-2x1', 4, 1],
-  ['brick-2x1', 6, 1],
-  ['wheel-small', 2, 0],
-  ['wheel-small', 7, 0],
-  ['motor-small', 3, 2],
-  ['battery-small', 7, 2],
-  ['seat', 5, 2],
+  ['brick-2x1', 9, 1],
+  ['brick-2x1', 11, 1],
+  ['brick-2x1', 13, 1],
+  ['wheel-small', 9, 0],
+  ['wheel-small', 14, 0],
+  ['motor-small', 10, 2],
+  ['battery-small', 14, 2],
+  ['seat', 12, 2],
 ];
 const SIZES: Record<string, [number, number]> = {
   seat: [1, 2],
@@ -19,7 +22,7 @@ const SIZES: Record<string, [number, number]> = {
   'bumper-t3': [1, 3],
 };
 export const STARTER = { 'brick-2x1': 6, seat: 1, 'wheel-small': 2, 'motor-small': 1, 'battery-small': 1 };
-export const GRID_HEIGHT = 8;
+export const GRID_HEIGHT = 12;
 
 export interface Point {
   x: number;
@@ -268,7 +271,10 @@ export const finger = async (page: Page, selector: string, id: number) => ({
 /** The one storage key of the game. */
 export const KEY = 'brick-racer:save';
 
-/** The text of a save, written out here and not through the code under test. */
+/**
+ * The text of a v1 save, written out here and not through the code under test. It has no `grid`: the
+ * game moves the parts to the bottom middle, so they are written from column 0 of the old grid.
+ */
 export const saveText = (
   coins: number,
   owned: Record<string, number> = {},
@@ -279,8 +285,18 @@ export const saveText = (
     version: 1,
     coins,
     owned,
-    blueprint: { parts: parts.map(([id, x, y]) => ({ id, x, y })) },
+    blueprint: {
+      parts: parts.map(([id, x, y]) => ({ id, x: x - Math.min(...parts.map((p) => p[1])), y })),
+    },
     best_m,
+  });
+
+/** The text of a save from the 24 x 12 grid: the parts stay where they are. */
+export const gridSave = (...of: Parameters<typeof saveText>) =>
+  JSON.stringify({
+    ...JSON.parse(saveText(...of)),
+    blueprint: { parts: (of[2] ?? []).map(([id, x, y]) => ({ id, x, y })) },
+    grid: { width: 24, height: 12 },
   });
 
 /** `REF` with other wheels, motor and battery. */

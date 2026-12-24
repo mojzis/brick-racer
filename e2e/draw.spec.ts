@@ -102,10 +102,11 @@ test('R18 faded: the place a part is dragged from is evenly pale', async ({ page
         const { drawGarage } = (window as unknown as Window_).drawing;
         const pixels = (parts: unknown[], dragging: number | null) => {
           const canvas = document.createElement('canvas');
-          Object.assign(canvas, { width: 12 * cell, height: 8 * cell });
+          Object.assign(canvas, { width: 24 * cell, height: 12 * cell });
           const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
           const view = { blueprint: { parts }, loose: [], dragging, target: null, moving: null };
-          drawGarage(ctx, canvas.width, canvas.height, { left: 0, top: 0, cell }, view as never);
+          const all = { left: 0, top: 0, width: canvas.width, height: canvas.height };
+          drawGarage(ctx, canvas.width, canvas.height, { left: 0, top: 0, cell }, all, view as never);
           return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
         };
         const parts = [{ id, x: 4, y: 3 }];

@@ -172,3 +172,8 @@ const miniCar = (x: number, y: number, colour: Tones) =>
 export const CARS_ICON = svg(miniCar(8, 0.5, seat) + miniCar(1, 12.5, brick));
 
 export const CHECK_ICON = svg(path('M3 12.5l3-3 4 4 8-8.5 3 3L10 19z', go));
+
+const lens = circle(10, 10, 7, plain) + line('M15 15l6 6', ink);
+/** A magnifier with a minus and one with a plus. */
+export const ZOOM_OUT_ICON = svg(lens + line('M7 10h6', ink));
+export const ZOOM_IN_ICON = svg(lens + line('M7 10h6M10 7v6', ink));

@@ -8,26 +8,39 @@ import {
   removePart,
   type GarageState,
 } from '../game/garage';
-import { drawGarage, markTarget, type GarageView } from '../render/draw-garage';
+import { clipTo, drawGarage, markTarget, type GarageView } from '../render/draw-garage';
 import { drawPart, overhang } from '../render/draw-part';
 import {
-  fitGrid,
+  fitView,
+  gridFrame,
   inGrid,
+  inRect,
+  layoutAt,
+  NEAREST,
+  panBy,
   partAt,
   placedSlack,
   snapCell,
   toCells,
+  WOBBLE,
+  zoomAt,
+  type GridFrame,
   type GridLayout,
+  type GridView,
+  type Rect,
+  type ZoomStep,
 } from '../render/grid-geometry';
 import { MOTION_MS, poseAt, type MotionKind } from '../render/motion';
 import { checkCar, type MissingKind } from '../sim/check-car';
 import type { Blueprint } from '../sim/geometry';
 import { looseParts } from '../sim/loose-parts';
 import { element } from './dom';
-import { dragging, startDrag } from './drag';
+import { dragging, startDrag, startPinch } from './drag';
 import { createTray } from './tray';
-import { FLAG_ICON, LOOSE_ICON } from './icons';
+import { FLAG_ICON, LOOSE_ICON, ZOOM_IN_ICON, ZOOM_OUT_ICON } from './icons';
 import { partPicture } from './part-picture';
+import { onPress } from './press';
+import { createWheelSteps } from './wheel';
 
 /** The part that stands for a missing kind on the Race button. */
 const PICTURE_OF: Record<MissingKind, PartId> = {
@@ -59,10 +72,22 @@ interface Motion {
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** The same condition as in the style sheet: the hint lies over the whole garage. */
+const turnHint = matchMedia('(orientation: portrait) and (pointer: coarse)');
+
+const rectOf = (el: HTMLElement): Rect => {
+  const { left, top, width, height } = el.getBoundingClientRect();
+  return { left, top, width, height };
+};
 
 export interface GarageScreen {
   blueprint(): Blueprint;
-  /** Takes another state, from a purchase or a start over; `show` turns the tray to a part. */
+  /** The next picture shows the whole build, as near as it can. */
+  fit(): void;
+  /**
+   * Takes another state, from a purchase or a start over, and fits it; `show` turns the tray to
+   * a part.
+   */
   load(state: GarageState, show?: PartId): void;
   /** Brings the tray, the button and the data attributes up to date, and redraws. */
   update(): void;
@@ -80,14 +105,26 @@ export function createGarageScreen(
   onChange: (blueprint: Blueprint) => void,
 ): GarageScreen {
   const area = element('#grid-area');
+  const gridView = element('#grid-view');
+  const zoomOut = element<HTMLButtonElement>('#zoom-out');
+  const zoomIn = element<HTMLButtonElement>('#zoom-in');
   const race = element<HTMLButtonElement>('#race');
   const ghost = element<HTMLCanvasElement>('#ghost');
 
+  const screen = element('[data-screen="garage"]');
+
   let state = initial;
+  let frame: GridFrame = { visible: { left: 0, top: 0, width: 0, height: 0 }, cells: [1, 1, 1] };
+  let view: GridView = { step: NEAREST, x: 0, y: 0 };
+  /** The view has to be fitted to the build, once the garage shows. */
+  let fitting = true;
   let layout: GridLayout = { left: 0, top: 0, cell: 1 };
   let target: GarageView['target'] = null;
   let held: Held | null = null;
   let motion: Motion | null = null;
+  const footprints = () =>
+    state.blueprint.parts.map(({ id, x, y }) => ({ x, y, w: PARTS[id].w, h: PARTS[id].h }));
+
   /** Where the ghost was last put, CSS px. */
   let ghostAt = { left: 0, top: 0 };
 
@@ -109,7 +146,10 @@ export function createGarageScreen(
     drawPart(g, PARTS[id], pad, pad, layout.cell);
     if (!refused) return;
     g.translate(-ghostAt.left - shift, -ghostAt.top);
-    markTarget(g, layout, refused);
+    g.save();
+    clipTo(g, frame.visible);
+    markTarget(g, layout, frame.visible, refused);
+    g.restore();
   }
 
   /** A frame of the wobble of a part from the tray. */
@@ -168,10 +208,11 @@ export function createGarageScreen(
     redraw();
   }
 
-  /** The cell under the dragged part, if the pointer is over the grid. */
+  /** The cell under the dragged part, if the pointer is over what shows of the grid. */
   function cellAt(part: Held, px: number, py: number) {
-    const slack = part.index === null ? 0 : placedSlack(layout.cell);
-    if (!inGrid(layout, px, py, slack)) return null;
+    const placed = part.index !== null;
+    if (!inRect(frame.visible, px, py, placed ? WOBBLE : 0)) return null;
+    if (!inGrid(layout, px, py, placed ? placedSlack(layout.cell) : 0)) return null;
     return snapCell(layout, px, py, part.grab, PARTS[part.id]);
   }
 
@@ -194,6 +235,38 @@ export function createGarageScreen(
       top: py - (h - part.grab.y) * layout.cell - pad,
     };
     moveGhost();
+  }
+
+  function look(next: GridView): void {
+    // It is drawn for the cells where it began.
+    stopMotion();
+    view = next;
+    redraw();
+  }
+
+  /** One step nearer (1) or farther (-1), with a point of the screen, or the middle, kept. */
+  function zoom(by: 1 | -1, at?: { x: number; y: number }): void {
+    const step = view.step + by;
+    if (held || step < 0 || step > NEAREST) return;
+    look(
+      at
+        ? zoomAt(frame, view, step as ZoomStep, at.x, at.y)
+        : { ...view, step: step as ZoomStep },
+    );
+  }
+
+  function pan(event: PointerEvent): void {
+    let last = { x: event.clientX, y: event.clientY };
+    const stop = () => {};
+    startDrag(event, {
+      move(x, y) {
+        const [dx, dy] = [x - last.x, y - last.y];
+        last = { x, y };
+        if (dx !== 0 || dy !== 0) look(panBy(frame, view, dx, dy));
+      },
+      drop: stop,
+      cancel: stop,
+    });
   }
 
   function endDrag(): void {
@@ -261,13 +334,39 @@ export function createGarageScreen(
     redraw();
   });
 
+  const wheelStep = createWheelSteps();
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      if (screen.hidden) return;
+      // With ctrl the browser would zoom the page.
+      e.preventDefault();
+      if (!inRect(frame.visible, e.clientX, e.clientY)) return;
+      const by = wheelStep(e);
+      if (by !== 0) zoom(by, { x: e.clientX, y: e.clientY });
+    },
+    { passive: false },
+  );
+  zoomOut.innerHTML = ZOOM_OUT_ICON;
+  zoomIn.innerHTML = ZOOM_IN_ICON;
+  onPress(zoomOut, () => zoom(-1));
+  onPress(zoomIn, () => zoom(1));
+
   stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || element('[data-screen="garage"]').hidden) return;
+    if (e.button !== 0 || screen.hidden) return;
     e.preventDefault();
+    // The grid runs on under the zoom buttons: nothing is to be grabbed there.
+    if (!inRect(frame.visible, e.clientX, e.clientY)) return;
+    if (dragging()) {
+      startPinch(e, (by, x, y) => zoom(by, { x, y }), held === null);
+      return;
+    }
     const { parts } = state.blueprint;
-    const footprints = parts.map((p) => ({ x: p.x, y: p.y, w: PARTS[p.id].w, h: PARTS[p.id].h }));
-    const index = partAt(layout, footprints, e.clientX, e.clientY);
-    if (index === null) return;
+    const index = partAt(layout, footprints(), e.clientX, e.clientY, frame.visible);
+    if (index === null) {
+      pan(e);
+      return;
+    }
     const { id, x, y } = parts[index]!;
     const at = toCells(layout, e.clientX, e.clientY);
     drag(e, { id, index, grab: { x: at.x - x, y: at.y - y } });
@@ -314,19 +413,31 @@ export function createGarageScreen(
 
   return {
     blueprint: () => state.blueprint,
+    fit() {
+      fitting = true;
+    },
     load(next, show) {
       stopMotion();
+      fitting = true;
       state = next;
       update();
       if (show) tray.show(show);
     },
     draw(width, height) {
-      const { left, top, width: w, height: h } = area.getBoundingClientRect();
-      layout = fitGrid({ left, top, width: w, height: h });
+      frame = gridFrame(rectOf(area), rectOf(gridView));
+      if (fitting) {
+        view = fitView(frame, footprints());
+        // Under the hint nobody has seen it: it fits the turned phone then.
+        fitting = turnHint.matches;
+      }
+      layout = layoutAt(frame, view);
+      zoomOut.disabled = view.step === 0;
+      zoomIn.disabled = view.step === NEAREST;
+      stage.dataset.zoom = String(view.step);
       stage.dataset.gridLeft = String(layout.left);
       stage.dataset.gridTop = String(layout.top);
       stage.dataset.gridCell = String(layout.cell);
-      drawGarage(ctx, width, height, layout, {
+      drawGarage(ctx, width, height, layout, frame.visible, {
         blueprint: state.blueprint,
         loose: looseParts(state.blueprint),
         dragging: held?.index ?? null,

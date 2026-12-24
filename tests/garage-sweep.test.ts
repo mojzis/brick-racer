@@ -22,7 +22,7 @@ const SEED = 1;
 const IDS = Object.keys(newGarage().owned) as PartId[];
 
 /** Collects each distinct blueprint reached by an accepted action. */
-function sweep(start: GarageState, actions: number, resetEvery: number): Blueprint[] {
+function sweep(start: GarageState, actions: number, resetEvery: number, area: { width: number; height: number }): Blueprint[] {
   const random = seededRandom(SEED);
   const below = (n: number) => Math.floor(random() * n);
   const seen = new Map<string, Blueprint>();
@@ -32,9 +32,8 @@ function sweep(start: GarageState, actions: number, resetEvery: number): Bluepri
     if (step % resetEvery === 0) state = start;
     const before = state;
     const copy = JSON.stringify(before);
-    // Cells and indices run one past each end, so refusals are covered.
-    const x = below(GRID.width + 2) - 1;
-    const y = below(GRID.height + 2) - 1;
+    // Cells and indices run one past each end of the area, or of the parts, so refusals are covered.
+    const [x, y] = [below(area.width + 2) - 1, below(area.height + 2) - 1];
     const index = below(before.blueprint.parts.length + 2) - 1;
     const kind = below(3);
     state =
@@ -90,14 +89,15 @@ const looseNames = (blueprint: Blueprint): string =>
 
 describe('garage sweep 1: from an empty grid', () => {
   it('keeps the invariants', () => {
-    expect(sweep(newGarage(), 2000, Infinity).length).toBeGreaterThan(0);
+    expect(sweep(newGarage(), 2000, Infinity, GRID).length).toBeGreaterThan(0);
   });
 });
 
 describe('garage sweep 2: around REF', () => {
   const ref = REF.parts.reduce((state, p) => placePart(state, p.id, p.x, p.y), newGarage());
   let cached: Blueprint[] | undefined;
-  const blueprints = () => (cached ??= sweep(ref, 10_000, 5));
+  // Aimed at the cells around the car: on the whole grid most actions are refused.
+  const blueprints = () => (cached ??= sweep(ref, 10_000, 5, { width: 12, height: 8 }));
 
   it('starts from the whole starter car and keeps the invariants', () => {
     expect(ref.blueprint).toEqual(REF);

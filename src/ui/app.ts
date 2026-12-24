@@ -123,7 +123,10 @@ export function startApp(): void {
     if (screen === 'results' && next !== 'results') results.close();
     screen = next;
     for (const [name, el] of screens) el.hidden = name !== next;
-    if (next === 'garage') race.close();
+    if (next === 'garage') {
+      race.close();
+      garage.fit();
+    }
     redraw();
   }
 

@@ -117,8 +117,8 @@ test('shop cards: two taps buy one part, which can be built in', async ({ page, 
   await press(page, '#shop-back', isMobile);
   await expect(page.locator('#to-shop')).toHaveAttribute('data-value', '110');
   expect((await counts(page))['wheel-t1']).toBe(1);
-  await add(page, dragFor(isMobile), 'wheel-t1', 2, 0);
-  expect(await blueprint(page)).toEqual([{ id: 'wheel-t1', x: 2, y: 0 }]);
+  await add(page, dragFor(isMobile), 'wheel-t1', 9, 0);
+  expect(await blueprint(page)).toEqual([{ id: 'wheel-t1', x: 9, y: 0 }]);
 
   // Leaving the shop forgot the selection.
   await press(page, '#to-shop', isMobile);
@@ -214,8 +214,8 @@ test('shop pair: two wheels in one visit, and both are built in', async ({ page,
   expect(await owned(page, 'wheel-t1')).toBe(2);
 
   await press(page, '#shop-back', isMobile);
-  await add(page, dragFor(isMobile), 'wheel-t1', 2, 0);
-  await add(page, dragFor(isMobile), 'wheel-t1', 3, 0);
+  await add(page, dragFor(isMobile), 'wheel-t1', 9, 0);
+  await add(page, dragFor(isMobile), 'wheel-t1', 10, 0);
   expect((await blueprint(page)).map((p) => p.id)).toEqual(['wheel-t1', 'wheel-t1']);
   expect(problems).toEqual([]);
 });
@@ -336,8 +336,8 @@ test('whole loop: build, race, buy, build in, reload and race again', async ({ p
   await purchase(page, 'wheel-t1', isMobile);
   await press(page, '#shop-back', isMobile);
 
-  await drag(page, await cell(page, 2, 0, 'wheel-small'), await slot(page, 'seat'));
-  await add(page, drag, 'wheel-t1', 2, 0);
+  await drag(page, await cell(page, 9, 0, 'wheel-small'), await slot(page, 'seat'));
+  await add(page, drag, 'wheel-t1', 9, 0);
   const built = await blueprint(page);
   expect(built).toHaveLength(REF.length);
 

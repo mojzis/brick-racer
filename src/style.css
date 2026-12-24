@@ -66,10 +66,62 @@ body {
   pointer-events: none;
 }
 
+/* The strip of zoom buttons and the grid beside it, never one over the other. */
 #grid-area {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
   margin: 4px;
+}
+
+#grid-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Lets presses between its buttons through to the stage, which ignores them there. */
+#zoom {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+#zoom button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#zoom button svg {
+  width: 30px;
+  height: 30px;
+}
+
+#zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A low window has more room beside the grid than over it. */
+@media (max-height: 500px) {
+  #grid-area {
+    flex-direction: row;
+  }
+
+  #zoom {
+    /* Nearer on top. */
+    flex-direction: column-reverse;
+  }
 }
 
 .side {

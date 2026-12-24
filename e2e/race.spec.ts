@@ -29,15 +29,15 @@ import {
 
 /** Top-heavy: with the gas held it hits its head after about 4.4 s, at 16.7 m. */
 const TALL: typeof REF = [
-  ['brick-2x1', 2, 1],
-  ['brick-2x1', 4, 1],
-  ['brick-2x1', 4, 2],
-  ['brick-2x1', 4, 3],
-  ['wheel-small', 2, 0],
-  ['wheel-small', 5, 0],
-  ['battery-small', 3, 2],
-  ['seat', 2, 2],
-  ['motor-small', 4, 4],
+  ['brick-2x1', 9, 1],
+  ['brick-2x1', 11, 1],
+  ['brick-2x1', 11, 2],
+  ['brick-2x1', 11, 3],
+  ['wheel-small', 9, 0],
+  ['wheel-small', 12, 0],
+  ['battery-small', 10, 2],
+  ['seat', 9, 2],
+  ['motor-small', 11, 4],
 ];
 
 const CONTROLS = ['tilt-up', 'tilt-down', 'brake', 'gas'] as const;

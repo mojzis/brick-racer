@@ -55,7 +55,7 @@ async function find(page: Page, element: Locator, colours: Record<string, string
 
 test('R18 buttons: the rocket icon keeps its colours over a full tank', async ({ page, isMobile }) => {
   const own = 'brick-2x1:3,wheel-small:2,motor-small:1,battery-small:1,seat:1,rocket-t1:1';
-  const problems = await race(page, dragFor(isMobile), [...REF, ['rocket-t1', 8, 1]], `${QA_URL}?own=${own}`);
+  const problems = await race(page, dragFor(isMobile), [...REF, ['rocket-t1', 15, 1]], `${QA_URL}?own=${own}`);
   await run(page, 100);
   const rocket = page.locator(control('rocket'));
   await expect(rocket).toHaveAttribute('data-value', '1');

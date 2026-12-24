@@ -23,6 +23,7 @@ import {
   REF,
   resizeFrozen,
   run,
+  gridSave,
   saveText,
   slot,
   startRace,
@@ -237,7 +238,7 @@ test('R18 buttons: disabled ones, dear cards and empty slots stay up', async ({ 
     }
   };
   await check('#race');
-  await add(page, mouseDrag, 'seat', 5, 2);
+  await add(page, mouseDrag, 'seat', 12, 2);
   await check('[data-tray="seat"]');
   await page.locator('#to-shop').click();
   await check(`${card('motor-t3')} .pick`);
@@ -277,10 +278,10 @@ test('R18 buttons: nothing stays pressed after a cancel, a blur, a screen change
   const go = await finger(page, '#race', 3);
   await touch(page, 'Start', go);
   await expect(pressed).toHaveCount(1);
-  await mouseDrag(page, await cell(page, 5, 2, 'seat'), await slot(page, 'seat'));
+  await mouseDrag(page, await cell(page, 12, 2, 'seat'), await slot(page, 'seat'));
   await expect(page.locator('#race')).toBeDisabled();
   await expect(pressed).toHaveCount(0);
-  await add(page, mouseDrag, 'seat', 5, 2);
+  await add(page, mouseDrag, 'seat', 12, 2);
   await expect(page.locator('#race')).toBeEnabled();
   await expect(pressed).toHaveCount(0);
   await touch(page, 'Cancel');
@@ -336,7 +337,7 @@ const motion = (page: Page) => page.locator('#stage').getAttribute('data-motion'
 const ghost = (page: Page) => page.locator('#ghost');
 
 async function frozenGarage(page: Page, parts: typeof REF = []): Promise<string[]> {
-  return openSaved(page, saveText(0, {}, parts));
+  return openSaved(page, gridSave(0, {}, parts));
 }
 
 /** Left and right end of what is drawn in the red of a brick, device px. */
@@ -378,10 +379,10 @@ async function expectEnds(page: Page): Promise<void> {
 test('R18 motion: a placed and a moved part snap in', async ({ page, isMobile }) => {
   const drag = dragFor(isMobile);
   const problems = await frozenGarage(page);
-  await add(page, drag, 'brick-2x1', 4, 1);
+  await add(page, drag, 'brick-2x1', 11, 1);
   expect(await motion(page)).toBe('snap');
   // The build is there before the motion is over.
-  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 4, y: 1 }]);
+  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 11, y: 1 }]);
   await run(page, 50);
   const large = await red(page);
   await expectEnds(page);
@@ -389,21 +390,21 @@ test('R18 motion: a placed and a moved part snap in', async ({ page, isMobile })
   expect(large.left).toBeLessThan(rest.left);
   expect(large.right).toBeGreaterThan(rest.right);
 
-  await drag(page, await cell(page, 4, 1), await cell(page, 6, 1));
+  await drag(page, await cell(page, 11, 1), await cell(page, 13, 1));
   expect(await motion(page)).toBe('snap');
-  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 6, y: 1 }]);
+  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 13, y: 1 }]);
   await expectEnds(page);
   expect(problems).toEqual([]);
 });
 
 test('R18 motion: a refused drop on the grid wobbles', async ({ page, isMobile }) => {
   const drag = dragFor(isMobile);
-  const problems = await frozenGarage(page, [['brick-2x1', 4, 1], ['motor-small', 4, 2]]);
+  const problems = await frozenGarage(page, [['brick-2x1', 11, 1], ['motor-small', 11, 2]]);
   const before = await state(page);
 
   // From the tray: the ghost, where it was dropped.
-  const at = await cell(page, 9, 6);
-  await add(page, drag, 'brick-2x1', 9, 6);
+  const at = await cell(page, 16, 6);
+  await add(page, drag, 'brick-2x1', 16, 6);
   expect(await motion(page)).toBe('wobble');
   await expect(ghost(page)).toBeVisible();
   const middles: number[] = [];
@@ -420,7 +421,7 @@ test('R18 motion: a refused drop on the grid wobbles', async ({ page, isMobile }
 
   // A placed part: at its old place, without a ghost.
   const rest = await red(page);
-  await drag(page, await cell(page, 4, 1), await cell(page, 9, 6));
+  await drag(page, await cell(page, 11, 1), await cell(page, 16, 6));
   expect(await motion(page)).toBe('wobble');
   await expect(ghost(page)).toBeHidden();
   await run(page, 34);
@@ -447,7 +448,7 @@ const refusal = (page: Page, x: number, y: number, w = 2) =>
       const side = Number(canvas.dataset.gridCell);
       const corner = [
         Number(canvas.dataset.gridLeft) + (x + w) * side,
-        Number(canvas.dataset.gridTop) + (8 - y - 1) * side,
+        Number(canvas.dataset.gridTop) + (12 - y - 1) * side,
       ] as const;
       let [cross, dashes] = [0, 0];
       for (let i = 0; i < data.length; i += 4) {
@@ -464,27 +465,27 @@ const refusal = (page: Page, x: number, y: number, w = 2) =>
 const NO_REFUSAL = { cross: 0, dashes: 0 };
 
 test('R18 motion: a refused drop stays marked while it wobbles', async ({ page, isMobile }) => {
-  const problems = await frozenGarage(page, [['brick-2x1', 4, 1], ['motor-small', 4, 2]]);
+  const problems = await frozenGarage(page, [['brick-2x1', 11, 1], ['motor-small', 11, 2]]);
   const pointer = isMobile ? POINTERS.finger : POINTERS.mouse;
-  const target = await cell(page, 4, 1);
+  const target = await cell(page, 11, 1);
   /** From the tray, and the placed motor; each onto the brick. */
   for (const [from, w] of [
     [await slot(page, 'brick-2x1'), 2],
-    [await cell(page, 4, 2, 'motor-small'), 1],
+    [await cell(page, 11, 2, 'motor-small'), 1],
   ] as const) {
     const tray = w === 2;
     // In the middle of the cells it would take.
-    const to = tray ? target : await cell(page, 4, 1, 'motor-small');
+    const to = tray ? target : await cell(page, 11, 1, 'motor-small');
     await pointer.down(page, from);
     await pointer.move(page, to);
-    const dragged = await refusal(page, 4, 1, w);
+    const dragged = await refusal(page, 11, 1, w);
     expect(dragged.cross).toBeGreaterThan(20);
     expect(dragged.dashes).toBeGreaterThan(20);
     await expect(ghost(page)).toHaveCSS('opacity', '0.7');
     await pointer.up(page);
     for (let at = 0; at < 200; at += 50) {
       expect(await motion(page)).toBe('wobble');
-      const still = await refusal(page, 4, 1, w);
+      const still = await refusal(page, 11, 1, w);
       expect(still.cross, `${at} ms`).toBe(dragged.cross);
       // The wobbling part is drawn under the frame, so its dashes are all there.
       expect(still.dashes, `${at} ms`).toBe(dragged.dashes);
@@ -493,7 +494,7 @@ test('R18 motion: a refused drop stays marked while it wobbles', async ({ page, 
       await run(page, 50);
     }
     await expectEnds(page);
-    expect(await refusal(page, 4, 1, w)).toEqual(NO_REFUSAL);
+    expect(await refusal(page, 11, 1, w)).toEqual(NO_REFUSAL);
   }
 
   // Dropped up and to the right the ghost lies over the cross, which shows on it, and stands still.
@@ -529,27 +530,27 @@ test('R18 motion: a refused drop stays marked while it wobbles', async ({ page, 
   await expectEnds(page);
 
   // A drag begun in mid-wobble: nothing is left over.
-  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
+  await add(page, dragFor(isMobile), 'brick-2x1', 11, 1);
   expect(await motion(page)).toBe('wobble');
   await pointer.down(page, await slot(page, 'wheel-small'));
   await pointer.move(page, await slot(page, 'seat'));
-  expect(await refusal(page, 4, 1)).toEqual(NO_REFUSAL);
+  expect(await refusal(page, 11, 1)).toEqual(NO_REFUSAL);
   await expect(ghost(page)).toHaveCSS('opacity', '0.7');
   expect((await onGhost()).count).toBe(0);
   await pointer.up(page);
 
   // Cut short, and no wobble at all.
-  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
+  await add(page, dragFor(isMobile), 'brick-2x1', 11, 1);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(await refusal(page, 4, 1)).toEqual(NO_REFUSAL);
+  expect(await refusal(page, 11, 1)).toEqual(NO_REFUSAL);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
-  expect(await refusal(page, 4, 1)).toEqual(NO_REFUSAL);
+  await add(page, dragFor(isMobile), 'brick-2x1', 11, 1);
+  expect(await refusal(page, 11, 1)).toEqual(NO_REFUSAL);
   expect(problems).toEqual([]);
 });
 
 test('R18 motion: removal, cancel, a miss and a drop in place stay calm', async ({ page }) => {
-  const problems = await frozenGarage(page, [['brick-2x1', 4, 1], ['motor-small', 9, 6]]);
+  const problems = await frozenGarage(page, [['brick-2x1', 11, 1], ['motor-small', 16, 6]]);
   await page.evaluate(() => {
     const seen = window as unknown as { motions: number };
     seen.motions = 0;
@@ -559,16 +560,16 @@ test('R18 motion: removal, cancel, a miss and a drop in place stay calm', async 
     );
   });
   const away = await slot(page, 'seat');
-  const brick = await cell(page, 4, 1);
+  const brick = await cell(page, 11, 1);
   // The motor is loose: not even its own cells would be allowed as a new place.
-  const loose = await cell(page, 9, 6, 'motor-small');
+  const loose = await cell(page, 16, 6, 'motor-small');
   for (const drag of [mouseDrag, touchDrag]) {
     await drag(page, brick, { x: brick.x + 3, y: brick.y });
     await drag(page, loose, { x: loose.x + 3, y: loose.y });
     await drag(page, await slot(page, 'brick-2x1'), away);
   }
   await touch(page, 'Start', brick);
-  await touchMoves(page, brick, await cell(page, 7, 5));
+  await touchMoves(page, brick, await cell(page, 14, 5));
   await touch(page, 'Cancel');
   expect(await blueprint(page)).toHaveLength(2);
   await mouseDrag(page, brick, away);
@@ -580,11 +581,11 @@ test('R18 motion: removal, cancel, a miss and a drop in place stay calm', async 
 
 test('R18 motion: a reload during a snap keeps the part', async ({ page, isMobile }) => {
   const problems = await frozenGarage(page);
-  await add(page, dragFor(isMobile), 'brick-2x1', 4, 1);
+  await add(page, dragFor(isMobile), 'brick-2x1', 11, 1);
   expect(await motion(page)).toBe('snap');
   await page.reload({ waitUntil: 'networkidle' });
   await freeze(page);
-  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 4, y: 1 }]);
+  expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 11, y: 1 }]);
   expect(problems).toEqual([]);
 });
 
@@ -592,13 +593,13 @@ test('R18 motion: a drag during a wobble shows and places the new part', async (
   page,
   isMobile,
 }) => {
-  const problems = await frozenGarage(page, [['brick-2x1', 4, 1]]);
-  await add(page, dragFor(isMobile), 'brick-2x1', 9, 6);
+  const problems = await frozenGarage(page, [['brick-2x1', 11, 1]]);
+  await add(page, dragFor(isMobile), 'brick-2x1', 16, 6);
   expect(await motion(page)).toBe('wobble');
   const wide = (await ghost(page).boundingBox())!;
 
   const pointer = isMobile ? POINTERS.finger : POINTERS.mouse;
-  const to = await cell(page, 4, 0, 'wheel-small');
+  const to = await cell(page, 11, 0, 'wheel-small');
   await pointer.down(page, await slot(page, 'wheel-small'));
   await pointer.move(page, to);
   expect(await motion(page)).toBeNull();
@@ -610,17 +611,17 @@ test('R18 motion: a drag during a wobble shows and places the new part', async (
   await run(page, 100);
   expect(await ghost(page).boundingBox()).toEqual(small);
   await pointer.up(page);
-  expect(await blueprint(page)).toContainEqual({ id: 'wheel-small', x: 4, y: 0 });
+  expect(await blueprint(page)).toContainEqual({ id: 'wheel-small', x: 11, y: 0 });
   await expectEnds(page);
   expect(problems).toEqual([]);
 });
 
 test('R18 motion: a tap, a resize or a blur during a wobble ends it', async ({ page }) => {
-  const problems = await frozenGarage(page, [['brick-2x1', 4, 1]]);
+  const problems = await frozenGarage(page, [['brick-2x1', 11, 1]]);
   const size = page.viewportSize()!;
   const wobble = async () => {
     const from = await slot(page, 'brick-2x1');
-    const to = await cell(page, 9, 6);
+    const to = await cell(page, 16, 6);
     await touch(page, 'Start', from);
     // Lifts while still moving, which Chrome may take for a fling.
     await touch(page, 'Move', { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
@@ -658,9 +659,9 @@ test('R18 reduced motion: no snap, wobble or transition, and the garage works', 
   const drag = dragFor(isMobile);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const problems = await frozenGarage(page);
-  await add(page, drag, 'brick-2x1', 2, 1);
+  await add(page, drag, 'brick-2x1', 9, 1);
   expect(await motion(page)).toBeNull();
-  await add(page, drag, 'brick-2x1', 9, 6);
+  await add(page, drag, 'brick-2x1', 16, 6);
   expect(await motion(page)).toBeNull();
   await expect(ghost(page)).toBeHidden();
 
@@ -690,7 +691,7 @@ test('R18 reduced motion: no snap, wobble or transition, and the garage works', 
   await page.locator('#back').click();
   await run(page, 600);
   await page.locator('#to-garage').click();
-  await add(page, drag, 'brick-2x1', 9, 6);
+  await add(page, drag, 'brick-2x1', 16, 6);
   expect(await motion(page)).toBe('wobble');
   expect(problems).toEqual([]);
 });

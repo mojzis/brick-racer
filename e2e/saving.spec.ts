@@ -69,7 +69,7 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   await freeze(page);
   expect(await snapshot(page)).toEqual(bought);
   // The middle brick back to the tray: what hung on it stays on the grid, loose.
-  await drag(page, await cell(page, 4, 1), await slot(page, 'brick-2x1'));
+  await drag(page, await cell(page, 11, 1), await slot(page, 'brick-2x1'));
   const before = await snapshot(page);
   expect(before.loose).not.toBe('[]');
   expect(before.counts['brick-2x1']).toBe(5);
@@ -78,7 +78,7 @@ test('C8: a reload brings back coins, parts, car and record', async ({ page, isM
   await freeze(page);
   expect(await snapshot(page)).toEqual(before);
 
-  await add(page, drag, 'brick-2x1', 4, 1);
+  await add(page, drag, 'brick-2x1', 11, 1);
   await startRace(page, (selector) => press(page, selector, isMobile));
   await press(page, '#back', isMobile);
   await expect(results(page)).toBeVisible();
@@ -163,8 +163,8 @@ test('own parts skip saving: the QA address leaves the save alone', async ({ pag
   // Without the parts in the address the QA build is the game: it loads and it saves.
   await open(page, QA_URL);
   expect(await counts(page)).toEqual({ ...STARTER, 'wing-t1': 1 });
-  await add(page, drag, 'wing-t1', 0, 0);
-  expect(JSON.parse((await stored(page))!).blueprint.parts).toEqual([{ id: 'wing-t1', x: 0, y: 0 }]);
+  await add(page, drag, 'wing-t1', 7, 0);
+  expect(JSON.parse((await stored(page))!).blueprint.parts).toEqual([{ id: 'wing-t1', x: 7, y: 0 }]);
 
   // The real build has no such address.
   await open(page);
