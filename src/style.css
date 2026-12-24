@@ -8,6 +8,8 @@
   --brick-shade: #b93a26;
   --battery-base: #3f9e4d;
   --metal-base: #c9ced8;
+  --spring-shade: #646f82;
+  --wing-shade: #c0650f;
   --gold-light: #ffe88f;
   --gold-base: #ffd23f;
   --gold-shade: #d9a514;
@@ -682,9 +684,105 @@ button[data-pressed] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   box-sizing: border-box;
   width: 100%;
   padding: 4px 8px 0;
+}
+
+#shop-back,
+#shop-coins {
+  flex: none;
+}
+
+/* Keeps its place while empty, so that a selection moves nothing. */
+#shop-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 560px;
+  height: 48px;
+}
+
+.stats {
+  display: flex;
+  gap: 8px;
+}
+
+/* A row each for the part and the best owned one, level with their bars. */
+.key,
+.bars {
+  display: grid;
+  grid-auto-rows: 16px;
+  align-items: center;
+}
+
+.key canvas {
+  display: block;
+}
+
+.stat {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  max-width: 180px;
+}
+
+.stat svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.bars {
+  flex: 1;
+}
+
+.track {
+  box-sizing: border-box;
+  height: 13px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+}
+
+.fill.good {
+  background: var(--go-base);
+}
+
+.fill.cost {
+  background: var(--wing-shade);
+}
+
+.fill.best {
+  background: var(--spring-shade);
+}
+
+.line {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+@media (min-height: 501px) and (min-width: 501px) {
+  #shop-info {
+    height: 56px;
+  }
+
+  .line {
+    font-size: 16px;
+    line-height: 22px;
+  }
 }
 
 #shop-back,
@@ -756,8 +854,23 @@ button[data-pressed] {
   cursor: pointer;
 }
 
+.name {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.middle {
+  position: relative;
+  width: 100%;
+}
+
 .pick canvas {
   display: block;
+  width: 48px;
+  height: 40px;
+  margin: 0 auto;
   pointer-events: none;
 }
 
@@ -776,14 +889,16 @@ button[data-pressed] {
 
 .owned {
   position: absolute;
-  top: 1px;
   right: 4px;
+  bottom: 0;
   font-size: 13px;
   font-weight: bold;
-}
-
-.card[aria-disabled='true'] .pick {
-  cursor: default;
+  line-height: 1;
+  /* Readable over a wide part. */
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 2px var(--paper);
 }
 
 /* Only the picture is dimmed: the price stays readable. */
@@ -792,29 +907,84 @@ button[data-pressed] {
 }
 
 .card[data-selected] .pick {
-  border-color: var(--go-base);
+  border-color: var(--seat-base);
   border-width: 3px;
   /* The buy button appears over it: the picture has to be still by then. */
   transition-property: background-color;
 }
 
-/* The buy button shows the price now. */
-.card[data-selected] .pick .price {
+/* Can be bought: the button shows the price now. */
+.card[data-selected]:not([aria-disabled='true']) .pick {
+  border-color: var(--go-base);
+}
+
+.card[data-selected]:not([aria-disabled='true']) .pick .price {
   visibility: hidden;
 }
 
-/* Low cards: the picture moves up, clear of the buy button. */
-@media (max-height: 500px), (max-width: 500px) {
-  .card[data-selected] .pick {
-    justify-content: flex-start;
+[data-buy] .name {
+  display: none;
+}
+
+@media (min-height: 640px) and (min-width: 501px) {
+  .pick canvas {
+    width: 72px;
+    height: 60px;
   }
 }
 
-/* Smaller, so that it stays in sight above the buy button. */
+/* Low or narrow cards: the button covers the lower part, so the picture moves up and the name down. */
+@media (max-height: 500px), (max-width: 500px) {
+  .card[data-selected]:not([aria-disabled='true']) .pick {
+    justify-content: flex-start;
+  }
+
+  .card[data-selected]:not([aria-disabled='true']) .pick .name {
+    display: none;
+  }
+
+  [data-buy] .name {
+    display: block;
+  }
+}
+
 @media (max-height: 500px) {
-  .card[data-selected] canvas {
-    transform: scale(0.8);
-    transform-origin: top;
+  .name {
+    font-size: 11px;
+  }
+
+  .pick {
+    gap: 0;
+  }
+
+  .pick canvas {
+    width: 42px;
+    height: 35px;
+  }
+}
+
+/* A small phone, with safe-area insets too. */
+@media (max-height: 350px) {
+  .name {
+    font-size: 10px;
+  }
+
+  .pick canvas {
+    width: 30px;
+    height: 25px;
+  }
+
+  .pick .price {
+    font-size: 13px;
+  }
+
+  .card [data-buy] .price {
+    font-size: 15px;
+  }
+
+  .pick .price svg {
+    width: 13px;
+    height: 13px;
   }
 }
 
@@ -824,6 +994,7 @@ button[data-pressed] {
   bottom: 0;
   left: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 48px;
@@ -833,6 +1004,7 @@ button[data-pressed] {
 
 [data-buy] .price {
   font-size: 17px;
+  line-height: 20px;
 }
 
 [data-screen='settings'] {
@@ -907,6 +1079,17 @@ button[data-pressed] {
   .card {
     grid-column: var(--narrow-col);
     grid-row: var(--narrow-row);
+  }
+
+  [data-screen='shop'] header {
+    flex-wrap: wrap;
+  }
+
+  /* A row of its own under the buttons. */
+  #shop-info {
+    flex: 0 0 100%;
+    order: 1;
+    max-width: none;
   }
 }
 

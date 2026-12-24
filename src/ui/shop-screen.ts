@@ -1,4 +1,4 @@
-/** The shop: a card for every part on sale; one tap selects, a second buys. */
+/** The shop: a card for every part on sale; one tap shows what it does, a second buys. */
 import { PARTS, type PartId, type PartKind } from '../data/parts';
 import { canBuy, priceOf, type Wallet } from '../game/shop';
 import { element } from './dom';
@@ -6,6 +6,7 @@ import { BACK_ICON, COIN_ICON } from './icons';
 import { NAMES } from './names';
 import { partPicture } from './part-picture';
 import { onPress } from './press';
+import { showPartInfo } from './shop-info';
 
 /** A quick double tap must not buy. */
 const GUARD_MS = 400;
@@ -28,6 +29,13 @@ interface Card {
   pick: HTMLButtonElement;
   buy: HTMLButtonElement;
   owned: HTMLElement;
+}
+
+function nameTag(id: PartId): HTMLElement {
+  const tag = document.createElement('span');
+  tag.className = 'name';
+  tag.textContent = NAMES[id];
+  return tag;
 }
 
 /** A coin and a number. */
@@ -78,19 +86,27 @@ export function createShopScreen(onBuy: (id: PartId) => void, onBack: () => void
     owned.className = 'owned';
     const picture = document.createElement('span');
     picture.className = 'picture';
-    picture.append(partPicture(id, 48, 40));
-    pick.append(picture, priceTag(price), owned);
+    const canvas = partPicture(id, 72, 60);
+    // The style sheet sizes it by the window.
+    canvas.removeAttribute('style');
+    picture.append(canvas);
+    // The count stays beside the picture, so it can't meet the name or the price.
+    const middle = document.createElement('span');
+    middle.className = 'middle';
+    middle.append(picture, owned);
+    pick.append(nameTag(id), middle, priceTag(price));
 
     const buy = document.createElement('button');
     buy.type = 'button';
     buy.dataset.buy = '';
     buy.setAttribute('aria-label', `Buy ${NAMES[id]} for ${price} coins`);
-    buy.append(priceTag(price));
+    // The name shows here only where the button covers that of the card.
+    buy.append(nameTag(id), priceTag(price));
 
     card.append(pick, buy);
     grid.append(card);
     onPress(pick, () => {
-      if (selected === id || !canBuy(wallet, id)) return;
+      if (selected === id) return;
       selected = id;
       armedAt = performance.now() + GUARD_MS;
       update();
@@ -107,17 +123,16 @@ export function createShopScreen(onBuy: (id: PartId) => void, onBack: () => void
     coins.dataset.value = String(wallet.coins);
     coins.setAttribute('aria-label', `Coins: ${wallet.coins}`);
     element('#shop-coins .value').textContent = String(wallet.coins);
-    if (selected && !canBuy(wallet, selected)) selected = null;
+    showPartInfo(selected, wallet.owned);
     for (const { id, card, pick, buy, owned } of cards) {
       const count = wallet.owned[id] ?? 0;
       const refused = !canBuy(wallet, id);
       card.dataset.owned = String(count);
       card.setAttribute('aria-disabled', String(refused));
       card.toggleAttribute('data-selected', selected === id);
-      pick.setAttribute('aria-disabled', String(refused));
       pick.setAttribute('aria-label', `${NAMES[id]}, ${priceOf(id)} coins, ${count} owned`);
       owned.textContent = String(count);
-      buy.hidden = selected !== id;
+      buy.hidden = selected !== id || refused;
     }
   }
 

@@ -212,6 +212,9 @@ test('R18 buttons: held ones go down 2 px and darken, by mouse and by finger', a
   await check('#to-shop');
   await page.locator('#to-shop').click();
   await check(`${card('bumper-t1')} .pick`);
+  // Too dear to buy, but it can be looked at.
+  await expect(page.locator(card('motor-t3'))).toHaveAttribute('aria-disabled', 'true');
+  await check(`${card('motor-t3')} .pick`);
   await expect(page.locator('[data-selected]')).toHaveCount(0);
   // Let go on it: back up and selected.
   const pick = `${card('bumper-t1')} .pick`;
@@ -224,7 +227,7 @@ test('R18 buttons: held ones go down 2 px and darken, by mouse and by finger', a
   await check(trackCard('meadow'));
 });
 
-test('R18 buttons: disabled ones, dear cards and empty slots stay up', async ({ page }) => {
+test('R18 buttons: disabled ones and empty slots stay up', async ({ page }) => {
   await open(page);
   const check = async (selector: string) => {
     for (const [name, pointer] of Object.entries(POINTERS)) {
@@ -240,8 +243,6 @@ test('R18 buttons: disabled ones, dear cards and empty slots stay up', async ({ 
   await check('#race');
   await add(page, mouseDrag, 'seat', 12, 2);
   await check('[data-tray="seat"]');
-  await page.locator('#to-shop').click();
-  await check(`${card('motor-t3')} .pick`);
 });
 
 test('R18 buttons: nothing stays pressed after a cancel, a blur, a screen change or disabling', async ({

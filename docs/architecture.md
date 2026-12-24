@@ -33,8 +33,8 @@ flowchart LR
 | data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity and the features that differ per ride, computer-car builds, sim tunables, coin rates and prices | read by all |
 | sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground (one chain per ledge between gaps), blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
 | render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m, or what the track's look asks for ([0017](decisions/0017-cliffs-moon-and-rolled-back.md)); never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
-| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop, settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
-| game | `src/game/` | garage state and placement rules, prices and purchase, coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop with its panel `#shop-info` (`shop-info.ts`, [0018](decisions/0018-shop-captions.md)), settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
+| game | `src/game/` | garage state and placement rules, prices and purchase, the shop's stat shares and the best owned part of a kind (`part-stats.ts`), coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up. `public/`
 holds the favicon and the touch icon, copied as they are. After a change of `public/favicon.svg` or of
@@ -65,6 +65,10 @@ stateDiagram-v2
 The race loop (`requestAnimationFrame`) runs only in `race`, one at a time. It steps the sim at
 `PHYSICS.step_s` and draws between the last two views. When the run ends the controls drop; after a `head` or `fall` end
 the loop keeps calling `coast()` for that second, else the player's car stands still.
+
+**Shop** ([0010](decisions/0010-shop-save-and-flip-cap.md), [0018](decisions/0018-shop-captions.md)): the first tap on any
+card selects it and fills the panel; only a card that can be bought gets a buy button, and only that buys.
+The panel is rebuilt from the wallet on every update, and empty without a selection.
 
 **Effects** ([0013](decisions/0013-race-effects.md)): each frame ages the particles and the dip by its
 time, then `effects.step(view, gas)` follows every sim step and finds what starts: dust, chips,
@@ -227,4 +231,4 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - No frame loop runs once the results have counted up.
 - No sim time passes while paused; one frame runs at most `PHYSICS.maxStepsPerFrame` steps.
 - Races share no state; each has its own planck world. planck's global settings stay as shipped.
-- Tunables, stats and prices only in `src/data/`.
+- Tunables, stats and prices only in `src/data/`; the shop's bars are derived from them, never typed in.

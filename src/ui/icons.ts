@@ -199,3 +199,40 @@ const lens = circle(10, 10, 7, plain) + line('M15 15l6 6', ink);
 /** A magnifier with a minus and one with a plus. */
 export const ZOOM_OUT_ICON = svg(lens + line('M7 10h6', ink));
 export const ZOOM_IN_ICON = svg(lens + line('M7 10h6M10 7v6', ink));
+
+// What the bars in the shop stand for.
+
+/** A dial with its needle far to the right. */
+export const SPEED_ICON = svg(
+  path('M4 20a10 10 0 1 1 16 0z', plain) + line('M6 14h.01M8 9.5h.01M12 8h.01', ink) + line('M12 15.5l5-5', stop.base),
+);
+
+/** An arrow pushing a block. */
+export const POWER_ICON = svg(path('M2 9h6V5l7 7-7 7v-4H2z', wing) + path('M18 4h4v16h-4z', metal));
+
+/** A full battery, standing like the part. */
+export const CHARGE_ICON = svg(path('M9 2h6v3h4v17H5V5h4z', battery) + line('M8.5 10h7M8.5 14h7M8.5 18h7', paper));
+
+/** A battery lying down, nearly empty, and an arrow out of it. */
+export const DRAIN_ICON = svg(
+  path('M2 3h17v8H2z', plain) + line('M22 6v2', ink) + line('M5.5 6.5v1', stop.base) +
+    path('M9 9h5v6h4l-6.5 7L5 15h4z', stop),
+);
+
+/** An arrow pressing a dent into a cushion. */
+export const SOFT_ICON = svg(
+  path('M2 12c3-1 5 0 6 2s7 2 8 0 3-3 6-2v9H2z', seat) + path('M10 2h4v5h3l-5 6-5-6h3z', gold),
+);
+
+/** A car level on the tip of a stand. */
+export const STEADY_ICON = svg(
+  path('M12 15l5 7H7z', gold) + line('M2 14.5h20', ink) + `<g transform="translate(4 1) scale(1.15)">${miniCar(0, 0, seat)}</g>`,
+);
+
+/** From the floor to the top. */
+export const HEIGHT_ICON = svg(line('M3 2h18M3 22h18', ink) + path('M12 4l5 5h-3v6h3l-5 5-5-5h3V9H7z', seat));
+
+/** An iron weight with a ring. */
+export const WEIGHT_ICON = svg(
+  circle(12, 5.5, 3, { base: paper, line: metal.line }) + path('M7 9h10l4 12H3z', { base: metal.shade, line: metal.line }),
+);

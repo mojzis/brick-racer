@@ -15,6 +15,7 @@ const ONCE = [
   'results.spec.ts',
   'rides.spec.ts',
   'saving.spec.ts',
+  'shop-info.spec.ts',
   'zoom.spec.ts',
 ];
 

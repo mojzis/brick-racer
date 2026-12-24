@@ -28,7 +28,7 @@ how, what is kept between visits, and how a kid starts over. Holding tilt farms 
 
 **Consequences:** a run can still pay over 500 coins (two rockets reach more distance, air and
 the finish besides). A new field in the save needs no new `version`; an older page drops it when
-it writes. → [architecture](../architecture.md).
+it writes. Extended by [0018](0018-shop-captions.md) (what the first tap shows). → [architecture](../architecture.md).
 
 **Alternatives:**
 | option | why not |
