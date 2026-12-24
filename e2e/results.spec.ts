@@ -101,6 +101,20 @@ test('R18 results: coins count up to numbers that are there at once, and the car
   expect(problems).toEqual([]);
 });
 
+test('R18 results: the card keeps its width when the total gets another digit', async ({ page }) => {
+  // No star and short distances: the total is the widest number of its column.
+  const problems = await openSaved(page, saveText(99_999, {}, REF, { meadow: 150 }));
+  await startRace(page);
+  await stopAfter(page, 5);
+  expect(await text(page, 'total')).toHaveLength(5);
+  const parts = ['#card', '#to-garage', '[data-result="coins"] .icon', '[data-result="total"] .icon'];
+  const first = await boxes(page, parts);
+  await run(page, 480);
+  expect(await text(page, 'total')).toHaveLength(6);
+  expect(await boxes(page, parts)).toEqual(first);
+  expect(problems).toEqual([]);
+});
+
 test('R18 results: the star pops on a new best and only then', async ({ page }) => {
   const problems = await openSaved(page, saveText(0, {}, REF));
   await watchStars(page);
