@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { CLIFFS, MEADOW, MOON, TRACKS } from '../src/data/tracks';
 import { findPart } from '../src/sim/geometry';
 import { cameraAt, followed, followHeight, metresAcross, stayAtGround, toScreen, toWorld, type View } from '../src/render/camera';
@@ -97,13 +97,13 @@ describe('R14 the race camera and big cars', () => {
   ] as const;
 
   /** Steps of the bot's run in which some of an attached part is off the screen. */
-  function outside(car: typeof REF, track: typeof MEADOW, across?: number, asked: View | undefined = lookOf(track.id).view) {
+  function outside(car: typeof REF, track: typeof MEADOW, across?: number, asked: View | undefined = lookOf(track.id).view, enough = Infinity) {
     const race = createRace({ blueprint: car, track });
     const reach = reachOf(race.view());
     let height_m = seatOf(race.view()).y_m;
     const out = SIZES.map(() => 0);
     let steps = 0;
-    for (; !race.result; steps++) {
+    for (; !race.result && Math.min(...out) < enough; steps++) {
       const view = race.view();
       race.step(botControls(view));
       const seat = seatOf(view);
@@ -141,8 +141,8 @@ describe('R14 the race camera and big cars', () => {
   });
 
   it('R14 can fail: with room for the upright car only, a long car on the cliffs is cut off', { timeout: 60_000 }, () => {
-    const { out } = outside(CARS[3][1], CLIFFS, undefined, {});
-    expect(Math.min(...out)).toBeGreaterThan(100);
+    const { out } = outside(CARS[3][1], CLIFFS, undefined, {}, 100);
+    expect(Math.min(...out)).toBe(100);
   });
 
   it.each(TRACKS)('R14 the first cars see as much of the $id as that track asks for', (track) => {
@@ -186,37 +186,40 @@ describe('R14 the race camera and big cars', () => {
   });
 });
 
-/** The share of the steps, over moon rides 1 to 6, in which no ground from the car to the right edge is on the screen. */
-function groundOutOfSight(asked: View): number {
+/**
+ * For each view the share of the steps, over moon rides 1 to 6, in which no ground from the car to the right
+ * edge is on the screen. The rides run once for all of them.
+ */
+function groundOutOfSight(views: readonly View[]): number[] {
   const [width, height] = [863, 360];
   let steps = 0;
-  let unseen = 0;
+  const unseen = views.map(() => 0);
   for (const track of ridesOn(MOON).slice(0, 6)) {
     const race = createRace({ blueprint: MOON_REF, track });
     const ground = buildGround(track);
-    const across_m = metresAcross(reachOf(race.view()), width, height, asked);
+    const reach = reachOf(race.view());
+    const across_m = views.map((asked) => metresAcross(reach, width, height, asked));
     let height_m = seatOf(race.view()).y_m;
     while (!race.result) {
       race.step(botControls(race.view()));
       steps++;
       const { x_m, y_m } = seatOf(race.view());
       height_m = stayAtGround(followHeight(height_m, y_m), groundAt(ground, x_m));
-      const { x_m: right_m, y_m: bottom_m } = toWorld(cameraAt(x_m, height_m, width, height, across_m), width, height);
-      let seen = false;
-      for (let at = x_m; at <= right_m && !seen; at += 0.5) seen = groundAt(ground, at) > bottom_m;
-      if (!seen) unseen++;
+      across_m.forEach((across, i) => {
+        const { x_m: right_m, y_m: bottom_m } = toWorld(cameraAt(x_m, height_m, width, height, across), width, height);
+        let seen = false;
+        for (let at = x_m; at <= right_m && !seen; at += 0.5) seen = groundAt(ground, at) > bottom_m;
+        if (!seen) unseen[i]!++;
+      });
     }
     expect(race.result.finished).toBe(true);
   }
-  return unseen / steps;
+  return unseen.map((count) => count / steps);
 }
 
-describe('R12 the view on the moon', () => {
-  it('R12 the ground ahead stays in sight during the long jumps', () => {
-    expect(groundOutOfSight(lookOf('moon').view!)).toBeLessThanOrEqual(0.03);
-  });
-
-  it('R12 can fail: with 24 m it is often out of sight', () => {
-    expect(groundOutOfSight({ least_m: 24 })).toBeGreaterThan(0.15);
-  });
+test('R12 on the moon the ground ahead stays in sight during the long jumps; with 24 m it would not', () => {
+  const [own, usual] = groundOutOfSight([lookOf('moon').view!, { least_m: 24 }]);
+  expect(own).toBeLessThanOrEqual(0.03);
+  // The negative control.
+  expect(usual).toBeGreaterThan(0.15);
 });
