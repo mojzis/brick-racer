@@ -90,11 +90,18 @@ describe('run end', () => {
 
   it('run end: the start wall is not the ground for the head', () => {
     // Up the hill, then back down into the wall, upright.
-    for (const seconds of [1.5, 2, 3, 4]) {
+    // Farther up it would roll back 20 m and end with `slope` on the way.
+    for (const seconds of [1.5, 2, 2.5, 3]) {
       const run = race(LOW_SEAT, hill);
       drive(run, GAS, seconds);
-      finish(run, IDLE);
+      let left_m = Infinity;
+      while (!run.result) {
+        run.step(IDLE);
+        left_m = Math.min(left_m, ...run.view().parts.map((p) => p.x_m));
+      }
       expect(run.result).toMatchObject({ end: 'battery' });
+      // Its rear, 0.25 m behind the middle of the last part, got to the wall at -3 m.
+      expect(left_m).toBeLessThan(-2.65);
     }
   });
 

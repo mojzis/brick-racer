@@ -99,6 +99,17 @@ export const FALL_ICON = svg(
     line('M9 3v4M12.5 2v5M16 4v4', ink),
 );
 
+/** A small car, 14 x 10. */
+const miniCar = (x: number, y: number, colour: Tones) =>
+  `<g transform="translate(${x} ${y})">${path('M1 4h3l1-3h5l1 3h3v4H1z', colour)}` +
+  `${circle(4.5, 8.5, 1.5, { base: metal.base, line: ink })}${circle(10.5, 8.5, 1.5, { base: metal.base, line: ink })}</g>`;
+/** A car on a steep slope, and an arrow back down behind it. */
+export const ROLLED_BACK_ICON = svg(
+  path('M-2 27.4 26 7.8V26z', battery) +
+    `<g transform="translate(13.6 15.5) rotate(-35)">${path('M-11.5-5.6l5-5v2.8h4.5v4.4h-4.5v2.8z', stop)}` +
+    `<g transform="translate(.5 -8.6) scale(.8)">${miniCar(0, 0, seat)}</g></g>`,
+);
+
 export const ROCKET_ICON = svg(
   path('M10 17h4l-2 5z', wing) +
     path('M8 10l-5 7h5zM16 10l5 7h-5z', brick) +
@@ -173,9 +184,6 @@ export const medalIcon = (place?: number) =>
   );
 
 /** Two small cars, one ahead of the other. */
-const miniCar = (x: number, y: number, colour: Tones) =>
-  `<g transform="translate(${x} ${y})">${path('M1 4h3l1-3h5l1 3h3v4H1z', colour)}` +
-  `${circle(4.5, 8.5, 1.5, { base: metal.base, line: ink })}${circle(10.5, 8.5, 1.5, { base: metal.base, line: ink })}</g>`;
 export const CARS_ICON = svg(miniCar(8, 0.5, seat) + miniCar(1, 12.5, brick));
 
 export const CHECK_ICON = svg(path('M3 12.5l3-3 4 4 8-8.5 3 3L10 19z', go));

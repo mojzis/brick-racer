@@ -134,6 +134,8 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
       atFinish: progress >= track.length_m,
       stopped: rest_s >= PHYSICS.rest.duration_s || isStalled(stall),
       broken: cannotDrive(car),
+      empty: charge_j <= 0,
+      rolledBack: distance_m - progress > PHYSICS.rollBack_m,
       atRunCap: steps * dt >= PHYSICS.runCap_s,
     });
     stunts = stepStunts(stunts, {

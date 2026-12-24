@@ -17,6 +17,7 @@ import {
   GARAGE_ICON,
   medalIcon,
   QUIT_ICON,
+  ROLLED_BACK_ICON,
   STAR_ICON,
   TIME_ICON,
   TOTAL_ICON,
@@ -36,6 +37,7 @@ const END: Record<RunEnd, { icon: string; label: string }> = {
   finish: { icon: FLAG_ICON, label: 'Finish' },
   battery: { icon: BATTERY_EMPTY_ICON, label: 'Battery empty' },
   broken: { icon: BROKEN_ICON, label: 'Broken' },
+  slope: { icon: ROLLED_BACK_ICON, label: 'Rolled back' },
   timeout: { icon: BATTERY_EMPTY_ICON, label: 'Battery empty' },
   quit: { icon: QUIT_ICON, label: 'Stopped' },
 };

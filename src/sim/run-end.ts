@@ -1,6 +1,6 @@
 import { PHYSICS } from '../data/physics';
 
-export type RunEnd = 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'timeout' | 'quit';
+export type RunEnd = 'head' | 'fall' | 'finish' | 'battery' | 'broken' | 'slope' | 'timeout' | 'quit';
 
 /** The car still moves after these ends, so the picture plays on (`Race.coast`). */
 export const playsOn = (end: RunEnd | undefined): boolean => end === 'head' || end === 'fall';
@@ -14,16 +14,22 @@ export interface RunState {
   stopped: boolean;
   /** A motor, a battery or a wheel is missing, so the car can't drive. */
   broken?: boolean;
+  /** No charge left. */
+  empty?: boolean;
+  /** Far behind the farthest point it reached. */
+  rolledBack?: boolean;
   atRunCap: boolean;
 }
 
 /** Why the run is over, or null. The order settles ties within one step. */
 export function runEnd(state: RunState): RunEnd | null {
-  const { headOnGround, fallen, atFinish, stopped, broken, atRunCap } = state;
+  const { headOnGround, fallen, atFinish, stopped, broken, empty, rolledBack, atRunCap } = state;
   if (headOnGround) return 'head';
   if (fallen) return 'fall';
   if (atFinish) return 'finish';
   if (stopped) return broken ? 'broken' : 'battery';
+  // A car that could still have driven says so: else what stopped it is the reason.
+  if (rolledBack) return broken ? 'broken' : empty ? 'battery' : 'slope';
   return atRunCap ? 'timeout' : null;
 }
 
