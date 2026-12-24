@@ -1060,7 +1060,11 @@ button[data-pressed] {
 /* A small phone, with safe-area insets too. */
 @media (max-height: 350px) {
   .stats {
-    gap: 6px;
+    gap: 3px;
+  }
+
+  .stat {
+    gap: 2px;
   }
 
   .pick {

@@ -199,19 +199,22 @@ test('R16 shop captions: a garage marks the row of the owned part, and pictures 
   const problems = await openSaved(page, saveText(99999, { 'wheel-t2': 1, 'motor-t1': 1 }));
   await page.locator('#to-shop').click();
   const session = await page.context().newCDPSession(page);
-  for (const [width, height, insets, picture] of [
-    [1280, 720, NONE, 24],
-    [863, 360, NONE, 16],
-    [568, 320, INSETS, 16],
+  for (const [width, height, insets, picture, font] of [
+    [1280, 720, NONE, 24, 'system-ui'],
+    [863, 360, NONE, 16, 'system-ui'],
+    [568, 320, INSETS, 16, 'system-ui'],
+    // A wide one, the system font of some Linux desktops: the coins take more of the header.
+    [568, 320, INSETS, 16, 'DejaVu Sans'],
   ] as const) {
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.addStyleTag({ content: `:root, body { font-family: ${font}, sans-serif; }` });
     await resizeFrozen(page, width, height);
     for (const [id, rows] of [
       ['wheel-t1', 2],
       ['motor-t2', 2],
       ['rocket-t3', 1],
     ] as const) {
-      const note = `${width}x${height} ${id}`;
+      const note = `${width}x${height} ${font} ${id}`;
       await pick(page, id);
       // Redrawn when the window's size class changes, which may come a frame late.
       await expect(page.locator('.key canvas').first(), note).toHaveCSS('height', `${picture}px`);
