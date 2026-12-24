@@ -3,7 +3,7 @@ import type { Blueprint } from '../sim/geometry';
 import type { PartId } from './parts';
 
 type Placed = readonly [PartId, x: number, y: number];
-type Tier = 'small' | 't1' | 't2';
+type Tier = 'small' | 't1' | 't2' | 't3';
 
 /** The wheels, motor and battery of a build. */
 interface Drive {
@@ -53,5 +53,10 @@ export const COMPUTER_CARS: Readonly<Record<string, readonly Blueprint[]>> = {
     long(of('t1', 'small', 't2')),
     six(of('t2', 'small', 't2')),
     wing(of('t2', 't1', 't1')),
+  ],
+  canyon: [
+    long(of('t2', 't1', 't2')),
+    six(of('t2', 't2', 't2')),
+    wing(of('t3', 't2', 't2')),
   ],
 };

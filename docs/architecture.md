@@ -8,7 +8,7 @@ code: [src/, public/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** garage, shop, three tracks that unlock in turn, races with breaking parts and
+**State:** garage, shop, four tracks (the fourth with gaps to fall into) that unlock in turn, races with breaking parts and
 optional computer cars, results and coins, settings. The game is saved in the browser.
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`

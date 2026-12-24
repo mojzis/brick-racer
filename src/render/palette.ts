@@ -111,6 +111,18 @@ export const PALETTE = {
     pebble: { light: '#c9ced8', base: '#8b919d' },
     dust: { light: '#fbf1e2', shade: '#b98f6a' },
   },
+  canyon: {
+    sky: { top: '#6fcac2', low: '#fdf0d8' },
+    cloud: { light: '#fffaf0', base: '#e6f2e6' },
+    far: { light: '#f6cfb4', base: '#ebb596' },
+    near: { light: '#ecaa88', base: '#db9270' },
+    landmark: { light: '#f9cfae', base: '#e3a07c', shade: '#cc8462' },
+    turf: { light: '#f3a888', base: '#d4694c', shade: '#9e4230' },
+    soil: '#a94a32',
+    deep: '#6d2a1c',
+    pebble: { light: '#d47a58', base: '#7f3322' },
+    dust: { light: '#fff1e2', shade: '#cf8f6c' },
+  },
 } as const;
 
 const KIND: Record<PartKind, Tones> = {

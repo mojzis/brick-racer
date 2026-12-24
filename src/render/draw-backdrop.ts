@@ -10,7 +10,7 @@ type Ctx = CanvasRenderingContext2D;
 /** Where the landmark stands at the start and at the finish, as shares of the width: right of the HUD. */
 const LANDMARK_X = { start: 0.8, finish: 0.72 };
 /** How far each reaches to the right of its middle, of the castle without its peak. */
-const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35 } as const;
+const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35, arch: 0.2 } as const;
 /** Width of the lit rim. */
 const RIM = 0.01;
 /** Below this the nearest layer is solid. */
@@ -108,6 +108,16 @@ const tyre = (ctx: Ctx, x: number, y: number, r: number) => {
   ctx.stroke();
 };
 
+/** Flat at the top and at the bottom, each with its half width. */
+const slab = (ctx: Ctx, x: number, top: number, narrow: number, foot: number, wide: number) => {
+  ctx.beginPath();
+  ctx.moveTo(x - narrow, top);
+  ctx.lineTo(x + narrow, top);
+  ctx.lineTo(x + wide, foot);
+  ctx.lineTo(x - wide, foot);
+  ctx.fill();
+};
+
 /** The part of a circle above `foot`; its middle lies below that. */
 const dome = (ctx: Ctx, x: number, crest: number, r: number, foot: number) => {
   const y = crest + r;
@@ -193,6 +203,20 @@ const SHAPES: Record<Layer['shape'], Shape> = {
       tyre(ctx, x + side * 1.35, foot - r * 1.1, r);
       tyre(ctx, x - side * 1.45, foot - r * 0.9, r * 1.1);
       if (crates === 1) tyre(ctx, x, foot - side - r * 0.9, r);
+    },
+  },
+  mesas: {
+    gap: 0.62,
+    reach: 0.4,
+    solid: true,
+    fill(ctx, i, x, top, u) {
+      const foot = u * (FOOT + 0.02);
+      const y = top + u * vary([0, 0.09, 0.04, 0.12, 0.02], i);
+      const half = u * vary([0.2, 0.13, 0.07, 0.17], i);
+      // A steep block with a flat top on a skirt of rubble.
+      const shelf = y + (foot - y) * 0.55;
+      slab(ctx, x, y, half, shelf + 1, half * 1.12);
+      slab(ctx, x, shelf, half * 1.2, foot, half * 1.2 + (foot - shelf) * 1.1);
     },
   },
 };
@@ -294,6 +318,31 @@ const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
     ctx.lineTo(x + u * 0.017, top + u * 0.004);
     ctx.lineTo(x - u * 0.017, top + u * 0.004);
     ctx.fill();
+  },
+
+  arch(ctx, x, u, { light, base, shade }) {
+    const foot = u * (FOOT + 0.02);
+    const [y, r, thick] = [u * 0.36, u * 0.12, u * 0.07];
+    // A half ring on two legs: the sky shows through. The light first, the shade to the lower right.
+    const arch = (colour: string, shift: number, thin: number) => {
+      ctx.strokeStyle = ctx.fillStyle = colour;
+      ctx.lineWidth = thin;
+      ctx.beginPath();
+      ctx.arc(x + shift, y + shift, r, Math.PI, 0);
+      ctx.stroke();
+      for (const side of [-1, 1]) {
+        const leg = x + side * r + shift;
+        slab(ctx, leg, y + shift - 1, thin / 2, foot, thin * 0.75);
+      }
+    };
+    arch(shade, u * 0.006, thick);
+    arch(light, -u * 0.006, thick * 0.86);
+    arch(base, u * 0.002, thick * 0.78);
+    // Layers of rock across the legs.
+    ctx.fillStyle = shade;
+    for (const [side, down] of [[-1, 0.05], [1, 0.09], [-1, 0.15], [1, 0.19]] as const) {
+      ctx.fillRect(x + side * r - thick * 0.38, y + down * u, thick * 0.8, u * 0.008);
+    }
   },
 
   crane(ctx, x, u, { light, base, shade }) {

@@ -37,7 +37,7 @@ const withGap = (points: [number, number][], ...gaps: number[]): Track => ({ ...
 
 describe('R12 gaps in the track data', () => {
   it('R12 every gap is 2 to 6 m wide, from a point of the track to the next, on every ride', () => {
-    for (const on of [...TRACKS, CANYON]) {
+    for (const on of TRACKS) {
       for (let seed = 0; seed <= 200; seed++) expect(wrongGaps(rideTrack(on, seed)), `${on.id} ${seed}`).toEqual([]);
       expect(wrongGaps(rideTrack(on, 2 ** 32 - 1)), on.id).toEqual([]);
     }

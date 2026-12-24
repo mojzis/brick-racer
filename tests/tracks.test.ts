@@ -22,11 +22,12 @@ const onSeeds = (track: Track) =>
   [1, 2, 3, 4, 5, 6].map((seed) => ({ ...track, bumps: { ...track.bumps, seed } }));
 
 describe('track data', () => {
-  it('track data: meadow, hills and junkyard, longer each time', () => {
+  it('track data: meadow, hills, junkyard and canyon, longer each time', () => {
     expect(TRACKS.map((t) => [t.id, t.length_m])).toEqual([
       ['meadow', 200],
       ['hills', 250],
       ['junkyard', 350],
+      ['canyon', 400],
     ]);
   });
 

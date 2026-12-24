@@ -8,7 +8,7 @@ export interface Lit {
 }
 
 export interface Layer extends Lit {
-  shape: 'clouds' | 'round' | 'trees' | 'peaks' | 'heaps';
+  shape: 'clouds' | 'round' | 'trees' | 'peaks' | 'heaps' | 'mesas';
   /** Share of the ground's pace at which it scrolls: 0 stands still. */
   speed: number;
   /** Height of its highest point on the screen, 0 = top, 1 = bottom. */
@@ -26,7 +26,7 @@ export interface TrackLook {
   /** From the farthest to the nearest. */
   layers: readonly Layer[];
   landmark: Lit & {
-    kind: 'sun' | 'castle' | 'crane';
+    kind: 'sun' | 'castle' | 'crane' | 'arch';
     shade: string;
     /** How many of the layers it stands in front of. */
     over: number;
@@ -39,7 +39,7 @@ export interface TrackLook {
   dust: Dust;
 }
 
-const { meadow, hills, junkyard } = PALETTE;
+const { meadow, hills, junkyard, canyon } = PALETTE;
 
 const MEADOW: TrackLook = {
   ...meadow,
@@ -70,10 +70,21 @@ const JUNKYARD: TrackLook = {
   landmark: { kind: 'crane', over: 1, ...junkyard.landmark },
 };
 
+const CANYON: TrackLook = {
+  ...canyon,
+  layers: [
+    { shape: 'clouds', speed: 0.08, top: 0.08, ...canyon.cloud },
+    { shape: 'mesas', speed: 0.14, top: 0.33, ...canyon.far },
+    { shape: 'mesas', speed: 0.32, top: 0.5, ...canyon.near },
+  ],
+  landmark: { kind: 'arch', over: 2, ...canyon.landmark },
+};
+
 const LOOKS: Readonly<Record<string, TrackLook>> = {
   meadow: MEADOW,
   hills: HILLS,
   junkyard: JUNKYARD,
+  canyon: CANYON,
 };
 
 export const lookOf = (trackId: string): TrackLook =>

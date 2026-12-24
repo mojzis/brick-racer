@@ -176,4 +176,4 @@ export const CANYON: Track = {
 export const gravityOf = (track: Track): number => track.gravity_m_s2 ?? PHYSICS.gravity_m_s2;
 
 /** In the order they unlock: finishing one opens the next. */
-export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD];
+export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD, CANYON];

@@ -16,8 +16,8 @@ set shapes.
 | light | one light from the top left everywhere: top face lighter, right and bottom edge darker, studs with a highlight and a shadow |
 | outline | every part and icon has a darker outline of its own colour, ~1/16 of a cell, so it reads on any sky |
 | colour | all colours from `src/render/palette.ts` ([0012](decisions/0012-palette.md)); parts keep their kind colours (bricks red, seat blue, motors purple, batteries green); 2 to 3 tones per colour (light, base, shade) |
-| backdrop | per track: sky gradient, 2 to 3 parallax layers at different speeds, one landmark (sun, castle, crane, moon, cliff) |
-| ground | turf or surface strip on top, soil with a few pebbles, a darker band at the very bottom |
+| backdrop | per track: sky gradient, 2 to 3 parallax layers at different speeds, one landmark (sun, castle, crane, arch, cliff, moon) |
+| ground | turf or surface strip on top, soil with a few pebbles, a darker band at the very bottom; through a gap the backdrop shows, its left side dark and its right side lit |
 | icons | one style: rounded, 2 px stroke at 24 px, filled shapes in palette colours; no text in icons |
 | buttons | chunky rounded, press moves them down 2 px and darkens them |
 | motion | short and springy: 100 to 250 ms, ease-out; respect `prefers-reduced-motion` (no shake, no confetti) |
