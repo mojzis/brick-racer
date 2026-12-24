@@ -22,6 +22,9 @@ and with the same run results as before (C4).
 - Frame time is `performance.measure('race-draw')` around `drawRace`, sim excluded, in the QA build only.
 - C19 has a Playwright project of its own, `frame-time`, that depends on the others and so runs last,
   with nothing beside it. Alone: `npx playwright test -g C19 --no-deps`.
+- `e2e/effects.spec.ts` and `e2e/results.spec.ts` run in the `desktop` project only: what they check
+  doesn't depend on the screen, or they set a size of their own. On both, the suite passes its 300 s.
+  `e2e/race-look.spec.ts` runs on both.
 
 **Consequences:** a new effect needs something visible in a view. When any other e2e test fails, C19
 doesn't run. `-g C19` without `--no-deps` runs the whole suite first.

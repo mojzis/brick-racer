@@ -6,6 +6,8 @@ export const QA_URL = 'http://127.0.0.1:4180/brick-racer/';
 
 // Beside other tests its clock would measure the machine's load (docs/decisions/0013).
 const FRAME_TIME = 'frame-time.spec.ts';
+// The same on every screen, or at a size of their own: once is enough (same document).
+const ONCE = ['effects.spec.ts', 'results.spec.ts'];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -20,7 +22,11 @@ export default defineConfig({
       testIgnore: FRAME_TIME,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } },
     },
-    { name: 'phone', testIgnore: FRAME_TIME, use: { ...devices['Pixel 7 landscape'] } },
+    {
+      name: 'phone',
+      testIgnore: [FRAME_TIME, ...ONCE],
+      use: { ...devices['Pixel 7 landscape'] },
+    },
     {
       name: 'frame-time',
       testMatch: FRAME_TIME,
