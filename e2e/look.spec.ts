@@ -486,7 +486,8 @@ test('R18 motion: a refused drop stays marked while it wobbles', async ({ page, 
     for (let at = 0; at < 200; at += 50) {
       expect(await motion(page)).toBe('wobble');
       const still = await refusal(page, 11, 1, w);
-      expect(still.cross, `${at} ms`).toBe(dragged.cross);
+      // But for soft edge pixels: under the cross lies the part's pale origin, then the part itself.
+      expect(Math.abs(still.cross - dragged.cross), `${at} ms`).toBeLessThanOrEqual(3);
       // The wobbling part is drawn under the frame, so its dashes are all there.
       expect(still.dashes, `${at} ms`).toBe(dragged.dashes);
       if (tray) await expect(ghost(page)).toHaveCSS('opacity', '1');
