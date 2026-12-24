@@ -27,9 +27,9 @@ and with the same run results as before (C4).
 doesn't run. `-g C19` without `--no-deps` runs the whole suite first.
 `race-draw` sees the canvas calls, not the rasterising after them. Without a GPU that part is larger:
 a gradient over the whole sky took a frame from 2.5 to 6.9 ms and the e2e suite from 3.7 to 6.9 min with
-C19 unmoved. So the sky is 64 plain bands, and a frame starts with `clearRect`, which lets the browser drop queued
-frames. After a change of the backdrop compare the suite's time too. Tried and slower: layers and sky
-cached on canvases, each ridge as one outline.
+C19 unmoved. So the sky is plain bands and hills are simple convex shapes. After a change of the backdrop compare
+the suite's time too. Tried and slower: layers and sky cached on canvases, each ridge as one outline,
+`clearRect` first.
 → [architecture](../architecture.md).
 
 **Alternatives:**

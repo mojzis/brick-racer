@@ -11,11 +11,11 @@ type Ctx = CanvasRenderingContext2D;
 const LANDMARK_X = { start: 0.68, finish: 0.54 };
 /** Width of the lit rim. */
 const RIM = 0.01;
-/** Below this every layer is solid. */
+/** Below this the nearest layer is solid. */
 const FOOT = 0.66;
 
 /** One tone per band: the steps are too small to see. */
-const SKY_BANDS = 64;
+const SKY_BANDS = 40;
 
 /** Between two `#rrggbb` colours. */
 function mix(from: string, to: string, share: number): string {
@@ -32,12 +32,19 @@ function mix(from: string, to: string, share: number): string {
  * From the top tone to the one at the horizon. Plain bands and no canvas gradient: without a
  * GPU a gradient over the whole screen takes longer than all the rest of a frame.
  */
-export function fillSky(ctx: Ctx, width: number, height: number, { top, low }: TrackLook['sky']): void {
+export function fillSky(
+  ctx: Ctx,
+  width: number,
+  height: number,
+  { top, low }: TrackLook['sky'],
+  bottom = height,
+): void {
   const band = (height * FOOT) / SKY_BANDS;
   for (let i = 0; i < SKY_BANDS; i++) {
     ctx.fillStyle = top.startsWith('#') ? mix(top, low, i / (SKY_BANDS - 1)) : top;
     // A little into the next one, which then covers it: no seam.
-    ctx.fillRect(0, i * band, width, i === SKY_BANDS - 1 ? height : band + 1);
+    const y = i * band;
+    ctx.fillRect(0, y, width, i === SKY_BANDS - 1 ? bottom - y : band + 1);
   }
 }
 
@@ -50,13 +57,16 @@ export function drawBackdrop(
   look: TrackLook,
   progress: number,
 ): void {
-  fillSky(ctx, width, height, look.sky);
   const { landmark, layers } = look;
+  // Down there only the nearest solid layer shows: nothing is painted to be covered again.
+  const nearest = layers.findLast((layer) => SHAPES[layer.shape].solid);
+  fillSky(ctx, width, height, look.sky, nearest ? height * FOOT + 1 : height);
   const share = Math.min(Math.max(progress, 0), 1);
   const x = width * (LANDMARK_X.start + (LANDMARK_X.finish - LANDMARK_X.start) * share);
   for (let i = 0; i <= layers.length; i++) {
     if (i === landmark.over) LANDMARKS[landmark.kind](ctx, x, height, landmark);
     if (i < layers.length) drawLayer(ctx, width, height, camera, layers[i]!);
+    if (nearest && layers[i] === nearest) ctx.fillRect(0, height * FOOT, width, height);
   }
 }
 
@@ -73,7 +83,7 @@ type Shape = {
   gap: number;
   /** No thing reaches farther than this from its middle. */
   reach: number;
-  /** Solid from its foot down to the bottom of the screen. */
+  /** Stands on the ground: nothing shows under it. */
   solid: boolean;
   fill(ctx: Ctx, i: number, x: number, top: number, u: number): void;
 };
@@ -116,7 +126,7 @@ const SHAPES: Record<Layer['shape'], Shape> = {
     },
   },
   round: {
-    gap: 0.5,
+    gap: 0.65,
     reach: 0.6,
     solid: true,
     fill(ctx, i, x, top, u) {
@@ -125,7 +135,7 @@ const SHAPES: Record<Layer['shape'], Shape> = {
     },
   },
   trees: {
-    gap: 0.42,
+    gap: 0.55,
     reach: 0.6,
     solid: true,
     fill(ctx, i, x, top, u) {
@@ -188,7 +198,7 @@ const TREES = {
 } as const;
 
 function drawLayer(ctx: Ctx, width: number, height: number, camera: Camera, layer: Layer): void {
-  const { gap, reach, solid, fill } = SHAPES[layer.shape];
+  const { gap, reach, fill } = SHAPES[layer.shape];
   const [step, around] = [gap * height, (reach + RIM) * height];
   const scroll = camera.left_m * camera.scale * layer.speed;
   const first = Math.ceil((scroll - around) / step);
@@ -200,7 +210,6 @@ function drawLayer(ctx: Ctx, width: number, height: number, camera: Camera, laye
       fill(ctx, i, i * step - scroll + shift, layer.top * height + shift, height);
     }
   }
-  if (solid) ctx.fillRect(0, height * FOOT, width, height);
 }
 
 type Landmark = (ctx: Ctx, x: number, u: number, colours: TrackLook['landmark']) => void;
