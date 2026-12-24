@@ -10,6 +10,7 @@ const FRAME_TIME = 'frame-time.spec.ts';
 const ONCE = [
   'canyon.spec.ts',
   'effects.spec.ts',
+  'race-look.spec.ts',
   'results.spec.ts',
   'rides.spec.ts',
   'saving.spec.ts',

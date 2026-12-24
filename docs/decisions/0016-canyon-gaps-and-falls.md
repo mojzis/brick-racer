@@ -29,7 +29,9 @@ gravity per track. Extends [0006](0006-sim-rules.md) (run ends), [0011](0011-tra
   fall on and vanish when they hit a side. Signs slide down their post to stay below the HUD.
 - **Picker:** 3 x 2 cards, 2 x 3 in a window up to 500 px wide; room for six tracks. A gap is at least 12 of 480 px
   wide on a card: true to scale it is a hair.
-- `e2e/canyon.spec.ts` runs in the `desktop` project only, see [0013](0013-race-effects.md).
+- `e2e/canyon.spec.ts` and `e2e/race-look.spec.ts` run in the `desktop` project only; the latter ran on both in
+  [0013](0013-race-effects.md). It draws on canvases of its own at sizes of its own, and with a fourth track
+  the suite took 293 of its 300 s.
 
 **Ladder,** bot, wheels / motor / battery on the `UPGRADED` layout of `tests/cars.ts`:
 
