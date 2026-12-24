@@ -53,6 +53,15 @@ describe('track data', () => {
       wall_height_m: 8,
       length_m: 200,
       bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 195 },
+      features: [
+        { at: [36], up_m: 0.3 },
+        { at: [63], up_m: 0.3 },
+        { at: [79, 84], up_m: 0.06 },
+        { at: [98], up_m: 0.1 },
+        { at: [138], up_m: 0.3 },
+        { at: [160], up_m: 0.3 },
+        { at: [182], up_m: 0.3 },
+      ],
     });
   });
 });

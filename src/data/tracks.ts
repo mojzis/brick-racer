@@ -1,3 +1,13 @@
+/** Points that move together: by one random amount up or down, and one left or right. */
+export interface TrackFeature {
+  /** The x of each point as declared in `points`. */
+  at: readonly number[];
+  /** At most this far up or down; absent = not at all. */
+  up_m?: number;
+  /** At most this far left or right; absent = not at all. */
+  along_m?: number;
+}
+
 export interface Track {
   id: string;
   /**
@@ -10,6 +20,8 @@ export interface Track {
   length_m: number;
   /** Small random height on top of the points, between from_m and to_m. */
   bumps: { seed: number; height_m: number; spacing_m: number; from_m: number; to_m: number };
+  /** What differs from ride to ride, in rising x; all other points stay. */
+  features: readonly TrackFeature[];
 }
 
 export const MEADOW: Track = {
@@ -35,6 +47,17 @@ export const MEADOW: Track = {
   wall_height_m: 8,
   length_m: 200,
   bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 195 },
+  // The first bump stays, C3 is tuned on it, and so does the ditch: moved by 0.15 m it already
+  // stopped the tier-1 car on 1 ride of 40.
+  features: [
+    { at: [36], up_m: 0.3 },
+    { at: [63], up_m: 0.3 },
+    { at: [79, 84], up_m: 0.06 },
+    { at: [98], up_m: 0.1 },
+    { at: [138], up_m: 0.3 },
+    { at: [160], up_m: 0.3 },
+    { at: [182], up_m: 0.3 },
+  ],
 };
 
 export const HILLS: Track = {
@@ -53,6 +76,19 @@ export const HILLS: Track = {
   wall_height_m: 8,
   length_m: 250,
   bumps: { seed: 1, height_m: 0.05, spacing_m: 1, from_m: 12, to_m: 245 },
+  features: [
+    { at: [34, 39, 44], up_m: 0.3 },
+    { at: [49, 54], up_m: 0.3 },
+    { at: [74, 79], up_m: 0.3 },
+    { at: [89, 94], up_m: 0.3 },
+    { at: [114, 119], up_m: 0.3 },
+    { at: [129, 134], up_m: 0.3 },
+    { at: [154, 159], up_m: 0.3 },
+    { at: [169, 174], up_m: 0.3 },
+    { at: [194, 199], up_m: 0.3 },
+    { at: [209, 214], up_m: 0.3 },
+    { at: [234, 239], up_m: 0.3 },
+  ],
 };
 
 export const JUNKYARD: Track = {
@@ -72,6 +108,22 @@ export const JUNKYARD: Track = {
   wall_height_m: 8,
   length_m: 350,
   bumps: { seed: 1, height_m: 0.08, spacing_m: 1, from_m: 12, to_m: 345 },
+  features: [
+    { at: [50], up_m: 0.3, along_m: 2 },
+    { at: [68, 72], up_m: 0.15 },
+    { at: [85, 90, 95], up_m: 0.08 },
+    { at: [122], up_m: 0.35, along_m: 3 },
+    { at: [148, 152], up_m: 0.1 },
+    { at: [154, 158], up_m: 0.1 },
+    { at: [160, 166], up_m: 0.1 },
+    { at: [194], up_m: 0.3, along_m: 2 },
+    { at: [210, 215], up_m: 0.15 },
+    { at: [242], up_m: 0.35, along_m: 3 },
+    { at: [265, 270, 275], up_m: 0.08 },
+    { at: [298], up_m: 0.3, along_m: 2 },
+    { at: [316, 320], up_m: 0.15 },
+    { at: [341], up_m: 0.3, along_m: 2 },
+  ],
 };
 
 /** In the order they unlock: finishing one opens the next. */

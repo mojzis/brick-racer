@@ -12,7 +12,7 @@ import { LOW_SEAT, REF, ROCKERS, TALL, UPGRADED } from './cars';
 /** A test track without bumps, with a wall 3 m behind the spawn point. */
 function track(points: [number, number][], length_m = 250): Track {
   const bumps = { seed: 1, height_m: 0, spacing_m: 5, from_m: 0, to_m: 0 };
-  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps };
+  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps, features: [] };
 }
 
 const flat = track([[300, 0]]);

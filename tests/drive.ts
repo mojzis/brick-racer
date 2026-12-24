@@ -11,7 +11,7 @@ export const IDLE: Controls = { gas: false, brake: false, tilt: 0 };
 /** A test track without bumps, with a wall 3 m behind the spawn point. */
 export function track(points: [number, number][], length_m = 250): Track {
   const bumps = { seed: 1, height_m: 0, spacing_m: 5, from_m: 0, to_m: 0 };
-  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps };
+  return { id: 'test', points: [[-3, 0], ...points], wall_height_m: 8, length_m, bumps, features: [] };
 }
 
 export const seeds = [1, 2, 3, 4, 5, 6].map((seed) => ({
