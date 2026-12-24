@@ -5,8 +5,8 @@ import type { Wallet } from '../game/shop';
 import { element } from './dom';
 import {
   CHARGE_ICON,
-  CHECK_ICON,
   DRAIN_ICON,
+  GARAGE_ICON,
   HEIGHT_ICON,
   POWER_ICON,
   SOFT_ICON,
@@ -67,14 +67,14 @@ function bar(className: string, share: number, growth?: Growth): HTMLElement {
 /** Large enough for larger rows; the same condition as in the style sheet. */
 const roomy = matchMedia('(min-height: 501px) and (min-width: 501px)');
 
-/** A picture for each row, drawn at the size shown, and a tick at the one that is owned. */
+/** A picture for each row, drawn at the size shown, and a garage at the one that is owned. */
 function fillKey(key: HTMLElement, id: PartId, best: PartId | null): void {
   const [width, height] = roomy.matches ? ([30, 24] as const) : ([20, 16] as const);
   key.replaceChildren(partPicture(id, width, height));
   if (!best) return;
-  const tick = box('mine');
-  tick.innerHTML = CHECK_ICON;
-  key.append(partPicture(best, width, height), tick);
+  const mark = box('mine');
+  mark.innerHTML = GARAGE_ICON;
+  key.append(partPicture(best, width, height), mark);
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;

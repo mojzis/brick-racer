@@ -30,7 +30,8 @@ date: 2026-12-24
 - **Weight** is relative to the heaviest wheel, bumper or brick. The other kinds weigh the same in every tier and show none.
 - **No grip bar,** though the pitch names grip: all wheels share `PHYSICS.friction.wheel`, so it would be made up.
 - **Colours:** green for what is better long, orange for costs (battery use, weight), grey for the best owned; each at least
-  3:1 to the white track. A green tick marks the row of the owned part.
+  3:1 to the white track. The garage icon marks the row of the owned part;
+  a tick was read as "selected".
 - **Motion:** bars grow from 0 on a selection; after a purchase only the best-owned bars move, from the old best to the
   new. Numbers and labels are final at once, and so are the bars under reduced motion.
 - **Dear cards can be looked at** (too dear, or 99 owned): selected with a blue border, no buy button. The state is

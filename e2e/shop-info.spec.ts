@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CHARGE_ICON,
   DRAIN_ICON,
+  GARAGE_ICON,
   HEIGHT_ICON,
   POWER_ICON,
   SOFT_ICON,
@@ -191,7 +192,7 @@ test('R16 shop captions layout: a selected card and the panel stay through a rot
   expect(problems).toEqual([]);
 });
 
-test('R16 shop captions: a tick marks the row of the owned part, and pictures are level with their bars', async ({
+test('R16 shop captions: a garage marks the row of the owned part, and pictures are level with their bars', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -214,26 +215,30 @@ test('R16 shop captions: a tick marks the row of the owned part, and pictures ar
       await pick(page, id);
       // Redrawn when the window's size class changes, which may come a frame late.
       await expect(page.locator('.key canvas').first(), note).toHaveCSS('height', `${picture}px`);
-      const { pictures, bars, ticks, widths } = await page.locator('#shop-info').evaluate((panel) => {
+      const { pictures, bars, marks, widths, garages } = await page.locator('#shop-info').evaluate((panel, icon) => {
         const of = (selector: string) =>
           [...panel.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
+        const garage = document.createElement('div');
+        garage.innerHTML = icon;
         const middles = (selector: string) => of(selector).map((r) => r.top + r.height / 2);
         return {
           pictures: middles('.key canvas'),
           bars: middles('.stat:nth-child(2) .track'),
-          ticks: of('.mine svg').map((r) => ({ top: r.top, bottom: r.bottom, width: r.width })),
+          marks: of('.mine svg').map((r) => ({ top: r.top, bottom: r.bottom, width: r.width })),
           widths: of('.track').map((r) => r.width),
+          garages: [...panel.querySelectorAll('.mine')].filter((el) => el.innerHTML === garage.innerHTML).length,
         };
-      });
+      }, GARAGE_ICON);
       expect(pictures, note).toHaveLength(rows);
       expect(bars, note).toHaveLength(rows);
       pictures.forEach((y, i) => expect(Math.abs(y - bars[i]!), `${note} row ${i}`).toBeLessThanOrEqual(1));
       expect(Math.min(...widths), note).toBeGreaterThan(40);
-      expect(ticks, note).toHaveLength(rows - 1);
-      for (const tick of ticks) {
-        expect(tick.width, note).toBeGreaterThanOrEqual(12);
-        expect(tick.top, note).toBeGreaterThanOrEqual(bars[1]! - picture / 2);
-        expect(tick.bottom, note).toBeLessThanOrEqual(bars[1]! + picture / 2);
+      expect(marks, note).toHaveLength(rows - 1);
+      expect(garages, note).toBe(rows - 1);
+      for (const mark of marks) {
+        expect(mark.width, note).toBeGreaterThanOrEqual(12);
+        expect(mark.top, note).toBeGreaterThanOrEqual(bars[1]! - picture / 2);
+        expect(mark.bottom, note).toBeLessThanOrEqual(bars[1]! + picture / 2);
       }
     }
   }

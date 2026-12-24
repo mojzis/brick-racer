@@ -733,7 +733,7 @@ button[data-pressed] {
   grid-column: 1;
 }
 
-/* The tick beside the owned one: its column is there only with it. */
+/* The garage beside the owned one: its column is there only with it. */
 .mine {
   grid-row: 2;
   grid-column: 2;
