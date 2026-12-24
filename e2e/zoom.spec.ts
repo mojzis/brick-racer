@@ -77,8 +77,11 @@ async function zoomTo(page: Page, to: number): Promise<void> {
   expect(await step(page)).toBe(to);
 }
 
-/** Two fingers left and right of a point, from one distance to another. */
-async function pinch(page: Page, at: Point, from: number, to: number): Promise<void> {
+/**
+ * Two fingers left and right of a point, from one distance to others without lifting. Returns the
+ * step at each of those.
+ */
+async function pinch(page: Page, at: Point, from: number, ...stops: number[]): Promise<number[]> {
   const two = (d: number) => [
     { x: at.x - d / 2, y: at.y, id: 1 },
     { x: at.x + d / 2, y: at.y, id: 2 },
@@ -86,9 +89,16 @@ async function pinch(page: Page, at: Point, from: number, to: number): Promise<v
   const [first, second] = two(from);
   await touch(page, 'Start', first);
   await touch(page, 'Start', first, second);
-  for (let i = 1; i <= 6; i++) await touch(page, 'Move', ...two(from + ((to - from) * i) / 6));
-  await touch(page, 'End', two(to)[0]);
-  await touch(page, 'End', two(to)[1]);
+  const seen: number[] = [];
+  let d = from;
+  for (const to of stops) {
+    for (let i = 1; i <= 6; i++) await touch(page, 'Move', ...two(d + ((to - d) * i) / 6));
+    d = to;
+    seen.push(await step(page));
+  }
+  await touch(page, 'End', two(d)[0]);
+  await touch(page, 'End', two(d)[1]);
+  return seen;
 }
 
 test('C16 on a phone every cell is in the open zoomed out, and as large as before zoomed in', async ({
@@ -233,6 +243,18 @@ test('R14 two fingers zoom in steps, also on a part, and move none', async ({ br
   await pinch(page, at, 200, 170);
   await pinch(page, at, 170, 200);
   expect(await step(page)).toBe(0);
+  // Past the last step, turning back takes a factor of 1.3 from the farthest, not more.
+  for (const [stops, steps] of [
+    [[60, 200, 180, 200, 148], [2, 2, 2, 1]],
+    [[60, 130, 98], [2, 1]],
+    [[60, 85, 63], [1, 1]],
+  ] as const) {
+    await zoomTo(page, 0);
+    expect(await pinch(page, at, ...(stops as unknown as [number, ...number[]])), `${stops}`).toEqual(steps);
+  }
+  await zoomTo(page, 2);
+  expect(await pinch(page, at, 200, 60, 66, 60, 80)).toEqual([0, 0, 0, 1]);
+  expect(await blueprint(page)).toEqual(CAR);
   expect(problems).toEqual([]);
   await page.context().close();
 });

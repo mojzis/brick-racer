@@ -32,6 +32,8 @@ interface Pinch {
   from_px: number;
   /** `by` is 1 for apart, -1 for together; the point is the middle between the fingers. */
   step(by: 1 | -1, x: number, y: number): void;
+  /** Whether there is a step in that direction. */
+  canStep(by: 1 | -1): boolean;
 }
 
 /** A finger that moved less than this still only holds what it is on, CSS px. */
@@ -69,7 +71,11 @@ export function startDrag(event: PointerEvent, handlers: DragHandlers): void {
  * Call from the `pointerdown` of a second finger: cancels the drag and pinches instead, if both
  * fingers went down on the same element. A drag that has `moved` goes on, unless `anyway`.
  */
-export function startPinch(event: PointerEvent, step: Pinch['step'], anyway: boolean): void {
+export function startPinch(
+  event: PointerEvent,
+  steps: Pick<Pinch, 'step' | 'canStep'>,
+  anyway: boolean,
+): void {
   if (!active || !active.touch || event.pointerType !== 'touch') return;
   if (active.target !== event.target || (active.moved && !anyway)) return;
   const first = active;
@@ -80,7 +86,7 @@ export function startPinch(event: PointerEvent, step: Pinch['step'], anyway: boo
     [first.pointerId, first.at],
     [event.pointerId, { x: event.clientX, y: event.clientY }],
   ]);
-  pinch = { fingers, from_px: apart([...fingers.values()]), step };
+  pinch = { fingers, from_px: apart([...fingers.values()]), ...steps };
 }
 
 function apart([a, b]: Point[]): number {
@@ -91,14 +97,18 @@ function movePinch(current: Pinch): void {
   if (current.fingers.size < 2) return;
   const points = [...current.fingers.values()];
   const [a, b] = points as [Point, Point];
+  const now_px = apart(points);
   // A quick pinch may be more than one step in one event.
   for (;;) {
-    const ratio = apart(points) / current.from_px;
+    const ratio = now_px / current.from_px;
     const by = ratio >= PINCH ? 1 : ratio <= 1 / PINCH ? -1 : 0;
-    if (by === 0) return;
+    if (by === 0) break;
     current.from_px *= by === 1 ? PINCH : 1 / PINCH;
     current.step(by, (a.x + b.x) / 2, (a.y + b.y) / 2);
   }
+  // Past the last step the distance follows the fingers: turning back counts from the farthest.
+  const past = now_px > current.from_px ? 1 : -1;
+  if (!current.canStep(past)) current.from_px = now_px;
 }
 
 export function cancelDrag(): void {

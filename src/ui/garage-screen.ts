@@ -244,15 +244,13 @@ export function createGarageScreen(
     redraw();
   }
 
+  const canZoom = (by: 1 | -1) => view.step + by >= 0 && view.step + by <= NEAREST;
+
   /** One step nearer (1) or farther (-1), with a point of the screen, or the middle, kept. */
   function zoom(by: 1 | -1, at?: { x: number; y: number }): void {
-    const step = view.step + by;
-    if (held || step < 0 || step > NEAREST) return;
-    look(
-      at
-        ? zoomAt(frame, view, step as ZoomStep, at.x, at.y)
-        : { ...view, step: step as ZoomStep },
-    );
+    if (held || !canZoom(by)) return;
+    const step = (view.step + by) as ZoomStep;
+    look(at ? zoomAt(frame, view, step, at.x, at.y) : { ...view, step });
   }
 
   function pan(event: PointerEvent): void {
@@ -358,7 +356,8 @@ export function createGarageScreen(
     // The grid runs on under the zoom buttons: nothing is to be grabbed there.
     if (!inRect(frame.visible, e.clientX, e.clientY)) return;
     if (dragging()) {
-      startPinch(e, (by, x, y) => zoom(by, { x, y }), held === null);
+      const steps = { step: (by: 1 | -1, x: number, y: number) => zoom(by, { x, y }), canStep: canZoom };
+      startPinch(e, steps, held === null);
       return;
     }
     const { parts } = state.blueprint;
