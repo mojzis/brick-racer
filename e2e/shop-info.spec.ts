@@ -109,7 +109,7 @@ const faults = (page: Page, chosen: string | null) =>
       for (const el of panel.querySelectorAll('svg, canvas, .track, .stat')) {
         if (!inside(el.getBoundingClientRect(), box)) found.push(`${el.className || el.tagName} sticks out`);
       }
-      for (const el of panel.querySelectorAll('svg')) {
+      for (const el of panel.querySelectorAll('.stat svg')) {
         if (el.getBoundingClientRect().width < 24) found.push('small icon');
       }
       for (const el of panel.querySelectorAll('.key canvas')) {
@@ -188,6 +188,55 @@ test('R16 shop captions layout: a selected card and the panel stay through a rot
   await run(page, 450);
   await page.locator(`${card('motor-t3')} .pick`).press('Enter');
   await expect(page.locator(card('motor-t3'))).toHaveAttribute('data-owned', '99');
+  expect(problems).toEqual([]);
+});
+
+test('R16 shop captions: a tick marks the row of the owned part, and pictures are level with their bars', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const problems = await openSaved(page, saveText(99999, { 'wheel-t2': 1, 'motor-t1': 1 }));
+  await page.locator('#to-shop').click();
+  const session = await page.context().newCDPSession(page);
+  for (const [width, height, insets, picture] of [
+    [1280, 720, NONE, 24],
+    [863, 360, NONE, 16],
+    [568, 320, INSETS, 16],
+  ] as const) {
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await resizeFrozen(page, width, height);
+    for (const [id, rows] of [
+      ['wheel-t1', 2],
+      ['motor-t2', 2],
+      ['rocket-t3', 1],
+    ] as const) {
+      const note = `${width}x${height} ${id}`;
+      await pick(page, id);
+      // Redrawn when the window's size class changes, which may come a frame late.
+      await expect(page.locator('.key canvas').first(), note).toHaveCSS('height', `${picture}px`);
+      const { pictures, bars, ticks, widths } = await page.locator('#shop-info').evaluate((panel) => {
+        const of = (selector: string) =>
+          [...panel.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
+        const middles = (selector: string) => of(selector).map((r) => r.top + r.height / 2);
+        return {
+          pictures: middles('.key canvas'),
+          bars: middles('.stat:nth-child(2) .track'),
+          ticks: of('.mine svg').map((r) => ({ top: r.top, bottom: r.bottom, width: r.width })),
+          widths: of('.track').map((r) => r.width),
+        };
+      });
+      expect(pictures, note).toHaveLength(rows);
+      expect(bars, note).toHaveLength(rows);
+      pictures.forEach((y, i) => expect(Math.abs(y - bars[i]!), `${note} row ${i}`).toBeLessThanOrEqual(1));
+      expect(Math.min(...widths), note).toBeGreaterThan(40);
+      expect(ticks, note).toHaveLength(rows - 1);
+      for (const tick of ticks) {
+        expect(tick.width, note).toBeGreaterThanOrEqual(12);
+        expect(tick.top, note).toBeGreaterThanOrEqual(bars[1]! - picture / 2);
+        expect(tick.bottom, note).toBeLessThanOrEqual(bars[1]! + picture / 2);
+      }
+    }
+  }
   expect(problems).toEqual([]);
 });
 

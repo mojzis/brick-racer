@@ -5,6 +5,7 @@ import type { Wallet } from '../game/shop';
 import { element } from './dom';
 import {
   CHARGE_ICON,
+  CHECK_ICON,
   DRAIN_ICON,
   HEIGHT_ICON,
   POWER_ICON,
@@ -43,12 +44,32 @@ function bar(className: string, share: number): HTMLElement {
   return box('track', fill);
 }
 
+/** Large enough for larger rows; the same condition as in the style sheet. */
+const roomy = matchMedia('(min-height: 501px) and (min-width: 501px)');
+
+/** A picture for each row, drawn at the size shown, and a tick at the one that is owned. */
+function fillKey(key: HTMLElement, id: PartId, best: PartId | null): void {
+  const [width, height] = roomy.matches ? ([30, 24] as const) : ([20, 16] as const);
+  key.replaceChildren(partPicture(id, width, height));
+  if (!best) return;
+  const tick = box('mine');
+  tick.innerHTML = CHECK_ICON;
+  key.append(partPicture(best, width, height), tick);
+}
+
 const percent = (share: number) => `${Math.round(share * 100)} %`;
+
+let shown: { id: PartId; best: PartId | null } | null = null;
+
+roomy.addEventListener('change', () => {
+  if (shown) fillKey(element('#shop-info .key'), shown.id, shown.best);
+});
 
 /** Fills `#shop-info`, or empties it without a part. */
 export function showPartInfo(id: PartId | null, owned: Wallet['owned']): void {
   const panel = element('#shop-info');
   panel.replaceChildren();
+  shown = null;
   delete panel.dataset.for;
   panel.removeAttribute('aria-label');
   const kind = id && PARTS[id].kind;
@@ -58,7 +79,9 @@ export function showPartInfo(id: PartId | null, owned: Wallet['owned']): void {
   panel.setAttribute('aria-label', NAMES[id]);
   const best = bestOwned(kind, owned);
   const bestShares = best && statsOf(best);
-  const key = box('key', ...(best ? [id, best] : [id]).map((part) => partPicture(part, 20, 16)));
+  shown = { id, best };
+  const key = box('key');
+  fillKey(key, id, best);
   const stats = statsOf(id).map(({ stat, share }, i) => {
     const { icon, label, cost } = STATS[stat];
     const bars = box('bars', bar(cost ? 'cost' : 'good', share));
