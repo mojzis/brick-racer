@@ -17,6 +17,9 @@ const INSETS = { left: 44, right: 44, bottom: 21 };
 const NONE = { left: 0, right: 0, bottom: 0 };
 const SIZES = [
   { width: 1280, height: 720, insets: NONE },
+  { width: 1000, height: 700, insets: NONE },
+  { width: 701, height: 640, insets: NONE },
+  { width: 501, height: 900, insets: NONE },
   { width: 863, height: 360, insets: NONE },
   { width: 667, height: 375, insets: NONE },
   { width: 568, height: 320, insets: NONE },
@@ -64,8 +67,19 @@ const faults = (page: Page, chosen: string | null) =>
     for (const el of cards) {
       const id = el.dataset.shop!;
       const box = el.getBoundingClientRect();
+      const canvas = el.querySelector('canvas')!.getBoundingClientRect();
+      if (!inside(canvas, box)) found.push(`${id}: picture sticks out`);
       const names = [...el.querySelectorAll('.name')].filter(visible);
       if (names.length !== 1) found.push(`${id}: ${names.length} names`);
+      if (window.innerHeight > 350) {
+        for (const name of names) {
+          if (name.closest('.pick') && name.getBoundingClientRect().bottom > canvas.top - 1.9) {
+            found.push(`${id}: name touches the picture`);
+          }
+        }
+        // Inside the border of 3 px.
+        if (id === chosen && canvas.top < box.top + 3 + 1.9) found.push(`${id}: picture at the border`);
+      }
       const price = [...el.querySelectorAll('.price')].filter(visible);
       if (price.length !== 1) found.push(`${id}: ${price.length} prices`);
       const nameLines = names.flatMap(lines);
@@ -112,7 +126,7 @@ const faults = (page: Page, chosen: string | null) =>
     return found;
   }, chosen);
 
-test('R16 shop captions layout: names, counts, prices and the panel fit at six sizes', async ({ page }) => {
+test('R16 shop captions layout: names, counts, prices and the panel fit at nine sizes', async ({ page }) => {
   await page.setViewportSize(SIZES[0]!);
   const problems = await openSaved(page, saveText(99999, MANY));
   await page.locator('#to-shop').click();
@@ -142,6 +156,13 @@ test('R16 shop captions layout: names, counts, prices and the panel fit at six s
       expect(await boxes(page, selectors), `${note} ${id}`).toEqual(before);
       const onButton = height <= 500 || width <= 500;
       await expect(page.locator(`${buy(id)} .name`)).toBeVisible({ visible: onButton });
+    }
+    if (width === 1280) {
+      // Large cards for a large window.
+      const at = page.locator(card('wheel-t2'));
+      await expect(at.locator('.pick .name')).toHaveCSS('font-size', '18px');
+      await expect(at.locator('.pick .price')).toHaveCSS('font-size', '20px');
+      await expect(at.locator('canvas')).toHaveCSS('width', '96px');
     }
   }
   expect(problems).toEqual([]);

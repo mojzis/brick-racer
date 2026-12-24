@@ -901,6 +901,11 @@ button[data-pressed] {
     0 0 2px var(--paper);
 }
 
+[data-buy] .price {
+  font-size: 17px;
+  line-height: 20px;
+}
+
 /* Only the picture is dimmed: the price stays readable. */
 .card[data-refused='true'] .picture {
   opacity: 0.35;
@@ -926,10 +931,55 @@ button[data-pressed] {
   display: none;
 }
 
-@media (min-height: 640px) and (min-width: 501px) {
+@media (min-height: 640px) and (min-width: 701px) {
   .pick canvas {
     width: 72px;
     height: 60px;
+  }
+}
+
+/* A desktop window has room for large cards. */
+@media (min-height: 700px) and (min-width: 1000px) {
+  .name {
+    font-size: 18px;
+  }
+
+  .pick canvas {
+    width: 96px;
+    height: 80px;
+  }
+
+  .card .price {
+    font-size: 20px;
+  }
+
+  .price svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .owned {
+    font-size: 16px;
+  }
+}
+
+/* Eight columns in a tall window that is hardly wide enough for them. */
+@media (min-height: 501px) and (min-width: 501px) and (max-width: 700px) {
+  .line {
+    font-size: 13px;
+  }
+
+  .name {
+    font-size: 11px;
+  }
+
+  .card .price {
+    font-size: 13px;
+  }
+
+  .price svg {
+    width: 13px;
+    height: 13px;
   }
 }
 
@@ -953,18 +1003,25 @@ button[data-pressed] {
     font-size: 11px;
   }
 
-  .pick {
-    gap: 0;
-  }
-
   .pick canvas {
     width: 42px;
     height: 35px;
   }
 }
 
+/* Low or narrow, but not a small phone: air between the border and the picture of a selected card. */
+@media (min-height: 351px) and (max-height: 500px), (min-height: 351px) and (max-width: 500px) {
+  .card[data-selected]:not([data-refused='true']) .pick {
+    padding-top: 3px;
+  }
+}
+
 /* A small phone, with safe-area insets too. */
 @media (max-height: 350px) {
+  .pick {
+    gap: 0;
+  }
+
   .name {
     font-size: 10px;
   }
@@ -974,15 +1031,11 @@ button[data-pressed] {
     height: 25px;
   }
 
-  .pick .price {
+  .card .price {
     font-size: 13px;
   }
 
-  .card [data-buy] .price {
-    font-size: 15px;
-  }
-
-  .pick .price svg {
+  .price svg {
     width: 13px;
     height: 13px;
   }
@@ -1002,10 +1055,6 @@ button[data-pressed] {
   cursor: pointer;
 }
 
-[data-buy] .price {
-  font-size: 17px;
-  line-height: 20px;
-}
 
 [data-screen='settings'] {
   align-items: center;

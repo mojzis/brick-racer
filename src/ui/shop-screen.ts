@@ -86,7 +86,7 @@ export function createShopScreen(onBuy: (id: PartId) => void, onBack: () => void
     owned.className = 'owned';
     const picture = document.createElement('span');
     picture.className = 'picture';
-    const canvas = partPicture(id, 72, 60);
+    const canvas = partPicture(id, 96, 80);
     // The style sheet sizes it by the window.
     canvas.removeAttribute('style');
     picture.append(canvas);
