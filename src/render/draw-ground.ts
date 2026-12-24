@@ -59,7 +59,7 @@ export function drawGround(
   if (points.length > 0) {
     const m = camera.scale;
     // The soil lies under the whole surface, so that no seam shows.
-    fill(look.soil, TURF_M.all / 2);
+    fill(look.soil, (TURF_M.all / 2) * m);
     drawPebbles(ctx, camera, ground, look, left_m, right_m);
     fill(look.turf.shade, 0, TURF_M.all * m);
     fill(look.turf.base, 0, (TURF_M.all - TURF_M.shade) * m);
