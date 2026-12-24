@@ -2,6 +2,7 @@
  * R14, C16: zoom and pan in the garage, building at every step, v1 saves on the bigger grid. Runs in
  * one project; the phone cases open a phone of their own.
  */
+import { blockCar } from '../tests/big-cars';
 import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import {
   add,
@@ -22,6 +23,7 @@ import {
   saveText,
   seed,
   slot,
+  startRace,
   state,
   stored,
   touch,
@@ -604,5 +606,21 @@ test('R14 with storage blocked zoom, pan and building work in memory', async ({ 
   await mouseDrag(page, from, { x: from.x + 40, y: from.y });
   expect((await grid(page)).left).toBe(before.left + 40);
   expect(await blueprint(page)).toEqual([{ id: 'brick-2x1', x: 11, y: 1 }]);
+  expect(problems).toEqual([]);
+});
+
+test('R14 the race is seen as wide as the car needs, to its end', async ({ page }) => {
+  const problems = await withCar(page);
+  const across = async () => Number(await page.locator('#stage').getAttribute('data-across'));
+  await startRace(page);
+  await expect.poll(across).toBe(24);
+  const { parts } = blockCar(24, 4, 23, 2);
+  const owned = Object.fromEntries(parts.map(({ id }) => [id, 99]));
+  await seed(page, gridSave(0, owned, parts.map(({ id, x, y }) => [id, x, y])));
+  await startRace(page);
+  await expect.poll(across).toBe(37.65);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(1500);
+  expect(await across()).toBe(37.65);
   expect(problems).toEqual([]);
 });

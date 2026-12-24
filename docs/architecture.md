@@ -172,7 +172,7 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - The view never leaves the grid. A press counts only in the visible area, a drop places or keeps a
   part only there.
 - A build's place on the grid never changes its run.
-- The race camera's scale is fixed for a race, but for a resize.
+- The race camera's scale is fixed for a race, but for a resize (`#stage[data-across]`, metres).
 - `looseParts` is non-empty exactly when `checkCar` reports `disconnected`.
 - Race is enabled exactly when `checkCar(...).ok`.
 - Only `src/render/camera.ts` converts between race screen and world.

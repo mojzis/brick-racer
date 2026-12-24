@@ -301,7 +301,7 @@ describe.each(FRAMES)('R14 the view of the grid at $name', ({ frame, cells }) =>
         const at = toCells(layout, px, py);
         const grab = { x: at.x - part.x, y: at.y - part.y };
         expect(snapCell(layout, px, py, grab, part)).toEqual({ x: part.x, y: part.y });
-        for (const [wx, wy] of [[0, 0], [WOBBLE, 0], [-WOBBLE, 0], [0, WOBBLE], [0, -WOBBLE]] as const) {
+        for (const [wx, wy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]] as const) {
           const kept =
             inRect(visible, px + wx, py + wy, WOBBLE) && inGrid(layout, px + wx, py + wy, slack);
           if (!kept) expect.fail(`${px},${py} wobbles off by ${wx},${wy}`);

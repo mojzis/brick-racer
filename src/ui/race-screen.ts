@@ -100,6 +100,7 @@ export function createRaceScreen(
     if (!run.reported) {
       const at = toScreen(camera, seat.x_m, seat.y_m);
       stage.dataset.particles = String(particles.length);
+      stage.dataset.across = across_m.toFixed(2);
       stage.dataset.car = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
       stage.dataset.lost = JSON.stringify(
         view.parts
@@ -159,6 +160,7 @@ export function createRaceScreen(
 
   function clearCarData(): void {
     delete stage.dataset.car;
+    delete stage.dataset.across;
     delete stage.dataset.particles;
     delete stage.dataset.lost;
     delete stage.dataset.rivals;
