@@ -1005,12 +1005,12 @@ button[data-pressed] {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 12px;
   box-sizing: border-box;
   width: 100%;
   max-width: 1100px;
-  max-height: 480px;
+  max-height: 640px;
   min-height: 0;
   margin: auto 0;
   padding: 4px 8px 8px;
@@ -1063,6 +1063,15 @@ button[data-pressed] {
   max-width: 60%;
   height: 72px;
   max-height: 80%;
+}
+
+/* Side by side, or one under the other where the numbers are too long for that. */
+[data-track] .records {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 14px;
 }
 
 [data-track] .record {
@@ -1139,12 +1148,39 @@ button[data-pressed] {
   visibility: visible;
 }
 
-/* A window taller than wide: the tracks one below another. */
+/* A window taller than wide. */
 @media (max-width: 500px) {
   #track-cards {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
     max-height: 820px;
+  }
+}
+
+/* A phone on its side: the pictures get the room. */
+@media (max-height: 420px) {
+  #track-cards {
+    gap: 6px;
+    padding: 2px 8px 4px;
+  }
+
+  [data-track] {
+    gap: 2px;
+    padding: 4px;
+    font-size: 15px;
+  }
+
+  [data-track] .records {
+    gap: 0 10px;
+  }
+
+  [data-track] .record {
+    gap: 4px;
+  }
+
+  [data-track] .record svg {
+    width: 17px;
+    height: 17px;
   }
 }
 

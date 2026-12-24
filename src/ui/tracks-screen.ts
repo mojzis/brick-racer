@@ -4,7 +4,7 @@ import { isOpen, recordOf, type Progress } from '../game/progress';
 import { fillSky } from '../render/draw-backdrop';
 import { PALETTE } from '../render/palette';
 import { lookOf } from '../render/track-look';
-import { buildGround } from '../sim/terrain';
+import { buildGround, ledgesOf } from '../sim/terrain';
 import { element } from './dom';
 import { BACK_ICON, DISTANCE_ICON, LOCK_ICON, TIME_ICON } from './icons';
 import { onPress } from './press';
@@ -14,6 +14,8 @@ const GUARD_MS = 400;
 
 /** The browser stretches the picture to the card, so that the whole track is always on it. */
 const PICTURE = { width: 480, height: 400 };
+/** True to scale a gap would be a hair on the smallest card: the picture never shows it narrower. */
+const MIN_GAP = 12;
 /** Flat tracks keep their bumps small: the picture never spans less height than this. */
 const MIN_RANGE_M = 4;
 
@@ -57,6 +59,19 @@ function picture(track: Track): HTMLCanvasElement {
   }
   ctx.fillStyle = look.deep;
   ctx.fillRect(0, height - 26, width, 26);
+
+  // The gaps, cut out of it down to the bottom.
+  ledgesOf(ground).slice(1).forEach(([right]) => {
+    const left = ground[ground.indexOf(right!) - 1]!;
+    const [from, to] = [x(left.x), x(right!.x)];
+    const wide = Math.max(to - from, MIN_GAP);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect((from + to - wide) / 2, 0, wide, height);
+    ctx.clip();
+    fillSky(ctx, width, height, look.sky);
+    ctx.restore();
+  });
 
   // The finish flag.
   const at = x(track.length_m);
@@ -108,7 +123,10 @@ export function createTracksScreen(
     view.append(lock);
     const distance = row(DISTANCE_ICON);
     const time = row(TIME_ICON);
-    button.append(view, distance.row, time.row);
+    const records = document.createElement('span');
+    records.className = 'records';
+    records.append(distance.row, time.row);
+    button.append(view, records);
     grid.append(button);
     onPress(button, (startedAt) => {
       if (startedAt < armedAt || button.hasAttribute('data-locked')) return;

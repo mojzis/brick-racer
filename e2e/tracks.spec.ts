@@ -278,6 +278,88 @@ test('track screens layout: the picker', async ({ page, browser, baseURL }) => {
   );
 });
 
+/** Two more cards than there are tracks, and the longest numbers on each. */
+async function fillPicker(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const grid = document.querySelector('#track-cards')!;
+    const cards = () => [...grid.querySelectorAll<HTMLElement>('[data-track]')];
+    for (let i = cards().length; i < 6; i++) {
+      const copy = cards()[0]!.cloneNode(true) as HTMLElement;
+      copy.dataset.track = `copy-${i}`;
+      const [from, to] = [cards()[0]!, copy].map((card) => card.querySelector('canvas')!);
+      to!.getContext('2d')!.drawImage(from!, 0, 0);
+      grid.append(copy);
+    }
+    for (const card of cards()) {
+      const [far, fast] = card.querySelectorAll('.record span');
+      [far!.textContent, fast!.textContent] = ['400 m', '144.8 s'];
+    }
+  });
+}
+
+/** Six cards, each with its picture and both numbers whole inside it. */
+async function expectSixCards(page: Page): Promise<void> {
+  const ids = await page
+    .locator('[data-track]')
+    .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.track!));
+  expect(ids).toHaveLength(6);
+  await expectFits(page, ['#tracks-back', ...ids.map(trackCard)]);
+  const { width, height } = page.viewportSize()!;
+  for (const id of ids) {
+    const note = `${id} at ${width} x ${height}`;
+    const card = (await page.locator(trackCard(id)).boundingBox())!;
+    const view = (await page.locator(`${trackCard(id)} canvas`).boundingBox())!;
+    expect(view.height, note).toBeGreaterThanOrEqual(56);
+    const texts = await page.locator(`${trackCard(id)} .record`).evaluateAll((rows) =>
+      rows.map((row) => {
+        const range = document.createRange();
+        range.selectNodeContents(row);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+    expect(texts).toHaveLength(2);
+    for (const text of texts) {
+      expect(text.left, note).toBeGreaterThanOrEqual(card.x + 2);
+      expect(text.right, note).toBeLessThanOrEqual(card.x + card.width - 2);
+      expect(text.top, note).toBeGreaterThanOrEqual(view.y + view.height - 1);
+      expect(text.bottom, note).toBeLessThanOrEqual(card.y + card.height - 2);
+    }
+  }
+}
+
+test('R12 track screens layout: six cards with the longest numbers', async ({ page, browser, baseURL }) => {
+  await atEverySize(
+    { page, browser, baseURL },
+    async (on) => {
+      await open(on);
+      await seed(on, carSave(UPGRADE));
+      await on.locator('#race').click();
+      await fillPicker(on);
+    },
+    expectSixCards,
+  );
+});
+
+test('R12 track screens layout: six cards inside safe-area insets in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { left: 44, right: 44, bottom: 21 },
+  });
+  await open(page);
+  await seed(page, carSave(UPGRADE));
+  await page.locator('#race').click();
+  await fillPicker(page);
+  await expectSixCards(page);
+  for (const card of await page.locator('[data-track]').all()) {
+    const box = (await card.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(568 - 44);
+    expect(box.y + box.height).toBeLessThanOrEqual(320 - 21);
+  }
+});
+
 test('track screens layout: settings with the toggle and the confirmation', async ({
   page,
   browser,
