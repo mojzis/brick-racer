@@ -67,5 +67,7 @@ test('part stats: every part on sale has its own name, and its kind a line', () 
   expect(new Set(SOLD.map((id) => NAMES[id])).size).toBe(22);
   const kinds = new Set(SOLD.map((id) => PARTS[id].kind));
   expect(Object.keys(LINES).sort()).toEqual([...kinds].sort());
+  // Not that it never falls off: it goes with what it hangs on (`src/sim/breaking.ts`).
+  expect(LINES.bumper).toBe('Takes harder hits than a brick');
   for (const line of Object.values(LINES)) expect(line).toMatch(/^[A-Z][\w ,]+$/);
 });
