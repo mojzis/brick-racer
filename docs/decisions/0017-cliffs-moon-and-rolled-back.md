@@ -15,7 +15,9 @@ date: 2026-12-24
   217.4. It mainly tests the **motor**, more than the wheels the pitch names: tier-1 motors get stuck on it.
 - **Moon,** 500 m, gravity 3.3 m/s²: six craters 46 m wide. Needs a tier-3 battery and a car that stays level.
 - **End `slope`:** the seat is more than `PHYSICS.rollBack_m` (20 m) behind the farthest point it reached, on every
-  track, whatever is held. In one step it comes after head, fall, finish and the stops, before the run cap. A car that
+  track, whatever is held, with no rocket burning and the seat not moving forward: a car that a rocket has turned
+  round may climb on after the rocket, until it rolls back again. In one step it comes after head, fall, finish and the
+  stops, before the run cap. A car that
   can't drive ends with `broken` instead, one without charge with `battery`. `coast()` does nothing after it.
 - **View per track** (`TrackLook.view`): the moon shows at least 36 m; on the cliffs the view has room for the car
   leaning 0.7 rad either way. Fixed for a race, as before.
@@ -40,6 +42,10 @@ date: 2026-12-24
 **Evidence for 20 m:** 3024 runs on all six tracks played on past it. 170 crossed it, 166 of them on the cliffs; none
 finished later and 2 got farther, by at most 1.9 m. At 5, 10 and 15 m some gained 71 m or more. A car stuck on the big
 climb now ends after 28 to 30 s; before, it rolled to and fro until its battery was empty, at 56 to 76 s.
+
+Those runs had no rocket lit during the roll-back. 2692 with one (cliffs and hills, 2 rides, 90 cars, gas or bot, lit
+16 to 19 m behind, held or let go after 0.5 s): 1799 went past 20 m, none lost more than 2 m against a run without the
+end, the longest took 103 s. With the 20 m alone such a car lost up to a finish: 200 m instead of 420 m.
 
 **Evidence for 36 m:** the ground ahead is out of sight when no point of the ground line from the seat to the right
 edge, every 0.5 m, lies above the bottom edge. Reference build, moon rides 1 to 6 pooled, 863 x 360: 20 % of the steps at

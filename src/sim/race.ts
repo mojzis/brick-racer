@@ -121,7 +121,8 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     const progress = x - start_x;
     distance_m = Math.max(distance_m, Math.min(progress, track.length_m));
     // A burning rocket still moves the car; fuel that is left unburnt does not.
-    const dead = (cannotDrive(car) || charge_j <= 0) && !car.rockets.some((r) => r.burning);
+    const pushed = car.rockets.some((r) => r.burning);
+    const dead = (cannotDrive(car) || charge_j <= 0) && !pushed;
     const stopped = dead && speed() < PHYSICS.rest.speed_m_s;
     rest_s = stopped ? rest_s + dt : 0;
     stall = stepStall(stall, { x_m: x, stuck: dead, dt_s: dt });
@@ -135,7 +136,9 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
       stopped: rest_s >= PHYSICS.rest.duration_s || isStalled(stall),
       broken: cannotDrive(car),
       empty: charge_j <= 0,
-      rolledBack: distance_m - progress > PHYSICS.rollBack_m,
+      // A rocket may still turn the car round; one that has is on its way up again.
+      rolledBack:
+        distance_m - progress > PHYSICS.rollBack_m && !pushed && car.seat.body.getLinearVelocity().x <= 0,
       atRunCap: steps * dt >= PHYSICS.runCap_s,
     });
     stunts = stepStunts(stunts, {

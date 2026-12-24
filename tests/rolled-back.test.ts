@@ -6,7 +6,8 @@ import { seatOf } from '../src/render/race-view';
 import { createRace, type Controls, type Race } from '../src/sim/race';
 import { runEnd } from '../src/sim/run-end';
 import { REF, UPGRADED } from './cars';
-import { drive, finish, GAS, IDLE, ridesOn, track, upgradedWith } from './drive';
+import { rideTrack } from '../src/sim/ride';
+import { add, drive, finish, GAS, IDLE, ridesOn, track, upgradedWith } from './drive';
 
 const hill = track([[8, 0], [68, 24], [260, 24]]);
 
@@ -128,5 +129,76 @@ describe('R12 rolled back', () => {
     upAndBack(race, 0, IDLE);
     expect(race.result).toMatchObject({ end: 'battery' });
     expect(race.view().speed_m_s).toBeGreaterThan(PHYSICS.rest.speed_m_s);
+  });
+});
+
+describe('R12 a rocket lit while the car rolls back', () => {
+  const car = add(upgradedWith('wheel-t2', 'motor-t1', 'battery-t3'), ['rocket-t3', 4, 2]);
+
+  /** Gas held on the cliffs, rocket off, until the seat is 19 m behind its farthest point. */
+  function rolling() {
+    const race = createRace({ blueprint: car, track: rideTrack(CLIFFS, 1) });
+    const at = () => seatOf(race.view()).x_m;
+    let farthest_m = at();
+    const step = (rocket: boolean) => {
+      const before_m = at();
+      race.step({ ...GAS, rocket });
+      farthest_m = Math.max(farthest_m, at());
+      return at() > before_m;
+    };
+    const back = () => farthest_m - at();
+    while (!race.result && back() < 19) step(false);
+    expect(race.result).toBeNull();
+    return { race, step, back };
+  }
+
+  it('R12 held: the run goes on past the place where the car had turned back', () => {
+    const { race, step, back } = rolling();
+    let most_m = 0;
+    while (!race.result && race.view().distance_m < 230) {
+      step(true);
+      most_m = Math.max(most_m, back());
+    }
+    // It did cross the line at which a car without a rocket ends its run.
+    expect(most_m).toBeGreaterThan(20);
+    expect(race.view().distance_m).toBeGreaterThanOrEqual(230);
+  });
+
+  it('R12 released once the car climbs again, still over 20 m behind: the run goes on', () => {
+    const { race, step, back } = rolling();
+    while (!race.result && !step(true));
+    expect(race.result).toBeNull();
+    expect(back()).toBeGreaterThan(20);
+    // Fast enough to be on its way up, and still behind the line.
+    for (let i = 0; i < 6; i++) step(true);
+    expect(back()).toBeGreaterThan(20);
+    for (let i = 0; i < 6; i++) step(false);
+    expect(race.view().rocket).toMatchObject({ burning: false });
+    expect(race.result).toBeNull();
+  });
+
+  it('R12 released while the car still rolls back over 20 m behind: it ends with slope at once', () => {
+    const { race, step, back } = rolling();
+    while (!race.result && back() < 20.1) step(true);
+    expect(race.result).toBeNull();
+    expect(step(false)).toBe(false);
+    expect(race.result).toMatchObject({ end: 'slope', finished: false });
+  });
+
+  it('R12 released with too little speed: it ends with slope as soon as the car rolls back again', () => {
+    const { race, step, back } = rolling();
+    while (!race.result && !step(true));
+    let climbed = 0;
+    let climbing = true;
+    while (!race.result) {
+      climbing = step(false);
+      if (climbing) climbed++;
+    }
+    expect(climbed).toBeGreaterThan(0);
+    expect(climbing).toBe(false);
+    expect(back()).toBeGreaterThan(20);
+    expect(race.result).toMatchObject({ end: 'slope', finished: false });
+    // One step after the turn, not later.
+    expect(race.view().speed_m_s).toBeLessThan(0.5);
   });
 });

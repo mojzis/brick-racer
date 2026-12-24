@@ -197,8 +197,8 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - Every run ends: finish, head (on the ground, not the start wall or the side of a gap), fall (only on a track with gaps: the seat
   6 m below the lowest ground, or a part down in a gap and the seat within 0.5 m for 2 s), battery (empty) or broken
   (no motor, battery or wheel left), both once at rest or making no progress with no rocket
-  burning, slope (the seat more than 20 m behind its farthest point, with charge and able to drive; else battery or
-  broken), the run cap, or quit.
+  burning, slope (the seat more than 20 m behind its farthest point and not moving forward, with no rocket burning, with
+  charge and able to drive; else battery or broken), the run cap, or quit.
 - The attached parts are those reaching the seat through welds, plus their wheels. They only
   shrink, and only they ground, drive, tilt, damp, burn or store charge.
 - The seat is never lost: camera, distance, speed and stall follow it.
