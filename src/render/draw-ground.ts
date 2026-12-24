@@ -185,6 +185,24 @@ const POST_M = 0.08;
 export const carriesSign = (ground: readonly Point[], x_m: number): boolean =>
   !overGap(ground, x_m - POST_M) && !overGap(ground, x_m + POST_M);
 
+/** Air between the ground and a plate that had to slide down. */
+const SIGN_ROOM_M = 0.3;
+
+/**
+ * Whether a sign can be read: on a climb the plate, pushed down to clear the HUD, would sink into
+ * the ground. One at its own height always can.
+ */
+export function hasRoom(ground: readonly Point[], camera: Camera, x_m: number): boolean {
+  const { scale } = camera;
+  const [size, edge] = [markSize(scale), edgeOf(scale)];
+  const foot_y = toScreen(camera, x_m, groundAt(ground, x_m)).y;
+  const top = signTop(foot_y, scale);
+  if (top <= foot_y - scale * SIGN_M - size) return true;
+  const half_m = (size + edge) / scale;
+  const highest_m = Math.max(...[-half_m, 0, half_m].map((aside) => groundAt(ground, x_m + aside)));
+  return top + size + edge <= toScreen(camera, x_m, highest_m + SIGN_ROOM_M).y;
+}
+
 /** A post with the distance on it every 10 m, standing on the ground. */
 export function drawMarks(
   ctx: Ctx,
@@ -203,7 +221,7 @@ export function drawMarks(
     const x_m = start_x_m + at;
     const foot = toScreen(camera, x_m, groundAt(ground, x_m));
     if (foot.x > width + size * 2) return;
-    if (!carriesSign(ground, x_m)) continue;
+    if (!carriesSign(ground, x_m) || !hasRoom(ground, camera, x_m)) continue;
     const [left, top] = [foot.x - size, signTop(foot.y, m)];
     // It ends behind the sign, also where that has slid down.
     const post = top + size - m * 0.1;

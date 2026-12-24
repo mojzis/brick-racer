@@ -204,6 +204,7 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 - The seat is never lost: camera, distance, speed and stall follow it.
 - The production bundle has no QA inventory code.
 - A press counts by the button's resting box: the 2 px it moves lose none (`onButton`).
+- A distance sign is drawn at its own height, or lower to clear the HUD with at least 0.3 m under its plate, or not at all.
 - No colour literal in `src/` outside `palette.ts` and the `:root` block of `style.css`.
 - Every tap button works while other fingers are down (`src/ui/press.ts`).
 - Stored text is data: whatever it holds, the game opens with whole coins ≥ 0, at least the
