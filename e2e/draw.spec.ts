@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { build as bundle } from 'vite';
 import { PARTS, type PartId } from '../src/data/parts';
+import { PALETTE } from '../src/render/palette';
 import type * as Drawing from './drawing';
 
 let drawing: string;
@@ -124,6 +125,78 @@ test('R18 faded: the place a part is dragged from is evenly pale', async ({ page
     expect(shares.length, id).toBeGreaterThan(w * h * 1000);
     expect(shares.filter((share) => Math.abs(share - 0.25) > 0.02), id).toEqual([]);
   }
+});
+
+/** Pixels of a garage with a floor below it, as `#rrggbb` at given points. */
+const garageColours = (
+  page: Page,
+  cell: number,
+  parts: { id: PartId; x: number; y: number }[],
+  loose: number[],
+  points: [number, number][],
+  /** What of it is visible; the grid begins at (0, 0). */
+  visible = { left: -20, top: -20, width: 24 * cell + 40, height: 12 * cell + 50 },
+) =>
+  page.evaluate(
+    ([cell, parts, loose, points, visible]) => {
+      const { drawGarage } = (window as unknown as Window_).drawing;
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: 24 * cell + 40, height: 12 * cell + 50 });
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const view = { blueprint: { parts }, loose, dragging: null, target: null, moving: null };
+      const shown = { ...visible, left: visible.left + 20, top: visible.top + 20 };
+      const layout = { left: 20, top: 20, cell };
+      drawGarage(ctx, canvas.width, canvas.height, layout, shown, view as never);
+      return points.map(([x, y]) => {
+        const [r, g, b] = ctx.getImageData(x + 20, y + 20, 1, 1).data;
+        return `#${[r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('')}`;
+      });
+    },
+    [cell, parts, loose, points, visible] as const,
+  );
+
+test('R14 the garage has a floor, a border and a stronger line every 4 cells', async ({ page }) => {
+  const { floor, grid, gridLine, gridStrong } = PALETTE;
+  for (const cell of [13, 40]) {
+    const [right, bottom] = [24 * cell, 12 * cell];
+    const seen = await garageColours(page, cell, [], [], [
+      // Beside the grid as well, and the joint moves with it.
+      [-15, bottom + 20], [right + 10, bottom + 20], [4 * cell, bottom + 20], [cell, bottom + 20],
+      [cell + 5, bottom + 2],
+      [-1, 5], [0, 5], [right, 5], [5, -1], [5, bottom],
+      [4 * cell - 1, 5], [4 * cell, 5], [5, bottom - 4 * cell - 1],
+      [cell, 5], [cell - 1, 5], [cell + 5, 5],
+    ]);
+    expect(seen, `${cell} px`).toEqual([
+      floor.base, floor.base, floor.joint, floor.base,
+      floor.light,
+      ...Array<string>(8).fill(gridStrong),
+      gridLine, grid, grid,
+    ]);
+  }
+});
+
+test('R14 the sign of a loose part is on its corner on small cells, in its middle from 24 px on', async ({
+  page,
+}) => {
+  const red = PALETTE.stop.base;
+  // Beside the "!", within the sign; a neighbour at the right is drawn after the loose part.
+  const parts = [{ id: 'motor-small', x: 5, y: 5 }, { id: 'brick-2x1', x: 6, y: 5 }] as const;
+  const small = await garageColours(page, 13, [...parts], [0], [[6 * 13 + 4, 6 * 13 + 3], [5 * 13 + 3, 6 * 13 + 7]]);
+  expect(small[0]).toBe(red);
+  expect(small[1]).not.toBe(red);
+  const large = await garageColours(page, 24, [...parts], [0], [[5 * 24 + 7, 6 * 24 + 12], [6 * 24 + 4, 6 * 24 + 3]]);
+  expect(large[0]).toBe(red);
+  expect(large[1]).not.toBe(red);
+
+  // In the corner of what is visible it is whole; for a part out of sight there is none.
+  const corner = [{ id: 'motor-small', x: 23, y: 11 }] as const;
+  const visible = { left: 0, top: 0, width: 24 * 13, height: 12 * 13 };
+  const at: [number, number][] = [[24 * 13 - 12, 7], [24 * 13 - 3, 7]];
+  expect(await garageColours(page, 13, [...corner], [0], at, visible)).toEqual([red, red]);
+  const left = { ...visible, width: 10 * 13 };
+  const beside: [number, number][] = [[10 * 13 - 12, 7], [10 * 13 - 3, 7]];
+  expect(await garageColours(page, 13, [...corner], [0], beside, left)).not.toContain(red);
 });
 
 /** Marks on the hub: separate spots that are much darker than its metal. */

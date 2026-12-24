@@ -49,6 +49,8 @@ export const PALETTE = {
   sky: '#9fd8f0',
   grid: '#e8f4fa',
   gridLine: '#9bbccd',
+  gridStrong: '#7fa6ba',
+  floor: { light: '#f0c48f', base: '#d9a066', joint: '#a8733f' },
   veil: '#ffffff73',
 
   // Button faces: at rest, pressed and the darker edge at the right and bottom.

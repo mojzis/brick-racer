@@ -4,7 +4,7 @@ import { findPart, type Blueprint } from '../sim/geometry';
 import { drawOrder } from './draw-order';
 import { drawPart } from './draw-part';
 import { drawFaded } from './faded';
-import { footprintRect, type Footprint, type GridLayout, type Rect } from './grid-geometry';
+import { footprintRect, meets, type Footprint, type GridLayout, type Rect } from './grid-geometry';
 import type { Pose } from './motion';
 import { PALETTE } from './palette';
 
@@ -12,6 +12,10 @@ import { PALETTE } from './palette';
 const ORIGIN_ALPHA = 0.25;
 /** Radius of the round signs, at least: they have to be told apart on the smallest cells too. */
 const MIN_SIGN_PX = 7;
+/** On smaller cells the sign of a loose part would hide it, and goes to its corner. */
+const SIGN_INSIDE_PX = 24;
+/** Every so many cells a stronger line and a joint of the floor. */
+const BLOCK = 4;
 
 export interface GarageView {
   blueprint: Blueprint;
@@ -39,7 +43,10 @@ export function drawGarage(
   ctx.save();
   clipTo(ctx, visible);
   drawGrid(ctx, layout);
+  drawFloor(ctx, layout, visible);
 
+  /** Drawn last, as the parts next to a corner would cover its sign. */
+  const cornerSigns: Rect[] = [];
   const draw = (index: number) => {
     const placed = view.blueprint.parts[index]!;
     const part = findPart(placed.id);
@@ -48,12 +55,16 @@ export function drawGarage(
     const paint = (on: CanvasRenderingContext2D) => drawPart(on, part, r.left, r.top, layout.cell);
     if (index === view.dragging) drawFaded(ctx, ORIGIN_ALPHA, grown(r, layout.cell), paint);
     else paint(ctx);
-    if (view.loose.includes(index)) markLoose(ctx, r, layout.cell);
+    if (!view.loose.includes(index)) return;
+    markLoose(ctx, r, layout.cell);
+    // The sign of a part out of sight would be moved into view.
+    if (layout.cell < SIGN_INSIDE_PX && meets(r, visible)) cornerSigns.push(r);
   };
   const { moving } = view;
   for (const index of drawOrder(view.blueprint)) if (index !== moving?.index) draw(index);
   // Over its neighbours, while it is larger or beside its place.
   if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
+  for (const r of cornerSigns) cornerBadge(ctx, r, visible, MIN_SIGN_PX, PALETTE.stop.base, '!');
 
   if (view.target) markTarget(ctx, layout, visible, view.target);
   ctx.restore();
@@ -101,6 +112,29 @@ function drawGrid(ctx: CanvasRenderingContext2D, { left, top, cell }: GridLayout
   ctx.fillStyle = PALETTE.gridLine;
   for (let x = 0; x <= GRID.width; x++) ctx.fillRect(left + x * cell, top, 1, height);
   for (let y = 0; y <= GRID.height; y++) ctx.fillRect(left, top + y * cell, width + 1, 1);
+  // The outermost of these are the border.
+  ctx.fillStyle = PALETTE.gridStrong;
+  for (let x = 0; x <= GRID.width; x += BLOCK) {
+    ctx.fillRect(left + x * cell - 1, top - 1, 2, height + 2);
+  }
+  for (let y = 0; y <= GRID.height; y += BLOCK) {
+    ctx.fillRect(left - 1, top + height - y * cell - 1, width + 2, 2);
+  }
+}
+
+/** From the grid's bottom line down, as wide as what is visible. */
+function drawFloor(ctx: CanvasRenderingContext2D, { left, top, cell }: GridLayout, visible: Rect): void {
+  const y = top + GRID.height * cell + 1;
+  const [right, bottom] = [visible.left + visible.width, visible.top + visible.height];
+  if (y >= bottom) return;
+  ctx.fillStyle = PALETTE.floor.base;
+  ctx.fillRect(visible.left, y, visible.width, bottom - y);
+  ctx.fillStyle = PALETTE.floor.joint;
+  const block = BLOCK * cell;
+  const first = left + Math.ceil((visible.left - left) / block) * block;
+  for (let x = first; x < right; x += block) ctx.fillRect(x, y, 1, bottom - y);
+  ctx.fillStyle = PALETTE.floor.light;
+  ctx.fillRect(visible.left, y, visible.width, Math.max(2, Math.round(cell * 0.1)));
 }
 
 function stroke(
@@ -137,10 +171,27 @@ function badge(
   ctx.fillText(sign, x, y);
 }
 
+/** On the top right corner, but never cut by the edge of what is visible. */
+function cornerBadge(
+  ctx: CanvasRenderingContext2D,
+  r: Rect,
+  visible: Rect,
+  size: number,
+  colour: string,
+  sign: string,
+): void {
+  const x = Math.min(r.left + r.width, visible.left + visible.width - size);
+  const y = Math.max(r.top, visible.top + size);
+  badge(ctx, x, y, size, colour, sign);
+}
+
+/** On small cells the sign is still to come. */
 function markLoose(ctx: CanvasRenderingContext2D, r: Rect, cell: number): void {
   ctx.fillStyle = PALETTE.veil;
   ctx.fillRect(r.left, r.top, r.width, r.height);
-  stroke(ctx, r, PALETTE.stop.base, 3, [cell * 0.2, cell * 0.12]);
+  const small = cell < SIGN_INSIDE_PX;
+  stroke(ctx, r, PALETTE.stop.base, small ? 2 : 3, [cell * 0.2, cell * 0.12]);
+  if (small) return;
   badge(ctx, r.left + r.width / 2, r.top + r.height / 2, Math.max(cell * 0.24, MIN_SIGN_PX), PALETTE.stop.base, '!');
 }
 
@@ -156,9 +207,5 @@ export function markTarget(
   const r = footprintRect(layout, target);
   const colour = allowed ? PALETTE.go.base : PALETTE.stop.base;
   stroke(ctx, r, colour, 4, allowed ? [] : [cell * 0.2, cell * 0.15]);
-  // On the corner, but never cut by the edge of what is visible.
-  const size = Math.max(cell * 0.3, MIN_SIGN_PX);
-  const x = Math.min(r.left + r.width, visible.left + visible.width - size);
-  const y = Math.max(r.top, visible.top + size);
-  badge(ctx, x, y, size, colour, allowed ? '✓' : '✗');
+  cornerBadge(ctx, r, visible, Math.max(cell * 0.3, MIN_SIGN_PX), colour, allowed ? '✓' : '✗');
 }
