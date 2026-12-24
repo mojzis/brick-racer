@@ -126,7 +126,7 @@ describe('R15 pace', () => {
     }
   });
 
-  // The newest open track after each part, as the kid above meets it.
+  // The newest open track after each part, as the kid above meets it, without computer cars.
   it.each([
     [3, 'hills'],
     [4, 'junkyard'],

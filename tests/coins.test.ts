@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COIN_RATES } from '../src/data/economy';
-import { coinsFor } from '../src/game/coins';
+import { coinsFor, finishPay } from '../src/game/coins';
 import type { SimResult } from '../src/sim/race';
 
 const run = (over: Partial<SimResult>): SimResult => ({
@@ -64,6 +64,15 @@ describe('coins', () => {
     const result = run({ distance_m: 200, finished: true, airtime_s: 1.97 });
     expect(coinsFor(result, null, false).total).toBe(155);
     expect(coinsFor(result, null, true).total).toBe(62);
+  });
+
+  it.each([
+    [false, 50],
+    [true, 20],
+  ])('R15 the finish pay shown is the one paid, finished before: %s', (finishedBefore, coins) => {
+    expect(finishPay(finishedBefore)).toBe(coins);
+    const run200 = run({ distance_m: 200, finished: true });
+    expect(coinsFor(run200, null, finishedBefore).finish).toBe(coins);
   });
 
   it('R15 a crash on a finished track pays 40 % too', () => {

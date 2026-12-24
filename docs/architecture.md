@@ -86,6 +86,7 @@ won and of all coins counts up to them in 450 ms, before `#to-garage` opens. Und
 **Rides** ([0015](decisions/0015-each-ride-differs.md)): a pick in the track picker draws a seed (`app.ts`);
 `RaceScreen.start` makes the ride from it once, for the race, the drawn ground, the effects and the
 computer cars. `#stage[data-seed]` has it during a race. The picker draws the declared track, on a grid for six cards.
+Open cards show what their finish pays now, `+50` or `+20` ([0019](decisions/0019-slower-coins.md)).
 
 **Computer cars** ([0011](decisions/0011-tracks-and-computer-cars.md)): one `Race` each, driven by
 `botControls`, the same number of steps per frame as the player, paused with it, drawn pale behind

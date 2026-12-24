@@ -1,12 +1,13 @@
-/** The track picker: a big card for every track, with its records; closed ones have a lock. */
+/** The track picker: a big card for every track, with its records and what its finish pays; closed ones have a lock. */
 import { TRACKS, type Track } from '../data/tracks';
-import { isOpen, recordOf, type Progress } from '../game/progress';
+import { finishPay } from '../game/coins';
+import { isFinished, isOpen, recordOf, type Progress } from '../game/progress';
 import { fillSky } from '../render/draw-backdrop';
 import { PALETTE } from '../render/palette';
 import { lookOf } from '../render/track-look';
 import { buildGround, ledgesOf } from '../sim/terrain';
 import { element } from './dom';
-import { BACK_ICON, DISTANCE_ICON, LOCK_ICON, TIME_ICON } from './icons';
+import { BACK_ICON, COIN_ICON, DISTANCE_ICON, FLAG_ICON, LOCK_ICON, TIME_ICON } from './icons';
 import { onPress } from './press';
 
 /** The card lies under the Race button on a phone: a double tap must not start a race. */
@@ -99,6 +100,16 @@ function row(icon: string): { row: HTMLElement; value: HTMLElement } {
   return { row: line, value };
 }
 
+/** The flag, what reaching it pays, and a coin. */
+function finishPill(): { pill: HTMLElement; pay: HTMLElement } {
+  const pill = document.createElement('span');
+  pill.className = 'finish-pay';
+  const pay = document.createElement('span');
+  pill.innerHTML = FLAG_ICON + COIN_ICON;
+  pill.lastElementChild!.before(pay);
+  return { pill, pay };
+}
+
 export function createTracksScreen(
   onPick: (track: Track) => void,
   onBack: () => void,
@@ -120,7 +131,8 @@ export function createTracksScreen(
     const lock = document.createElement('span');
     lock.className = 'lock';
     lock.innerHTML = LOCK_ICON;
-    view.append(lock);
+    const { pill, pay } = finishPill();
+    view.append(lock, pill);
     const distance = row(DISTANCE_ICON);
     const time = row(TIME_ICON);
     const records = document.createElement('span');
@@ -132,7 +144,7 @@ export function createTracksScreen(
       if (startedAt < armedAt || button.hasAttribute('data-locked')) return;
       onPick(track);
     });
-    return { track, button, lock, distance: distance.value, time: time.value };
+    return { track, button, lock, pill, pay, distance: distance.value, time: time.value };
   });
   // With nothing to scroll, a sliding finger must still not be taken as a gesture.
   grid.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -140,7 +152,7 @@ export function createTracksScreen(
   return {
     show({ best_m, best_s }) {
       armedAt = performance.now() + GUARD_MS;
-      for (const { track, button, lock, distance, time } of cards) {
+      for (const { track, button, lock, pill, pay, distance, time } of cards) {
         const locked = !isOpen(best_m, track.id);
         const metres = recordOf(best_m, track.id);
         const seconds = recordOf(best_s, track.id);
@@ -151,8 +163,12 @@ export function createTracksScreen(
         button.dataset.bestM = metres === undefined ? '' : String(metres);
         button.dataset.bestS = seconds === undefined ? '' : String(seconds);
         const name = `Track ${track.id}${locked ? ', locked' : ''}`;
-        button.setAttribute('aria-label', `${name}. Best distance ${far}. Best time ${fast}`);
+        const coins = finishPay(isFinished(best_m, track.id));
+        const pays = locked ? '' : `. Finish pays ${coins} coins`;
+        button.setAttribute('aria-label', `${name}. Best distance ${far}. Best time ${fast}${pays}`);
         lock.hidden = !locked;
+        pill.hidden = locked;
+        pay.textContent = `+${coins}`;
         distance.textContent = far;
         time.textContent = fast;
       }

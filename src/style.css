@@ -1318,6 +1318,7 @@ button[data-pressed] {
   flex: 1;
   width: 100%;
   min-height: 0;
+  container-type: inline-size;
 }
 
 [data-track] canvas {
@@ -1344,6 +1345,29 @@ button[data-pressed] {
   max-width: 60%;
   height: 72px;
   max-height: 80%;
+}
+
+/* Top left: the picture's finish flag is on the right. */
+[data-track] .finish-pay {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.05em 0.4em;
+  border: 2px solid var(--ink);
+  border-radius: 1em;
+  background: var(--paper);
+  /* Narrow pictures: smaller, to stay left of the flag. */
+  font-size: min(1em, 13cqw);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+[data-track] .finish-pay svg {
+  width: 1.1em;
+  height: 1.1em;
 }
 
 /* Side by side, or one under the other where the numbers are too long for that. */
