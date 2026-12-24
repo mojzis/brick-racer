@@ -240,6 +240,12 @@ button[data-pressed] {
   bottom: 1px;
   font-size: 18px;
   font-weight: bold;
+  /* Readable over a dark part. */
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 2px var(--paper);
 }
 
 #race {
