@@ -1394,6 +1394,7 @@ button[data-pressed] {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 [data-track] .record svg {
@@ -1499,6 +1500,22 @@ button[data-pressed] {
   [data-track] .record svg {
     width: 17px;
     height: 17px;
+  }
+}
+
+/* Five columns in a small one: room for the longest time in a wide system font. */
+@media (max-height: 420px) and (max-width: 640px) {
+  [data-track] {
+    font-size: 13px;
+  }
+
+  [data-track] .record {
+    gap: 3px;
+  }
+
+  [data-track] .record svg {
+    width: 15px;
+    height: 15px;
   }
 }
 
