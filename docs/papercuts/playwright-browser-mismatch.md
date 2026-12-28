@@ -10,6 +10,7 @@ preinstalled Chromium belongs to another Playwright version, and downloading ano
 A local, uncommitted config beside `playwright.config.ts` works: spread its default export, set
 `use.launchOptions.executablePath` to `/opt/pw-browsers/chromium` and export `QA_URL` again.
 With that browser `e2e/canyon.spec.ts` "the number on a distance sign stands in the middle of its plate"
-fails on an unchanged `main` too.
+fails on an unchanged `main` too, and passes in CI. CI's font is also a little wider: a layout that fits here by
+less than a pixel fails there.
 **Cost:** half an hour, again in every new session.
 **Idea for a fix:** read the path from an environment variable in `playwright.config.ts`.

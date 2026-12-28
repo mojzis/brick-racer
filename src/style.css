@@ -1371,7 +1371,7 @@ button[data-pressed] {
   border-radius: 1em;
   background: var(--paper);
   /* Narrow pictures: smaller, to stay left of the flag. */
-  font-size: min(1em, 12.5cqw);
+  font-size: min(1em, 11.5cqw);
   line-height: 1.2;
   pointer-events: none;
 }
