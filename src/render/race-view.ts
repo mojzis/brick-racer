@@ -8,10 +8,15 @@ export const seatOf = (view: RaceView): PartView => view.parts.find((p) => p.id 
 
 const between = (a: number, b: number, share: number) => a + (b - a) * share;
 
-/** The parts `share` of the way from `previous` to `current`. */
+/** The parts and birds `share` of the way from `previous` to `current`. */
 export function interpolate(previous: RaceView, current: RaceView, share: number): RaceView {
+  const birds = current.birds?.map((bird, i) => {
+    const from = previous.birds?.[i] ?? bird;
+    return { ...bird, x_m: between(from.x_m, bird.x_m, share), y_m: between(from.y_m, bird.y_m, share) };
+  });
   return {
     ...current,
+    ...(birds && { birds }),
     parts: current.parts.map((part, i) => {
       const from = previous.parts[i]!;
       return {

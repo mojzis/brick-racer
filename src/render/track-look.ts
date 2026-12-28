@@ -9,7 +9,7 @@ export interface Lit {
 }
 
 export interface Layer extends Lit {
-  shape: 'clouds' | 'round' | 'trees' | 'peaks' | 'heaps' | 'mesas' | 'crags' | 'stars' | 'craters';
+  shape: 'clouds' | 'round' | 'trees' | 'peaks' | 'heaps' | 'mesas' | 'crags' | 'stars' | 'craters' | 'sea' | 'palms';
   /** Share of the ground's pace at which it scrolls: 0 stands still. */
   speed: number;
   /** Height of its highest point on the screen, 0 = top, 1 = bottom. */
@@ -29,7 +29,7 @@ export interface TrackLook {
   /** Below the nearest layer it fades to this, so that a gap looks deep; absent = one tone. */
   haze?: string;
   landmark: Lit & {
-    kind: 'sun' | 'castle' | 'crane' | 'arch' | 'cliff' | 'planet';
+    kind: 'sun' | 'castle' | 'crane' | 'arch' | 'cliff' | 'planet' | 'lighthouse' | 'volcano' | 'balloon';
     shade: string;
     /** How many of the layers it stands in front of. */
     over: number;
@@ -46,7 +46,7 @@ export interface TrackLook {
   card_m?: number;
 }
 
-const { meadow, hills, junkyard, canyon, cliffs, moon } = PALETTE;
+const { meadow, hills, junkyard, canyon, cliffs, moon, beach, volcano, islands } = PALETTE;
 
 const MEADOW: TrackLook = {
   ...meadow,
@@ -113,6 +113,41 @@ const MOON: TrackLook = {
   card_m: 16,
 };
 
+const BEACH: TrackLook = {
+  ...beach,
+  layers: [
+    { shape: 'clouds', speed: 0.08, top: 0.08, ...beach.cloud },
+    { shape: 'sea', speed: 0.14, top: 0.46, ...beach.far },
+    { shape: 'palms', speed: 0.32, top: 0.5, ...beach.near },
+  ],
+  landmark: { kind: 'lighthouse', over: 2, ...beach.landmark },
+  // The short sides of its dunes are steep for a long car.
+  view: { lean_rad: 0.4 },
+};
+
+const VOLCANO: TrackLook = {
+  ...volcano,
+  layers: [
+    { shape: 'peaks', speed: 0.12, top: 0.4, ...volcano.far },
+    { shape: 'crags', speed: 0.32, top: 0.5, ...volcano.near },
+  ],
+  landmark: { kind: 'volcano', over: 1, ...volcano.landmark },
+  // Its big climb is as steep as those of the cliffs.
+  view: { lean_rad: 0.7 },
+};
+
+/** Only sky under them: nothing solid stands behind the gaps. */
+const ISLANDS: TrackLook = {
+  ...islands,
+  layers: [
+    { shape: 'clouds', speed: 0.08, top: 0.1, ...islands.cloud },
+    { shape: 'clouds', speed: 0.3, top: 0.5, ...islands.near },
+  ],
+  landmark: { kind: 'balloon', over: 1, ...islands.landmark },
+  view: { least_m: 28 },
+  card_m: 8,
+};
+
 const LOOKS: Readonly<Record<string, TrackLook>> = {
   meadow: MEADOW,
   hills: HILLS,
@@ -120,6 +155,9 @@ const LOOKS: Readonly<Record<string, TrackLook>> = {
   canyon: CANYON,
   cliffs: CLIFFS,
   moon: MOON,
+  beach: BEACH,
+  volcano: VOLCANO,
+  islands: ISLANDS,
 };
 
 export const lookOf = (trackId: string): TrackLook =>

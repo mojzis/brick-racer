@@ -2,6 +2,7 @@
  * What stands behind a track: the sky, layers that scroll slower than the ground, and the
  * landmark. Sizes are shares of the screen's height, so nothing is squashed on a wide screen.
  */
+import { balloon, lighthouse, volcano } from './bird-landmarks';
 import type { Camera } from './camera';
 import type { Layer, TrackLook } from './track-look';
 
@@ -10,7 +11,7 @@ type Ctx = CanvasRenderingContext2D;
 /** Where the landmark stands at the start and at the finish, as shares of the width: right of the HUD. */
 const LANDMARK_X = { start: 0.8, finish: 0.72 };
 /** How far each reaches to the right of its middle, of the castle without its peak. */
-const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35, arch: 0.2, cliff: 0.2, planet: 0.18 } as const;
+const LANDMARK_REACH = { sun: 0.19, castle: 0.13, crane: 0.35, arch: 0.2, cliff: 0.2, planet: 0.18, lighthouse: 0.19, volcano: 0.35, balloon: 0.14 } as const;
 /** Width of the lit rim. */
 const RIM = 0.01;
 /** Below this the nearest layer is solid. */
@@ -277,6 +278,49 @@ const SHAPES: Record<Layer['shape'], Shape> = {
       for (const [dx, dy, size] of SMALL_STARS) disc(ctx, x + dx * u, top + dy * u, size * u);
     },
   },
+  sea: {
+    gap: 0.5,
+    reach: 0.27,
+    solid: true,
+    fill(ctx, i, x, top, u) {
+      const y = top + u * 0.05;
+      ctx.fillRect(x - u * 0.26, y, u * 0.52, u * (FOOT + 0.02) - y);
+      // Every second piece has a boat on it, with its sail up.
+      if (!vary([1, 0, 1, 0, 0], i)) return;
+      slab(ctx, x, y - u * 0.014, u * 0.05, y + u * 0.012, u * 0.034);
+      ctx.beginPath();
+      ctx.moveTo(x - u * 0.008, y - u * 0.02);
+      ctx.lineTo(x - u * 0.008, y - u * vary([0.1, 0.075], i));
+      ctx.lineTo(x + u * 0.045, y - u * 0.02);
+      ctx.fill();
+    },
+  },
+  palms: {
+    gap: 0.6,
+    reach: 0.65,
+    solid: true,
+    fill(ctx, i, x, top, u) {
+      const crest = top + u * vary([0.092, 0.122, 0.1], i);
+      dome(ctx, x, crest, u * vary([0.6, 0.48], i), u * (FOOT + 0.02));
+      const lean = vary([1, -1, 1], i) * u;
+      const [tall, size] = [u * vary([0.15, 0.11, 0.13], i), u * vary([0.06, 0.048, 0.055], i)];
+      const [headX, headY] = [x + lean * 0.05, crest - tall];
+      slab(ctx, x, crest - 1, u * 0.008, crest + u * 0.02, u * 0.014);
+      ctx.beginPath();
+      ctx.moveTo(x - u * 0.009, crest + u * 0.01);
+      ctx.quadraticCurveTo(x, crest - tall * 0.6, headX, headY);
+      ctx.quadraticCurveTo(x + u * 0.018, crest - tall * 0.5, x + u * 0.011, crest + u * 0.01);
+      ctx.fill();
+      // Leaves that hang over at their ends.
+      for (const [dx, dy] of PALM_LEAVES) {
+        ctx.beginPath();
+        ctx.moveTo(headX, headY - size * 0.12);
+        ctx.quadraticCurveTo(headX + dx * size * 0.6, headY + (dy - 0.75) * size, headX + dx * size, headY + dy * size);
+        ctx.quadraticCurveTo(headX + dx * size * 0.5, headY + (dy - 0.3) * size, headX, headY + size * 0.14);
+        ctx.fill();
+      }
+    },
+  },
   craters: {
     gap: 0.86,
     reach: 0.55,
@@ -307,6 +351,9 @@ const SMALL_STARS = [
   [-0.2, 0.25, 0.0045], [0.02, 0.27, 0.006],
 ] as const;
 
+/** Where the leaves of a palm end, from its head. */
+const PALM_LEAVES = [[-1.2, 0.45], [-0.95, -0.25], [0.95, -0.25], [1.2, 0.45], [0.25, 0.7]] as const;
+
 /** Middles and heights over the crest of the trees on one hill. */
 const TREES = {
   one: [[0.02, 1.2]],
@@ -332,6 +379,10 @@ function drawLayer(ctx: Ctx, width: number, height: number, camera: Camera, laye
 type Landmark = (ctx: Ctx, x: number, u: number, colours: TrackLook['landmark']) => void;
 
 const LANDMARKS: Record<TrackLook['landmark']['kind'], Landmark> = {
+  lighthouse: (ctx, x, u, colours) => lighthouse(ctx, x, u, FOOT + 0.02, colours),
+  volcano: (ctx, x, u, colours) => volcano(ctx, x, u, FOOT + 0.02, colours),
+  balloon: (ctx, x, u, colours) => balloon(ctx, x, u, FOOT + 0.02, colours),
+
   sun(ctx, x, u, { light, base, shade }) {
     const [y, r] = [u * 0.24, u * 0.12];
     ctx.fillStyle = light;

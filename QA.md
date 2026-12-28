@@ -6,7 +6,7 @@ tiers:
   - name: fast
     cmd: npm run check
     when: every change
-    expect: {collected_min: 0, skips: [], warnings_max: 0, seconds: [0, 90]}
+    expect: {collected_min: 0, skips: [], warnings_max: 0, seconds: [0, 130]}
   - name: e2e
     cmd: npm run e2e -- --trace off
     when: any change in src/ui/, src/render/ or index.html; before merge
@@ -51,9 +51,11 @@ tiers:
 | C18 favicon served | reference | `npx playwright test -g C18` | proposed |
 | C19 race frame budget | bounds | `npx playwright test -g C19` | proposed |
 | C20 reduced motion | reference | `npx playwright test -g C20` | proposed |
+| C21 birds: per ride, one shove, never motor or battery | invariant | `npx vitest run -t birds` | proposed |
+| C22 rocket up: own button and fuel, saved | reference | `npx vitest run -t lift && npx playwright test -g lift` | proposed |
 
 Cases C1-C8 are defined in [docs/pitches/v1.md](docs/pitches/v1.md#reference-cases), C9 on in
-[docs/pitch.md](docs/pitch.md#reference-cases).
+[docs/pitch.md](docs/pitch.md#reference-cases), C21 and C22 in [0020](docs/decisions/0020-birds-and-rockets-that-point-up.md).
 
 **Diff vs main:** run C1, C2, C6, C7 (and C14 once it exists) on both refs and compare distances and coins.
 

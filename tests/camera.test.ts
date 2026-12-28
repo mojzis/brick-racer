@@ -1,4 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
+import { ISLANDS } from '../src/data/bird-tracks';
 import { CLIFFS, MEADOW, MOON, TRACKS } from '../src/data/tracks';
 import { findPart } from '../src/sim/geometry';
 import { cameraAt, followed, followHeight, metresAcross, stayAtGround, toScreen, toWorld, type View } from '../src/render/camera';
@@ -149,7 +150,7 @@ describe('R14 the race camera and big cars', () => {
     for (const blueprint of [REF, UPGRADED]) {
       const reach = reachOf(createRace({ blueprint, track }).view());
       for (const [width, height] of SIZES) {
-        expect(metresAcross(reach, width, height, lookOf(track.id).view)).toBe(track === MOON ? 36 : 24);
+        expect(metresAcross(reach, width, height, lookOf(track.id).view)).toBe(track === MOON ? 36 : track === ISLANDS ? 28 : 24);
       }
     }
   });

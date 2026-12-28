@@ -8,12 +8,14 @@ const TOUGH = new Set(['seat', 'wheel', 'bumper']);
 
 /**
  * Sums what the track pushes on each part of the car during a world step. Parts of one car
- * never touch, so every contact is with the track. Call the returned function after the
- * step: it breaks off what was hit too hard and forgets the sums.
+ * never touch, so every contact is with the track; `add` is for a bird. Call `breakOffHit` after
+ * the step: it breaks off what was hit too hard and forgets the sums.
  */
-export function watchHits(world: World, car: Car): () => boolean {
+export function watchHits(world: World, car: Car) {
   const partOf = new Map<Body, CarPart>(car.parts.map((p) => [p.body, p]));
   const hits = new Map<CarPart, number>();
+  const add = (part: CarPart, impulse_ns: number) =>
+    void hits.set(part, (hits.get(part) ?? 0) + impulse_ns);
   world.on('post-solve', (contact, impulse) => {
     // The world is locked here: only collect.
     const points = contact.getManifold().pointCount;
@@ -22,14 +24,14 @@ export function watchHits(world: World, car: Car): () => boolean {
     for (let i = 0; i < points; i++) sum_ns += normalImpulses[i]!;
     for (const fixture of [contact.getFixtureA(), contact.getFixtureB()]) {
       const part = partOf.get(fixture.getBody());
-      if (part) hits.set(part, (hits.get(part) ?? 0) + sum_ns);
+      if (part) add(part, sum_ns);
     }
   });
 
   // A spring under load is part of its wheel's suspension: its hits are the wheel's bumps.
   const carrying = new Set(car.axles.map((a) => a.on).filter((p) => p.part.kind === 'spring'));
 
-  return () => {
+  const breakOffHit = (): boolean => {
     const broken = new Set<CarPart>();
     for (const [part, sum_ns] of hits) {
       const tough = TOUGH.has(part.part.kind) || carrying.has(part);
@@ -40,6 +42,7 @@ export function watchHits(world: World, car: Car): () => boolean {
     breakOff(world, car, broken);
     return true;
   };
+  return { add, breakOffHit };
 }
 
 /** Cuts the welds of the hit parts; whatever then no longer reaches the seat is lost. */

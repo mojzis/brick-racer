@@ -71,4 +71,19 @@ export const COMPUTER_CARS: Readonly<Record<string, readonly Blueprint[]>> = {
     wing(of('t2', 'small', 't3')),
     winged(six(of('t3', 't1', 't3')), 'wing-t2'),
   ],
+  beach: [
+    winged(six(of('t2', 'small', 't3')), 'wing-t1'),
+    winged(six(of('t1', 't1', 't3')), 'wing-t1'),
+    winged(six(of('t2', 't1', 't3')), 'wing-t2'),
+  ],
+  volcano: [
+    winged(six(of('t1', 't2', 't3')), 'wing-t1'),
+    wing(of('t2', 't2', 't3')),
+    winged(six(of('t3', 't2', 't3')), 'wing-t2'),
+  ],
+  islands: [
+    winged(six(of('t2', 'small', 't3')), 'wing-t1'),
+    winged(six(of('t1', 't1', 't3')), 'wing-t1'),
+    winged(six(of('t2', 't1', 't3')), 'wing-t2'),
+  ],
 };

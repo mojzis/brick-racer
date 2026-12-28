@@ -5,6 +5,8 @@ export interface BlueprintPart {
   /** Bottom-left cell of the part, y up. */
   x: number;
   y: number;
+  /** Only on a rocket: it points up instead of forward. */
+  up?: true;
 }
 
 export interface Blueprint {
@@ -17,6 +19,7 @@ export interface PlacedPart {
   index: number;
   x: number;
   y: number;
+  up?: true;
 }
 
 export function findPart(id: string): Readonly<Part> | undefined {

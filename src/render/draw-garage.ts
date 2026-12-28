@@ -47,12 +47,16 @@ export function drawGarage(
 
   /** Drawn last, as the parts next to a corner would cover its sign. */
   const cornerSigns: Rect[] = [];
+  /** Of the rockets, which a tap turns. */
+  const turnSigns: Rect[] = [];
   const draw = (index: number) => {
     const placed = view.blueprint.parts[index]!;
     const part = findPart(placed.id);
     if (!part) return;
     const r = footprintRect(layout, { ...placed, w: part.w, h: part.h });
-    const paint = (on: CanvasRenderingContext2D) => drawPart(on, part, r.left, r.top, layout.cell);
+    const { up } = placed;
+    const paint = (on: CanvasRenderingContext2D) => drawPart(on, part, r.left, r.top, layout.cell, 0, up);
+    if (part.kind === 'rocket' && index !== view.dragging && meets(r, visible)) turnSigns.push(r);
     if (index === view.dragging) drawFaded(ctx, ORIGIN_ALPHA, grown(r, layout.cell), paint);
     else paint(ctx);
     if (!view.loose.includes(index)) return;
@@ -64,6 +68,7 @@ export function drawGarage(
   for (const index of drawOrder(view.blueprint)) if (index !== moving?.index) draw(index);
   // Over its neighbours, while it is larger or beside its place.
   if (moving) drawMoving(ctx, layout, view.blueprint, moving, draw);
+  for (const r of turnSigns) turnBadge(ctx, r, Math.max(layout.cell * 0.17, MIN_SIGN_PX));
   for (const r of cornerSigns) cornerBadge(ctx, r, visible, MIN_SIGN_PX, PALETTE.stop.base, '!');
 
   if (view.target) markTarget(ctx, layout, visible, view.target);
@@ -169,6 +174,25 @@ function badge(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(sign, x, y);
+}
+
+/** An arrow going round, on the bottom right corner. */
+function turnBadge(ctx: CanvasRenderingContext2D, r: Rect, size: number): void {
+  const [x, y] = [r.left + r.width - size / 2, r.top + r.height - size / 2];
+  ctx.fillStyle = PALETTE.seat.line;
+  ctx.beginPath();
+  ctx.arc(x, y, size, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = ctx.fillStyle = PALETTE.paper;
+  ctx.lineWidth = size * 0.24;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.5, -0.1 * Math.PI, 1.4 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + size * 0.12, y - size * 0.95);
+  ctx.lineTo(x + size * 0.12, y - size * 0.05);
+  ctx.lineTo(x - size * 0.62, y - size * 0.5);
+  ctx.fill();
 }
 
 /** On the top right corner, but never cut by the edge of what is visible. */

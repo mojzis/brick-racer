@@ -6,6 +6,7 @@ import {
   placePart,
   remaining,
   removePart,
+  turnPart,
   type GarageState,
 } from '../game/garage';
 import { clipTo, drawGarage, markTarget, type GarageView } from '../render/draw-garage';
@@ -54,6 +55,8 @@ interface Held {
   id: PartId;
   /** Index in the blueprint; null when taken from the tray. */
   index: number | null;
+  /** A rocket that points up. */
+  up?: true;
   /** Where the part is held, in cells from its bottom-left corner. */
   grab: { x: number; y: number };
 }
@@ -62,6 +65,7 @@ interface Held {
 interface Motion {
   kind: MotionKind;
   id: PartId;
+  up?: true;
   /** The placed part that moves; null for the ghost of a part from the tray. */
   index: number | null;
   /** The cells that refused the part: they stay marked while it wobbles. */
@@ -136,14 +140,14 @@ export function createGarageScreen(
   const padOf = (id: PartId) => Math.ceil(overhang(PARTS[id]) * layout.cell);
 
   /** `refused`: cells whose mark is not to be hidden by the ghost, which lies over the stage. */
-  function paintGhost(id: PartId, shift = 0, refused: GarageView['target'] = null): void {
+  function paintGhost({ id, up }: Pick<Held, 'id' | 'up'>, shift = 0, refused: GarageView['target'] = null): void {
     const g = ghost.getContext('2d');
     if (!g) return;
     const ratio = window.devicePixelRatio;
     const pad = padOf(id);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.clearRect(0, 0, ghost.width, ghost.height);
-    drawPart(g, PARTS[id], pad, pad, layout.cell);
+    drawPart(g, PARTS[id], pad, pad, layout.cell, 0, up);
     if (!refused) return;
     g.translate(-ghostAt.left - shift, -ghostAt.top);
     g.save();
@@ -153,10 +157,10 @@ export function createGarageScreen(
   }
 
   /** A frame of the wobble of a part from the tray. */
-  function wobbleGhost({ id, refused, share }: Motion): void {
-    const shift = poseAt('wobble', share).shift * layout.cell;
+  function wobbleGhost(part: Motion): void {
+    const shift = poseAt('wobble', part.share).shift * layout.cell;
     moveGhost(shift);
-    paintGhost(id, shift, refused);
+    paintGhost(part, shift, part.refused);
   }
 
   function stopMotion(): void {
@@ -227,7 +231,7 @@ export function createGarageScreen(
       ghost.height = Math.round(height * ratio);
       ghost.style.width = `${width}px`;
       ghost.style.height = `${height}px`;
-      paintGhost(part.id);
+      paintGhost(part);
       ghost.hidden = false;
     }
     ghostAt = {
@@ -291,14 +295,16 @@ export function createGarageScreen(
         };
         redraw();
       },
-      drop(px, py) {
+      drop(px, py, moved) {
         const before = JSON.stringify(state.blueprint);
         const cell = cellAt(part, px, py);
         const from = part.index === null ? null : state.blueprint.parts[part.index]!;
         if (part.index === null) {
           if (cell) state = placePart(state, part.id, cell.x, cell.y);
         } else {
-          state = cell
+          // A tap on a rocket turns it.
+          if (!moved) state = turnPart(state, part.index);
+          else state = cell
             ? movePart(state, part.index, cell.x, cell.y)
             : removePart(state, part.index);
         }
@@ -366,9 +372,9 @@ export function createGarageScreen(
       pan(e);
       return;
     }
-    const { id, x, y } = parts[index]!;
+    const { id, x, y, up } = parts[index]!;
     const at = toCells(layout, e.clientX, e.clientY);
-    drag(e, { id, index, grab: { x: at.x - x, y: at.y - y } });
+    drag(e, { id, index, up, grab: { x: at.x - x, y: at.y - y } });
   });
 
   function updateRaceButton(loose: readonly number[]): void {

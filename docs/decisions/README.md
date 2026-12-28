@@ -28,3 +28,4 @@ one: supersede it and link both ways.
 - [0017](0017-cliffs-moon-and-rolled-back.md) cliffs and moon, end `slope` after rolling back 20 m, view per track
 - [0018](0018-shop-captions.md) shop names, stat bars from the part data, dear cards can be looked at
 - [0019](0019-slower-coins.md) coin rates halved, a finished track pays 40 % of them
+- [0020](0020-birds-and-rockets-that-point-up.md) beach, volcano, islands; birds; rockets that point up, a button per direction

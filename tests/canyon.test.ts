@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { PHYSICS } from '../src/data/physics';
+import { ISLANDS } from '../src/data/bird-tracks';
 import { CANYON, gravityOf, HILLS, JUNKYARD, MEADOW, MOON, TRACKS, type Track } from '../src/data/tracks';
 import { coinsFor } from '../src/game/coins';
 import { cameraAt, followHeight, stayAtGround, toScreen } from '../src/render/camera';
@@ -285,8 +286,8 @@ describe('R12 the camera at a gap', () => {
 
 describe('R12 gravity', () => {
   it('R12 a track without a value has the usual gravity, and the canyon is one', () => {
-    const others = TRACKS.filter((on) => on !== MOON);
-    expect(others).toHaveLength(TRACKS.length - 1);
+    const others = TRACKS.filter((on) => on !== MOON && on !== ISLANDS);
+    expect(others).toHaveLength(TRACKS.length - 2);
     expect(others.map(gravityOf)).toEqual(others.map(() => 10));
     expect(gravityOf({ ...CANYON, gravity_m_s2: 3 })).toBe(3);
   });

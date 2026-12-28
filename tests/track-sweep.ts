@@ -27,7 +27,7 @@ export function sweepTrack(track: Track, reached: (seen: { finished: number; bes
           const race = createRace({ blueprint: car, track });
           let steps = 0;
           while (!race.result) {
-            race.step({ gas: true, brake: false, tilt, rocket: true });
+            race.step({ gas: true, brake: false, tilt, rocket: true, lift: true });
             if (++steps % 30 !== 0 && !race.result) continue;
             const view = race.view();
             const values = view.parts.flatMap((p) => [p.x_m, p.y_m, p.angle_rad]);

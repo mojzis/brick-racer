@@ -74,6 +74,23 @@ function picture(track: Track): HTMLCanvasElement {
     ctx.restore();
   });
 
+  // A bird over every third place where one flies: all of them would hide the sky.
+  for (const bird of (track.birds ?? []).filter((_, i) => i % 3 === 1)) {
+    const [at, over] = [x(bird.x_m), y(ground.find((p) => p.x >= bird.x_m)!.y) - 66];
+    // Clear of the upper edge and of the finish flag.
+    if (over < 60 || at > width * 0.85) continue;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    for (const [colour, line] of [[PALETTE.bird.line, 13], [PALETTE.bird.base, 6]] as const) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = line;
+      ctx.beginPath();
+      ctx.moveTo(at - 17, over - 26);
+      ctx.lineTo(at, over);
+      ctx.lineTo(at + 17, over - 26);
+      ctx.stroke();
+    }
+  }
+
   // The finish flag.
   const at = x(track.length_m);
   const foot = y(ground.find((p) => p.x >= track.length_m)!.y);

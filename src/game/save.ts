@@ -74,12 +74,13 @@ function readBlueprint(
     if (!part || typeof x !== 'number' || typeof y !== 'number') continue;
     if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
     if (x < 0 || y < 0 || x + part.w > grid.width || y + part.h > grid.height) continue;
-    const next: PlacedPart = { part, index: placed.length, x, y };
+    const up = part.kind === 'rocket' && entry.up === true;
+    const next: PlacedPart = { part, index: placed.length, x, y, ...(up && { up }) };
     if (placed.some((other) => overlaps(next, other))) continue;
     if (placed.filter((other) => other.part === part).length >= (owned[part.id] ?? 0)) continue;
     placed.push(next);
   }
-  return { parts: placed.map(({ part, x, y }) => ({ id: part.id, x, y })) };
+  return { parts: placed.map(({ part, x, y, up }) => ({ id: part.id, x, y, ...(up && { up }) })) };
 }
 
 /** A build from the 12 x 8 grid, moved as a whole to the bottom middle of the grid. */
@@ -89,7 +90,7 @@ function toBottomMiddle({ parts }: Blueprint): Blueprint {
   const right = Math.max(...parts.map((p) => p.x + PARTS[p.id].w));
   const dx = Math.floor((GRID.width - (right - left)) / 2) - left;
   const dy = -Math.min(...parts.map((p) => p.y));
-  return { parts: parts.map(({ id, x, y }) => ({ id, x: x + dx, y: y + dy })) };
+  return { parts: parts.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })) };
 }
 
 /** The finite numbers of a record that `fits`, by track id. */

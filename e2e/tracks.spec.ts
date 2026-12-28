@@ -30,7 +30,7 @@ import {
   type Box,
 } from './helpers';
 
-const IDS = ['meadow', 'hills', 'junkyard', 'canyon', 'cliffs', 'moon'];
+const IDS = ['meadow', 'hills', 'junkyard', 'canyon', 'cliffs', 'moon', 'beach', 'volcano', 'islands'];
 const UPGRADE: [string, string, string] = ['wheel-t1', 'motor-t1', 'battery-small'];
 
 const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`);
@@ -49,14 +49,14 @@ async function expectPay(page: Page, id: string, coins: number): Promise<void> {
 const opacity = (page: Page, id: string) =>
   page.locator(`${trackCard(id)} canvas`).evaluate((el) => Number(getComputedStyle(el).opacity));
 
-test('track picker: a new game has six cards and only the meadow open', async ({
+test('track picker: a new game has nine cards and only the meadow open', async ({
   page,
   isMobile,
 }) => {
   const problems = await open(page);
   await build(page, dragFor(isMobile));
   await press(page, '#race', isMobile);
-  await expect(page.locator('[data-track]')).toHaveCount(6);
+  await expect(page.locator('[data-track]')).toHaveCount(9);
   expect(await locked(page)).toEqual(IDS.slice(1));
   for (const id of IDS.slice(1)) {
     await expect(page.locator(trackCard(id))).toHaveAttribute('aria-disabled', 'true');
@@ -315,9 +315,9 @@ async function expectPills(page: Page, ids: string[]): Promise<void> {
   }
 }
 
-/** Every track open; the moon is not finished yet. */
+/** Every track open; the islands are not finished yet. */
 const ALL_OPEN = carSave(UPGRADE, {
-  best_m: { meadow: 200, hills: 250, junkyard: 350, canyon: 400, cliffs: 420 },
+  best_m: { meadow: 200, hills: 250, junkyard: 350, canyon: 400, cliffs: 420, moon: 500, beach: 450, volcano: 480 },
 });
 
 test('track screens layout: the picker', async ({ page, browser, baseURL }) => {
@@ -355,12 +355,12 @@ async function fillPicker(page: Page): Promise<void> {
   });
 }
 
-/** Six open cards, each with its picture and both numbers whole inside it. */
-async function expectSixCards(page: Page): Promise<void> {
+/** Nine open cards, each with its picture and both numbers whole inside it. */
+async function expectAllCards(page: Page): Promise<void> {
   const ids = await page
     .locator('[data-track]')
     .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.track!));
-  expect(ids).toHaveLength(6);
+  expect(ids).toHaveLength(9);
   await expectFits(page, ['#tracks-back', ...ids.map(trackCard)]);
   await expectPills(page, ids);
   const { width, height } = page.viewportSize()!;
@@ -387,7 +387,7 @@ async function expectSixCards(page: Page): Promise<void> {
   }
 }
 
-test('R12 track screens layout: six cards with the longest numbers', async ({ page, browser, baseURL }) => {
+test('R12 track screens layout: nine cards with the longest numbers', async ({ page, browser, baseURL }) => {
   await atEverySize(
     { page, browser, baseURL },
     async (on) => {
@@ -397,7 +397,7 @@ test('R12 track screens layout: six cards with the longest numbers', async ({ pa
       await fillPicker(on);
     },
     async (on) => {
-      await expectSixCards(on);
+      await expectAllCards(on);
       if (on.viewportSize()!.width !== NARROW.width) return;
       // Just wide enough for three columns: the narrowest pictures with the large font.
       await on.setViewportSize({ width: 501, height: 900 });
@@ -407,7 +407,7 @@ test('R12 track screens layout: six cards with the longest numbers', async ({ pa
   );
 });
 
-test('R12 track screens layout: six cards inside safe-area insets in a low window', async ({ page }) => {
+test('R12 track screens layout: nine cards inside safe-area insets in a low window', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setSafeAreaInsetsOverride', {
@@ -417,7 +417,7 @@ test('R12 track screens layout: six cards inside safe-area insets in a low windo
   await seed(page, ALL_OPEN);
   await page.locator('#race').click();
   await fillPicker(page);
-  await expectSixCards(page);
+  await expectAllCards(page);
   for (const card of await page.locator('[data-track]').all()) {
     const box = (await card.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(44);

@@ -25,6 +25,8 @@ export interface Axle {
 
 export interface Rocket {
   part: CarPart;
+  /** Points up instead of forward, with its own control. */
+  up: boolean;
   thrust_n: number;
   /** Sim steps of burning, at the start and now. */
   full_steps: number;
@@ -63,7 +65,7 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
 
   // A fixed order, so the order of the blueprint can't change the result.
   const placed = blueprint.parts
-    .map(({ id, x, y }, index): PlacedPart => ({ part: findPart(id)!, index, x, y }))
+    .map(({ id, x, y, up }, index): PlacedPart => ({ part: findPart(id)!, index, x, y, ...(up && { up }) }))
     .sort((a, b) => a.y - b.y || a.x - b.x || a.part.id.localeCompare(b.part.id, 'en'));
 
   // Metres count from the build's own corner: from the grid's, the car's place on the grid
@@ -118,8 +120,9 @@ export function assembleCar(world: World, blueprint: Blueprint): Car {
   const rockets = parts.flatMap((p): Rocket[] => {
     if (p.part.kind !== 'rocket') return [];
     const steps = Math.round(p.part.burn_s / PHYSICS.step_s);
-    const { thrust_n } = p.part;
-    return [{ part: p, thrust_n, full_steps: steps, fuel_steps: steps, burning: false }];
+    const up = p.up === true;
+    const thrust_n = p.part.thrust_n * (up ? PHYSICS.liftFactor : 1);
+    return [{ part: p, up, thrust_n, full_steps: steps, fuel_steps: steps, burning: false }];
   });
 
   const seat = parts.find((p) => p.part.kind === 'seat')!;
