@@ -29,6 +29,13 @@ export const PHYSICS = {
   stall: { distance_m: 0.5, duration_s: 5 },
   /** A harder hit than this (sum over one step) knocks a part off. */
   breakImpulse_ns: 70,
+  /**
+   * A bird that meets the car. It pushes with its mass times the speed at which the two meet, so a
+   * slow car keeps its parts (`breakImpulse_ns`). Then it flies away, at `away_m_s`.
+   */
+  bird: { mass_kg: 7, radius_m: 0.4, away_m_s: { x: 3, y: 7 } },
+  /** How much stronger a rocket that points up pushes: with less the first one lifts no car. */
+  liftFactor: 2,
   /** On a track with gaps: a seat this far below its lowest ground has fallen in. */
   fallDepth_m: 6,
   /** So has a car with a part down in a gap that gets nowhere (`stall.distance_m`) for this long. */

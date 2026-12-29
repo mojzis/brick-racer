@@ -5,7 +5,8 @@
  */
 export interface DragHandlers {
   move(x: number, y: number): void;
-  drop(x: number, y: number): void;
+  /** `moved`: more than a tap. */
+  drop(x: number, y: number, moved: boolean): void;
   cancel(): void;
 }
 
@@ -134,9 +135,9 @@ export function listenForDrags(): void {
   window.addEventListener('pointerup', (e) => {
     if (pinch?.fingers.delete(e.pointerId) && pinch.fingers.size === 0) pinch = null;
     if (e.pointerId !== active?.pointerId) return;
-    const { handlers } = active;
+    const { handlers, moved } = active;
     active = null;
-    handlers.drop(e.clientX, e.clientY);
+    handlers.drop(e.clientX, e.clientY, moved);
   });
   window.addEventListener('pointercancel', (e) => {
     if (e.pointerId === active?.pointerId || pinch?.fingers.has(e.pointerId)) cancelDrag();

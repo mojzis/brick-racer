@@ -135,6 +135,8 @@ export function drawPart(
   top: number,
   cell: number,
   turn = 0,
+  /** A rocket that points up. */
+  up = false,
 ): void {
   const width = part.w * cell;
   const height = part.h * cell;
@@ -203,6 +205,12 @@ export function drawPart(
     }
 
     case 'rocket':
+      ctx.save();
+      if (up) {
+        ctx.translate(cx, cy);
+        ctx.rotate(-Math.PI / 2);
+        ctx.translate(-cx, -cy);
+      }
       // Nose to the right, the nozzle at the back.
       shape(ctx, metal.shade, metal.line, line, [at(0.05, 0.3), at(0.22, 0.38), at(0.22, 0.62), at(0.05, 0.7)]);
       shape(ctx, brick.base, brick.line, line, [at(0.2, 0.3), at(0.2, 0.05), at(0.47, 0.3)]);
@@ -210,6 +218,7 @@ export function drawPart(
       block(ctx, left + cell * 0.17, top + cell * 0.22, cell * 0.57, cell * 0.56, cell, tones);
       shape(ctx, brick.base, brick.line, line, [at(0.73, 0.25), at(0.95, 0.5), at(0.73, 0.75)]);
       pips(ctx, part.tier, cx - cell * 0.05, cy, cell);
+      ctx.restore();
       return;
 
     case 'seat':

@@ -99,7 +99,7 @@ export function createRaceScreen(
     if (import.meta.env.MODE === 'qa') {
       performance.measure('race-draw', { start: startedAt, end: performance.now() });
     }
-    controls.showRocket(run.current.rocket);
+    controls.showRockets(run.current);
     // Behind the results the frame is only a backdrop.
     if (!run.reported) {
       const at = toScreen(camera, seat.x_m, seat.y_m);
@@ -111,6 +111,11 @@ export function createRaceScreen(
           .filter((p) => !p.attached)
           .map((p) => ({ index: p.index, ...toScreen(camera, p.x_m, p.y_m) })),
       );
+      if (view.birds) {
+        stage.dataset.birds = JSON.stringify(
+          view.birds.map((b) => ({ ...toScreen(camera, b.x_m, b.y_m), scared: b.scared })),
+        );
+      }
       if (run.rivals) {
         stage.dataset.rivals = JSON.stringify(
           rivals.map((car) => seatOf(car.view)).map((p) => toScreen(camera, p.x_m, p.y_m)),
@@ -167,6 +172,7 @@ export function createRaceScreen(
     delete stage.dataset.across;
     delete stage.dataset.particles;
     delete stage.dataset.lost;
+    delete stage.dataset.birds;
     delete stage.dataset.rivals;
     delete stage.dataset.seed;
   }

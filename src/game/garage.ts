@@ -42,6 +42,8 @@ export function canPlace(
   return others.length === 0 || others.some((other) => touches(placed, other));
 }
 
+const UP = { up: true } as const;
+
 // Each action returns the state it was given when it is refused.
 
 export function placePart(state: GarageState, id: PartId, x: number, y: number): GarageState {
@@ -52,7 +54,16 @@ export function placePart(state: GarageState, id: PartId, x: number, y: number):
 export function movePart(state: GarageState, index: number, x: number, y: number): GarageState {
   const part = state.blueprint.parts[index];
   if (!part || !canPlace(state, part.id, x, y, index)) return state;
-  const parts = state.blueprint.parts.map((p, i) => (i === index ? { id: p.id, x, y } : p));
+  const parts = state.blueprint.parts.map((p, i) => (i === index ? { ...p, x, y } : p));
+  return { ...state, blueprint: { parts } };
+}
+
+/** Points a rocket up, or forward again; every other part looks the same all ways. */
+export function turnPart(state: GarageState, index: number): GarageState {
+  const placed = state.blueprint.parts[index];
+  if (!placed || findPart(placed.id)?.kind !== 'rocket') return state;
+  const { id, x, y, up } = placed;
+  const parts = state.blueprint.parts.map((p, i) => (i === index ? { id, x, y, ...(!up && UP) } : p));
   return { ...state, blueprint: { parts } };
 }
 

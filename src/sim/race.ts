@@ -3,6 +3,7 @@ import type { PartId } from '../data/parts';
 import { PHYSICS } from '../data/physics';
 import { gravityOf, type Track } from '../data/tracks';
 import { assembleCar, HEAD, type Car } from './assembly';
+import { createFlock, type BirdView } from './birds';
 import { watchHits } from './breaking';
 import { applyRockets, applyTilt, applyWheels, applyWings } from './forces';
 import type { Blueprint } from './geometry';
@@ -21,7 +22,10 @@ export interface Controls {
   brake: boolean;
   /** 1 = nose up. */
   tilt: -1 | 0 | 1;
+  /** The rockets that point forward. */
   rocket?: boolean;
+  /** The rockets that point up. */
+  lift?: boolean;
 }
 
 export interface SimResult {
@@ -48,6 +52,14 @@ export interface PartView {
   attached: boolean;
   /** A rocket that pushed in the last step. */
   burning: boolean;
+  /** A rocket that points up. */
+  up?: true;
+}
+
+/** Fuel left in the rockets still on the car, 0 to 1. */
+export interface Fuel {
+  fuel: number;
+  burning: boolean;
 }
 
 export interface RaceView {
@@ -58,8 +70,12 @@ export interface RaceView {
   speed_m_s: number;
   /** Charge left, 0 to 1. */
   battery: number;
-  /** Fuel left in the rockets still on the car, 0 to 1; null without a rocket. */
-  rocket: { fuel: number; burning: boolean } | null;
+  /** Of the rockets that point forward; null without one. */
+  rocket: Fuel | null;
+  /** Of the rockets that point up; null without one. */
+  lift: Fuel | null;
+  /** Only on a track with birds. */
+  birds?: readonly BirdView[];
   time_s: number;
 }
 
@@ -86,7 +102,8 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   /** A seat below this has fallen into a gap; nothing to fall into without one. */
   const abyss_m = hasGaps ? lowestOf(ground) - PHYSICS.fallDepth_m : -Infinity;
   const car = assembleCar(world, blueprint);
-  const breakHit = watchHits(world, car);
+  const hits = watchHits(world, car);
+  const flock = createFlock(track);
 
   const dt = PHYSICS.step_s;
   const start_x = car.seat.body.getPosition().x;
@@ -101,7 +118,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   let level_rad = 0;
   let result: SimResult | null = null;
   /** Battery and fuel as they were when the run ended. */
-  let atEnd: Pick<RaceView, 'battery' | 'rocket'> | null = null;
+  let atEnd: Pick<RaceView, 'battery' | 'rocket' | 'lift'> | null = null;
 
   function step(controls: Controls): void {
     if (result) return;
@@ -113,9 +130,11 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     // A wreck can't be steered: held tilt would tumble it for coins until the cap.
     if (!broken) applyTilt(car, controls.tilt, isAirborne(car));
     applyWings(car);
-    applyRockets(car, controls.rocket ?? false);
+    applyRockets(car, { forward: controls.rocket ?? false, up: controls.lift ?? false });
     const drain_w = PHYSICS.idleDrain_w + (driving ? car.motor.drain_w : 0);
     charge_j = Math.max(0, charge_j - drain_w * dt);
+    flock.fly();
+    for (const { part, impulse_ns } of flock.hit(car)) hits.add(part, impulse_ns);
 
     world.step(dt, PHYSICS.velocityIterations, PHYSICS.positionIterations);
     steps++;
@@ -161,7 +180,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
   /** A lost battery takes its share of the remaining charge along. */
   function breakOffHit(): void {
     const before_j = car.capacity_j;
-    if (breakHit() && before_j > 0) charge_j *= car.capacity_j / before_j;
+    if (hits.breakOffHit() && before_j > 0) charge_j *= car.capacity_j / before_j;
   }
 
   function coast(): void {
@@ -169,7 +188,8 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
     const empty = cannotDrive(car) || charge_j <= 0;
     applyWheels(car, false, false, empty);
     applyWings(car);
-    applyRockets(car, false);
+    applyRockets(car, { forward: false, up: false });
+    flock.fly();
     world.step(dt, PHYSICS.velocityIterations, PHYSICS.positionIterations);
     breakOffHit();
   }
@@ -181,7 +201,7 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
 
   function conclude(end: RunEnd): void {
     for (const rocket of car.rockets) rocket.burning = false;
-    atEnd = { battery: battery(), rocket: rocketView() };
+    atEnd = { battery: battery(), rocket: fuelOf(false), lift: fuelOf(true) };
     const finished = end === 'finish';
     result = {
       distance_m,
@@ -200,15 +220,16 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
 
   const battery = () => (full_j > 0 ? charge_j / full_j : 0);
 
-  function rocketView(): RaceView['rocket'] {
-    if (car.rockets.length === 0) return null;
+  function fuelOf(up: boolean): Fuel | null {
+    const rockets = car.rockets.filter((r) => r.up === up);
+    if (rockets.length === 0) return null;
     let fuel = 0;
     let full = 0;
-    for (const rocket of car.rockets) {
+    for (const rocket of rockets) {
       full += rocket.full_steps;
       if (rocket.part.attached) fuel += rocket.fuel_steps;
     }
-    return { fuel: fuel / full, burning: car.rockets.some((r) => r.burning) };
+    return { fuel: fuel / full, burning: rockets.some((r) => r.burning) };
   }
 
   function view(): RaceView {
@@ -224,13 +245,16 @@ export function createRace({ blueprint, track }: { blueprint: Blueprint; track: 
           angle_rad: p.body.getAngle(),
           attached: p.attached,
           burning: burning.has(p),
+          ...(p.up && { up: p.up }),
         };
       }),
       angle_rad: car.seat.body.getAngle(),
       distance_m,
       speed_m_s: speed(),
       battery: atEnd?.battery ?? battery(),
-      rocket: atEnd ? atEnd.rocket : rocketView(),
+      rocket: atEnd ? atEnd.rocket : fuelOf(false),
+      lift: atEnd ? atEnd.lift : fuelOf(true),
+      ...(track.birds && { birds: flock.view() }),
       time_s: steps * dt,
     };
   }

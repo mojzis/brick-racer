@@ -26,6 +26,7 @@ const LANDING = { air_s: 0.25, fall_m_s: 1.5, puffs: 14, aside_m: 0.45 };
 const DRAG = { dust: 4, puff: 2, confetti: 3 };
 const PAPER_FALL_M_S2 = 10;
 const DIP = { ms: 230, least_m: 0.12, most_m: 0.25, hard_m_s: 6 };
+const FEATHERS = 10;
 const CONFETTI = { flag: 50, falling: 30 };
 
 export interface Particle {
@@ -151,6 +152,26 @@ export function createEffects(
     }
   }
 
+  /** Feathers, that sink like paper. */
+  function ruffle({ x_m, y_m }: { x_m: number; y_m: number }): void {
+    const { light, base, shade } = PALETTE.bird;
+    for (let i = 0; i < FEATHERS; i++) {
+      add({
+        kind: 'confetti',
+        x_m: x_m + spread(-0.3, 0.3),
+        y_m: y_m + spread(-0.3, 0.3),
+        vx: spread(-4, 5),
+        vy: spread(0, 5),
+        size_m: spread(0.18, 0.3),
+        colour: [light, base, shade][i % 3]!,
+        line: '',
+        angle: spread(0, Math.PI),
+        spin: spread(-8, 8),
+        life_s: spread(0.6, 0.95),
+      });
+    }
+  }
+
   return {
     step(view, gas) {
       const quiet = calm();
@@ -211,6 +232,9 @@ export function createEffects(
       view.parts.forEach((part, i) => {
         const before = previous.parts[i]!;
         if (before.attached && !part.attached && !quiet) breakOff(part, before);
+      });
+      view.birds?.forEach((bird, i) => {
+        if (bird.scared && !previous.birds?.[i]?.scared && !quiet) ruffle(bird);
       });
       previous = view;
     },

@@ -22,7 +22,7 @@ const onSeeds = (track: Track) =>
   [1, 2, 3, 4, 5, 6].map((seed) => ({ ...track, bumps: { ...track.bumps, seed } }));
 
 describe('track data', () => {
-  it('track data: meadow, hills, junkyard and canyon, longer each time', () => {
+  it('track data: nine tracks in the order they unlock', () => {
     expect(TRACKS.map((t) => [t.id, t.length_m])).toEqual([
       ['meadow', 200],
       ['hills', 250],
@@ -30,12 +30,16 @@ describe('track data', () => {
       ['canyon', 400],
       ['cliffs', 420],
       ['moon', 500],
+      ['beach', 450],
+      ['volcano', 480],
+      ['islands', 520],
     ]);
   });
 
-  it('track data: R12 only the moon has a gravity of its own, a third of the usual', () => {
+  it('track data: R12 only the moon and the islands have a gravity of their own', () => {
     expect(TRACKS.filter((t) => t.gravity_m_s2 !== undefined).map((t) => [t.id, t.gravity_m_s2])).toEqual([
       ['moon', 3.3],
+      ['islands', 6],
     ]);
   });
 

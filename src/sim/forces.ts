@@ -69,26 +69,52 @@ function centreOfMass(parts: readonly CarPart[]): Vec2 {
 }
 
 /**
- * Burns one step of every rocket that is on the car and has fuel. The push goes the way the
- * seat points, shared by mass: it neither turns the car nor loads the welds.
+ * Burns one step of every rocket that is held, on the car and has fuel. The push goes the way the
+ * seat points, or up from it, shared by mass: it neither turns the car nor loads the welds.
  */
-export function applyRockets(car: Car, held: boolean): void {
-  let thrust_n = 0;
+export function applyRockets(car: Car, held: { forward: boolean; up: boolean }): void {
+  let forward_n = 0;
+  let up_n = 0;
   for (const rocket of car.rockets) {
-    rocket.burning = held && rocket.part.attached && rocket.fuel_steps > 0;
+    const on = rocket.up ? held.up : held.forward;
+    rocket.burning = on && rocket.part.attached && rocket.fuel_steps > 0;
     if (!rocket.burning) continue;
     rocket.fuel_steps--;
-    thrust_n += rocket.thrust_n;
+    if (rocket.up) up_n += rocket.thrust_n;
+    else forward_n += rocket.thrust_n;
   }
-  if (thrust_n === 0) return;
+  if (forward_n === 0 && up_n === 0) return;
   const chassis = chassisOf(car);
   const mass_kg = chassis.reduce((sum, p) => sum + p.body.getMass(), 0);
   const angle = car.seat.body.getAngle();
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   for (const { body } of chassis) {
-    const share_n = (thrust_n * body.getMass()) / mass_kg;
+    const share = body.getMass() / mass_kg;
     body.applyForceToCenter(
-      new Vec2(share_n * Math.cos(angle), share_n * Math.sin(angle)),
+      new Vec2(share * (forward_n * cos - up_n * sin), share * (forward_n * sin + up_n * cos)),
       true,
     );
+  }
+}
+
+/** A push on the whole car at a point: it moves and turns as one piece, so no weld is loaded. */
+export function shove(car: Car, impulse_ns: Vec2, at: Vec2): void {
+  const parts = car.parts.filter((p) => p.attached);
+  const centre = centreOfMass(parts);
+  let mass_kg = 0;
+  let inertia = 0;
+  for (const { body } of parts) {
+    mass_kg += body.getMass();
+    inertia += body.getInertia() + body.getMass() * Vec2.distanceSquared(body.getPosition(), centre);
+  }
+  const arm = Vec2.sub(at, centre);
+  const spin = (arm.x * impulse_ns.y - arm.y * impulse_ns.x) / inertia;
+  for (const { body } of parts) {
+    const { x, y } = Vec2.sub(body.getPosition(), centre);
+    const v = body.getLinearVelocity();
+    body.setLinearVelocity(
+      new Vec2(v.x + impulse_ns.x / mass_kg - spin * y, v.y + impulse_ns.y / mass_kg + spin * x),
+    );
+    body.setAngularVelocity(body.getAngularVelocity() + spin);
   }
 }

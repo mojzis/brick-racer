@@ -41,6 +41,8 @@ const LADDER: readonly (readonly [PartId | null, Blueprint])[] = [
   ['wing-t2', MOON_REF],
 ];
 const UPGRADE = 3;
+/** With all parts the kid goes back to its strong motor where the last car is stuck. */
+const VOLCANO_CAR = CLIFFS_REF;
 
 const runs = new Map<string, SimResult>();
 /** The run of a ladder car on a track; each is simulated once. */
@@ -48,7 +50,9 @@ function runOf(rung: number, track: number, ride: number): SimResult {
   const key = `${rung} ${track} ${ride}`;
   const known = runs.get(key);
   if (known) return known;
-  const result = runBot(LADDER[rung]![1], rideTrack(TRACKS[track]!, ride));
+  const on = TRACKS[track]!;
+  const car = on.id === 'volcano' && rung === LADDER.length - 1 ? VOLCANO_CAR : LADDER[rung]![1];
+  const result = runBot(car, rideTrack(on, ride));
   runs.set(key, result);
   return result;
 }
@@ -119,7 +123,7 @@ describe('R15 pace', () => {
     });
     const list = steps.map(({ step, before, after }) => `${step} ${before} -> ${after}`).join(', ');
     console.log(`C14 runs, main -> now: ${list}`);
-    expect(steps).toHaveLength(7);
+    expect(steps).toHaveLength(10);
     for (const { step, ratio } of steps) {
       expect(ratio, `${step}: ${list}`).toBeGreaterThanOrEqual(1.5);
       expect(ratio, `${step}: ${list}`).toBeLessThanOrEqual(2.5);

@@ -443,14 +443,15 @@ button[data-pressed] {
 }
 
 /* Above the middle of the two tilt buttons. */
-[data-control='rocket'] {
+[data-control='rocket'],
+[data-control='lift'] {
   position: absolute;
   left: calc(env(safe-area-inset-left) + 18px + var(--control) / 2);
   bottom: calc(env(safe-area-inset-bottom) + 24px + var(--control));
   overflow: hidden;
 }
 
-[data-control='rocket'] .fuel {
+:is([data-control='rocket'], [data-control='lift']) .fuel {
   position: absolute;
   right: 0;
   bottom: 0;
@@ -458,12 +459,22 @@ button[data-pressed] {
   background: var(--fuel);
 }
 
-[data-control='rocket'] svg {
+:is([data-control='rocket'], [data-control='lift']) svg {
   position: relative;
 }
 
-[data-control='rocket'][aria-disabled='true'] {
+:is([data-control='rocket'], [data-control='lift'])[aria-disabled='true'] {
   opacity: 0.4;
+}
+
+/* The picture points up; this rocket pushes forward. */
+[data-control='rocket'] svg {
+  transform: rotate(90deg);
+}
+
+/* Beside the one that pushes forward. */
+[data-control='lift'] {
+  left: calc(env(safe-area-inset-left) + 30px + var(--control) * 1.5);
 }
 
 [data-screen='results'] {
@@ -1286,7 +1297,7 @@ button[data-pressed] {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 12px;
   box-sizing: border-box;
   width: 100%;
@@ -1360,7 +1371,7 @@ button[data-pressed] {
   border-radius: 1em;
   background: var(--paper);
   /* Narrow pictures: smaller, to stay left of the flag. */
-  font-size: min(1em, 13cqw);
+  font-size: min(1em, 11.5cqw);
   line-height: 1.2;
   pointer-events: none;
 }
@@ -1383,6 +1394,7 @@ button[data-pressed] {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 [data-track] .record svg {
@@ -1457,7 +1469,7 @@ button[data-pressed] {
 @media (max-width: 500px) {
   #track-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
     max-height: 820px;
   }
 }
@@ -1465,6 +1477,8 @@ button[data-pressed] {
 /* A phone on its side: the pictures get the room. */
 @media (max-height: 420px) {
   #track-cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: 6px;
     padding: 2px 8px 4px;
   }
@@ -1486,6 +1500,22 @@ button[data-pressed] {
   [data-track] .record svg {
     width: 17px;
     height: 17px;
+  }
+}
+
+/* Five columns in a small one: room for the longest time in a wide system font. */
+@media (max-height: 420px) and (max-width: 640px) {
+  [data-track] {
+    font-size: 13px;
+  }
+
+  [data-track] .record {
+    gap: 3px;
+  }
+
+  [data-track] .record svg {
+    width: 15px;
+    height: 15px;
   }
 }
 

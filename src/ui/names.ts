@@ -39,5 +39,5 @@ export const LINES: Record<Exclude<PartKind, 'seat'>, string> = {
   spring: 'Put a wheel under for a soft ride',
   wing: 'Slows down spins and flips',
   bumper: 'Takes harder hits than a brick',
-  rocket: 'Hold its button for a big push',
+  rocket: 'Tap it on your car to point it up',
 };

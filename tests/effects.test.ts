@@ -76,7 +76,7 @@ function pose({ x_m = 0, up_m = 0, angle_rad = 0, lost = [], battery = 1 }: Pose
       part('motor-t1', 1, 0.5, up_m + 1.5),
       ...Array.from({ length: wheels }, (_, i) => part('wheel-t1', 2 + i, i, up_m + R)),
     ],
-    angle_rad: 0, distance_m: x_m, speed_m_s: 0, battery, rocket: null, time_s: 0,
+    angle_rad: 0, distance_m: x_m, speed_m_s: 0, battery, rocket: null, lift: null, time_s: 0,
   };
 }
 

@@ -1,3 +1,4 @@
+import { BEACH, ISLANDS, VOLCANO } from './bird-tracks';
 import { PHYSICS } from './physics';
 
 /** Points that move together: by one random amount up or down, and one left or right. */
@@ -8,6 +9,22 @@ export interface TrackFeature {
   up_m?: number;
   /** At most this far left or right; absent = not at all. */
   along_m?: number;
+}
+
+/**
+ * A bird that flies to and fro over one spot, low in the middle and high at both ends. When it
+ * comes by differs from ride to ride.
+ */
+export interface Bird {
+  /** The middle of its path. */
+  x_m: number;
+  /** How far it flies to either side. */
+  range_m: number;
+  /** Its height over the ground, at least and at most. */
+  low_m: number;
+  high_m: number;
+  /** There and back again: it comes down twice in this time. */
+  period_s: number;
 }
 
 export interface Track {
@@ -28,6 +45,8 @@ export interface Track {
   bumps: { seed: number; height_m: number; spacing_m: number; from_m: number; to_m: number };
   /** What differs from ride to ride, in rising x; all other points stay. */
   features: readonly TrackFeature[];
+  /** In rising x; absent = none. */
+  birds?: readonly Bird[];
 }
 
 export const MEADOW: Track = {
@@ -223,4 +242,4 @@ export const MOON: Track = {
 export const gravityOf = (track: Track): number => track.gravity_m_s2 ?? PHYSICS.gravity_m_s2;
 
 /** In the order they unlock: finishing one opens the next. */
-export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD, CANYON, CLIFFS, MOON];
+export const TRACKS: readonly Track[] = [MEADOW, HILLS, JUNKYARD, CANYON, CLIFFS, MOON, BEACH, VOLCANO, ISLANDS];

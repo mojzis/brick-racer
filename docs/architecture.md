@@ -8,7 +8,7 @@ code: [src/, public/, vite.config.ts, .github/workflows/]
 
 **Purpose:** static browser game; build a brick car, race it, buy parts.
 
-**State:** garage, shop, six tracks (the fourth with gaps to fall into, the sixth with a third of the gravity) that unlock in turn, races with breaking parts and
+**State:** garage, shop, nine tracks (gaps to fall into from the fourth on, a third of the gravity on the sixth, birds on the last three) that unlock in turn, races with breaking parts and
 optional computer cars, results and coins, settings. The game is saved in the browser.
 
 **Build:** Vite, base path `/brick-racer/`. `ci.yml` runs `check` and `e2e`; `deploy.yml`
@@ -30,10 +30,10 @@ flowchart LR
 
 | component | code | owns | talks to |
 |---|---|---|---|
-| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity and the features that differ per ride, computer-car builds, sim tunables, coin rates, replay share and prices | read by all |
-| sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground (one chain per ledge between gaps), blueprint → planck bodies/joints, stepping, breaking, wings and rockets, run end, stunts, bot | planck; no DOM, no canvas |
-| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m, or what the track's look asks for ([0017](decisions/0017-cliffs-moon-and-rolled-back.md)); never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
-| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, rocket fuel, effects), results (coins count up), shop with its panel `#shop-info` (`shop-info.ts`, [0018](decisions/0018-shop-captions.md)), settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
+| data | `src/data/` | part stats, build grid (24 x 12 cells of 0.5 m), tracks in unlock order with their gaps, their gravity, their birds and the features that differ per ride, computer-car builds, sim tunables, coin rates, replay share and prices | read by all |
+| sim | `src/sim/` | blueprint check, a track's ride for a seed (`rideTrack`), ground (one chain per ledge between gaps), blueprint → planck bodies/joints, stepping, breaking, wings and rockets, birds (`birds.ts`), run end, stunts, bot | planck; no DOM, no canvas |
+| render | `src/render/` | canvas sizing, screen ↔ cell geometry with the garage's zoom and pan, race camera (screen ↔ world; as wide as the car needs, at least 24 m, or what the track's look asks for ([0017](decisions/0017-cliffs-moon-and-rolled-back.md)); never deeper than 1 m below the ground line), the one part drawing, the order parts cover each other (`drawOrder`: by row, wheels last), garage grid with its floor and motion curves, race scene (`draw-backdrop.ts`: sky, far layers, landmark; `draw-ground.ts`: ground, wall, marks, flag; `draw-bird.ts`), particles and camera dip (`effects.ts`, [0013](decisions/0013-race-effects.md)), the palette (every colour; `style.css` mirrors it, [0012](decisions/0012-palette.md)), each track's look; `drawFaded` for computer cars and a dragged part's origin (drawn opaque on one reused offscreen canvas, then composited once) | reads blueprint and view; no state but that canvas and the effects of the running race |
+| ui | `src/ui/` | `app.ts` holds the game state and saves it; screens: garage (dragging, zoom, pan, Race button) with its paged tray, track picker, computer cars of a race, race (loop, HUD, keys and touch buttons, fuel per rocket direction, effects), results (coins count up), shop with its panel `#shop-info` (`shop-info.ts`, [0018](decisions/0018-shop-captions.md)), settings; `onPress` for tap buttons, `data-pressed` on held ones | game, render, sim |
 | game | `src/game/` | garage state and placement rules, prices and purchase, the shop's stat shares and the best owned part of a kind (`part-stats.ts`), coins of a run, place, progress and unlock, the saved record, QA `own` parsing, fixed-step accumulator | sim types and geometry, localStorage; no `window` or `document` |
 
 `index.html` holds the static screens and the portrait hint (CSS only); `src/main.ts` is start-up. `public/`
@@ -73,7 +73,7 @@ only when the selected or the best owned part changes; `data-share`, `data-best`
 
 **Effects** ([0013](decisions/0013-race-effects.md)): each frame ages the particles and the dip by its
 time, then `effects.step(view, gas)` follows every sim step and finds what starts: dust, chips,
-landings. A finish throws confetti. `#stage[data-particles]` has the live count during a race.
+feathers, landings. A finish throws confetti. `#stage[data-particles]` has the live count during a race.
 Results, quit and a new race start without any.
 
 **Results:** `data-value`, labels and the split are final in the first frame; the text of the coins
@@ -85,7 +85,7 @@ won and of all coins counts up to them in 450 ms, before `#to-garage` opens. Und
 
 **Rides** ([0015](decisions/0015-each-ride-differs.md)): a pick in the track picker draws a seed (`app.ts`);
 `RaceScreen.start` makes the ride from it once, for the race, the drawn ground, the effects and the
-computer cars. `#stage[data-seed]` has it during a race. The picker draws the declared track, on a grid for six cards.
+computer cars. `#stage[data-seed]` has it during a race. The picker draws the declared track, on a grid for nine cards (5 x 2 on a phone on its side).
 Open cards show what their finish pays now, `+50` or `+20` ([0019](decisions/0019-slower-coins.md)).
 
 **Computer cars** ([0011](decisions/0011-tracks-and-computer-cars.md)): one `Race` each, driven by
@@ -110,7 +110,7 @@ memory, until something is saved ([0014](decisions/0014-bigger-grid-and-view.md)
 ```mermaid
 stateDiagram-v2
   idle --> dragging: pointerdown on tray slot or part
-  dragging --> idle: pointerup (place, move or remove)
+  dragging --> idle: pointerup (place, move, remove, or turn a tapped rocket)
   dragging --> idle: pointercancel, resize, rotation, blur, screen change (no change)
   idle --> panning: pointerdown on empty grid
   panning --> idle: pointerup, or as above
@@ -130,6 +130,12 @@ After a drop on the grid that changed the build the part snaps; after a refused 
 The refused cells stay marked as long.
 Frames run only during a motion; a new drag, resize, blur or screen change ends it. None under
 `prefers-reduced-motion`.
+
+**Birds** ([0020](decisions/0020-birds-and-rockets-that-point-up.md)): each `Race` has its own flock, the same
+on every car of a ride, and steps it before the world; `coast()` too. `#stage[data-birds]` has their places during a race.
+
+**Rockets:** `up` on a placed rocket makes it push up from the seat, else forward. `#stage` shows one button per
+direction on the car, `[data-control="rocket"]` and `[data-control="lift"]`, each with its own fuel.
 
 **Pressed buttons:** `src/ui/pressed.ts` sets `data-pressed` while a pointer is on a button; it goes
 on lift, slide-off, cancel, blur, disabling and hiding. Race controls use `data-on` instead. A press held
@@ -154,16 +160,19 @@ flowchart LR
 
 ```ts
 type GarageState = { owned: Partial<Record<PartId, number>>; blueprint: Blueprint }
-type Blueprint = { parts: { id: PartId; x: number; y: number }[] } // bottom-left cell, y up
+type Blueprint = { parts: { id: PartId; x: number; y: number; up?: true /* only a rocket */ }[] } // bottom-left cell, y up
 type CarCheck  = { ok: true }
   | { ok: false; missing: ('seat'|'wheel'|'motor'|'battery')[];
       problems: ('disconnected'|'overlap'|'out-of-bounds'|'unknown-part')[] }
-type Controls  = { gas: boolean; brake: boolean; tilt: -1 | 0 | 1; rocket?: boolean }  // 1 = nose up
+type Controls  = { gas: boolean; brake: boolean; tilt: -1 | 0 | 1 /* 1 = nose up */;
+                   rocket?: boolean /* those that point forward */; lift?: boolean /* up */ }
 type RaceView  = { parts: { id: PartId; index: number; x_m: number; y_m: number; angle_rad: number;
-                            attached: boolean; burning: boolean }[];  // same parts and order all run
+                            attached: boolean; burning: boolean; up?: true }[];  // same parts and order all run
                    angle_rad: number; distance_m: number; speed_m_s: number;
                    battery: number /* 0..1 of the charge at the start */;
-                   rocket: { fuel: number /* 0..1 */; burning: boolean } | null; time_s: number }
+                   rocket: Fuel | null; lift: Fuel | null /* null without such a rocket */;
+                   birds?: { x_m: number; y_m: number; left: boolean; scared: boolean }[]; time_s: number }
+type Fuel      = { fuel: number /* 0..1 */; burning: boolean }
 type SimResult = { distance_m: number; time_s: number | null /* null unless finished */;
                    finished: boolean; airtime_s: number; flips: number;
                    tippedBack?: boolean /* only with 'head': over backwards */;
@@ -181,6 +190,7 @@ type SaveV1    = Wallet & { version: 1; blueprint: Blueprint; best_m: Progress['
 **Invariants**
 - Seat, wheels, bumpers and springs carrying a wheel are never hit off; all but the seat still fall
   with what they hang on. A wheel on a spring has its frequency and `springDampingRatio`.
+- A bird hits a car at most once, is no ground, and never knocks off a motor or battery.
 - Garage: for every part, on the grid + remaining = owned; parts never overlap or leave the grid.
 - The view never leaves the grid and 0.65 cell around it, room for the largest wheel. A press counts
   only in the visible area, a drop places or keeps a part only there.
